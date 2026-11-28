@@ -179,7 +179,7 @@ final class VideoEngine: NSObject, ObservableObject, AVPictureInPictureControlle
     private var endWatch: Timer?
     private var stuck: (at: Double, since: Date)?, endedID: String?
     /// the simulator's tests (BZ_OLDWAIT): the earlier way, to compare with on a slow connection
-    static let oldWait = RootView.shot != nil && ProcessInfo.processInfo.environment["BZ_OLDWAIT"] != nil
+    static let oldWait = RootView.shot != nil && ProcessInfo.processInfo.environment["BZ_OLDWAIT"] == "1"
     /// stopped for want of data while it should play: it goes on as soon as 2 seconds ahead are here (as on Android),
     /// not when the player judges that the whole of the rest will flow
     private func resume() {

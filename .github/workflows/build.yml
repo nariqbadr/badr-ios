@@ -71,12 +71,13 @@ jobs:
           T() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           # how long a video takes to start after «play» on a slow connection (2.5 Mbit/s, 150 ms, only to the site's
           # servers): the earlier way (BZ_OLDWAIT) and the new one, from the start and from a saved place (vt.txt)
-          IPS=$( (dig +short bawazirquran.com; echo 77.37.76.30; echo 147.79.120.133) | grep -E '^[0-9.]+$' | sort -u | tr '\n' ' ')
+          # the site's videos come from many addresses of its host's network: whole blocks of them
+          IPS=$( (dig +short bawazirquran.com; echo 77.37.76.30 147.79.120.133 191.96.144.83 212.1.212.249 195.35.60.159 191.101.104.228 191.96.144.31 | tr ' ' '\n') | grep -E '^[0-9.]+$' | awk -F. '{print $1"."$2".0.0/16"}' | sort -u | tr '\n' ' ')
           echo "throttled: $IPS" >> shots/vt.txt
           sudo dnctl pipe 1 config bw 2500Kbit/s delay 150; sudo dnctl pipe 2 config bw 1000Kbit/s delay 150
           { echo 'dummynet-anchor "bz"'; echo 'anchor "bz"'; } > /tmp/pf.conf
           for ip in $IPS; do echo "dummynet in quick proto tcp from $ip to any pipe 1"; echo "dummynet out quick proto tcp from any to $ip pipe 2"; done > /tmp/bz.conf
-          sudo pfctl -f /tmp/pf.conf 2>/dev/null; sudo pfctl -a bz -f /tmp/bz.conf 2>>shots/vt.txt; sudo pfctl -E 2>/dev/null || true
+          sudo pfctl -f /tmp/pf.conf 2>/dev/null; sudo pfctl -a bz -f /tmp/bz.conf 2>>shots/vt.txt; sudo pfctl -E 2>>shots/vt.txt || true; sudo pfctl -a bz -s dummynet >> shots/vt.txt 2>&1 || true
           for w in old:480:0 new:480:0 old:480:150 new:480:150 new:720:0 old:720:0; do
             T 30 xcrun simctl terminate "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
             O=""; [ "${w%%:*}" = old ] && O=1
