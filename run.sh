@@ -81,9 +81,10 @@ for m in re.finditer(r'<node [^>]*>', x):
 PY2
 }
 go home 25
-for w in 480:0 480:150 720:0 720:150 1080:0 480:0; do
+adb emu network speed 1000:2500; adb emu network delay 150:150; adb emu network status >> shots/vt.txt 2>&1
+for w in 480:0 720:0 480:150 480:0; do
   adb logcat -c
-  go "watchplay/$w" 22
+  go "watchplay/$w" 26
   echo "== $w" >> shots/vt.txt
   timeout 30 adb logcat -d -s BZVT 2>/dev/null | grep BZVT >> shots/vt.txt
 done
