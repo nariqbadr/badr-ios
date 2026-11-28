@@ -210,6 +210,8 @@ struct MushafView: View {
     private func loadTimes() async {
         line = []; lineId = ""
         guard let id = player.current?.id, let t = repo.track(id) else { return }
+        // «بصوت» shows the sheikh of the recitation playing below (his voice for the ayahs tapped, too), when he has one here
+        if ma.current == 0, let v = Self.voice(of: t, ayah, repo), v != store.ayahReciter { store.ayahReciter = v }
         var ay: [[Int]] = [], ws: [[[Int]]] = [], sn = t.surahNumber, extra: [[Int]] = []
         if id.hasPrefix("quran-") {
             let rid = id.replacingOccurrences(of: "^quran-(.+)-\\d+$", with: "$1", options: .regularExpression)
@@ -228,6 +230,21 @@ struct MushafView: View {
         line = (ay.enumerated().map { i, x in [sn, x[0], x[1], x.count > 2 ? x[2] : 0, ws[safe: i]?.first?[safe: 1] ?? 0] } + extra)
             .filter { (1...114).contains($0[0]) && $0[1] >= 1 }.sorted { $0[2] < $1[2] }
         lineId = id
+    }
+    /// the mushaf's voice of a recitation's sheikh: his analysed recitations («tk:»), his whole surahs («sr:»), or a voice of
+    /// the same name; nil when he has none
+    static func voice(of t: Track, _ ayah: AyahPlayer, _ repo: Repo) -> String? {
+        let opts = ayah.options(1, 1)
+        var want: [String] = []
+        if t.id.hasPrefix("quran-") {
+            let rid = t.id.replacingOccurrences(of: "^quran-(.+)-\\d+$", with: "$1", options: .regularExpression)
+            want += ["sr:" + rid, rid]
+        }
+        if !t.reciterId.isEmpty { want += ["tk:" + t.reciterId, "sr:" + t.reciterId, t.reciterId] }
+        if let v = want.first(where: { w in opts.contains { $0.value == w } }) { return v }
+        let key = { (x: String) in x.replacingOccurrences(of: "^(الشيخ|فضيلة الشيخ)\\s+", with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces) }
+        guard let n = repo.reciter(t.reciterId)?.name, !key(n).isEmpty else { return nil }
+        return opts.first { key($0.label) == key(Repo.withSheikh(n)) || key($0.label) == key(n) }?.value
     }
     private func follow(_ pos: Int) -> Int {
         guard ma.current == 0, !line.isEmpty else { return 0 }

@@ -111,6 +111,9 @@ jobs:
           if xcrun simctl spawn "$UDID" launchctl list | grep -q UIKitApplication:com.bawazirquran.app; then echo "clipfonts ok" >> shots/runs.txt; else echo "clipfonts CRASHED" >> shots/runs.txt; fi
           xcrun simctl io "$UDID" screenshot "shots/clipfonts.png" >/dev/null 2>&1 || true
           fi
+          # a recitation by Sheikh Saud al-Shuraim playing, the mushaf open: «بصوت» must show him
+          SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ROUTE=mushafplay SIMCTL_CHILD_BZ_TRACK=track-mx0vrwsia5f4 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1
+          sleep 20; xcrun simctl io "$UDID" screenshot shots/mushafplay.png >/dev/null 2>&1 || true
           for r in ${BZ_SHOTS:-home watch recitations}; do
             T=""; case "$r" in *@*) T="${r##*@}";; esac
             SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_THEME="$T" SIMCTL_CHILD_BZ_ROUTE="${r%@*}" xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1

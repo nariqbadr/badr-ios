@@ -162,6 +162,8 @@ struct RootView: View {
         case "maker": ui.path = [.maker(0, 0)]
         case "listen": ui.path = [.listen]
         case "mushaf": ui.path = [.mushaf]
+        // a recitation playing below, the mushaf open over it («بصوت» shows its sheikh)
+        case "mushafplay": if let t = repo.track(ProcessInfo.processInfo.environment["BZ_TRACK"] ?? "") { player.play(t); ui.path = [.mushaf] }
         case "search": ui.path = [.search]
         case "surah": ui.path = [.surah(18)]
         case "watch": if let v = d?.recitations.first(where: { $0.isVideo }) { ui.path = [.watch(v.id)] }
