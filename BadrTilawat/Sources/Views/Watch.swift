@@ -116,7 +116,7 @@ final class VideoEngine: NSObject, ObservableObject, AVPictureInPictureControlle
             Task { @MainActor in
                 self?.playing = st != .paused; self?.buffering = st == .waitingToPlayAtSpecifiedRate; self?.nowPlaying()
                 // started at once (see quick()); once it plays, later stalls wait for enough again, as usual
-                if st == .playing { p.automaticallyWaitsToMinimizeStalling = true }
+                if st == .playing { p.automaticallyWaitsToMinimizeStalling = true; self?.vt("playing") }
             }
         })
         let nc = NotificationCenter.default
@@ -257,7 +257,22 @@ final class VideoEngine: NSObject, ObservableObject, AVPictureInPictureControlle
             Task { try? await Task.sleep(nanoseconds: 1_500_000_000); if self.track?.id == t.id { self.load(self.h, at: at, play: play, retry: true) } }
         } else if play { failed = true } else { stale = true }
     }
+    /// the simulator's tests (BZ_WATCHPLAY): how long from the tap to the sound and the moving picture, written to vt.txt
+    var vt0: Date?
+    func vt(_ what: String, end: Bool = false) {
+        guard RootView.shot != nil, let t0 = vt0 else { return }
+        var line = String(format: "%@ +%.2fs pos=%.1f q=%d", what, Date().timeIntervalSince(t0), position, h)
+        if end, let ev = player.currentItem?.accessLog()?.events {
+            vt0 = nil
+            for e in ev { line += String(format: " | startup=%.2f observed=%.0fkbps bytes=%lld stalls=%d server=%@", e.startupTime, e.observedBitrate / 1000, e.numberOfBytesTransferred, e.numberOfStalls, e.serverAddress ?? "-") }
+            line += " | loaded=" + (player.currentItem?.loadedTimeRanges.map { String(format: "%.0f-%.0f", $0.timeRangeValue.start.seconds, $0.timeRangeValue.end.seconds) }.joined(separator: ",") ?? "")
+        }
+        let u = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("vt.txt")
+        let old = (try? String(contentsOf: u, encoding: .utf8)) ?? ""
+        try? (old + line + "\n").write(to: u, atomically: true, encoding: .utf8)
+    }
     func start() {
+        if RootView.shot != nil, ProcessInfo.processInfo.environment["BZ_WATCHPLAY"] != nil { vt0 = Date() }
         // a paused copy that broke meanwhile: a fresh one, from the same second
         if stale || player.currentItem == nil || player.currentItem?.status == .failed { stale = false; retries = 0; wantPlay = true; load(h, at: position, play: true); return }
         wantPlay = true
@@ -308,7 +323,8 @@ final class VideoEngine: NSObject, ObservableObject, AVPictureInPictureControlle
 
     private func tick(_ s: Double) {
         guard let t = track else { return }
-        if s.isFinite && seekTarget == nil { position = s; if s > 0.3 && !started { started = true } }
+        if s.isFinite && seekTarget == nil { position = s; if s > 0.3 && !started { started = true; vt("moving") } }
+        if let t0 = vt0, Date().timeIntervalSince(t0) > 12 { vt("12s", end: true) }
         if let d = player.currentItem?.duration.seconds, d.isFinite, d > 0 { duration = d }
         if playing, Date().timeIntervalSince(lastSave) > 5 { lastSave = Date(); Store.shared.savePosition(t.id, position, duration) }
     }
@@ -465,7 +481,14 @@ struct WatchView: View {
             if case .watch(let w)? = ui.path.last, w == id { return }
             ui.videoFull = false; v.layer.videoGravity = .resizeAspect; if full { full = false; rotate(false) }
         }
-        .onAppear { v.setVisible(true); if let t { v.open(t) }; bump()
+        .onAppear {
+            // the simulator's tests (BZ_WATCHPLAY=quality:second): the copy and the saved place, then «play» 2 seconds on
+            if RootView.shot != nil, let w = ProcessInfo.processInfo.environment["BZ_WATCHPLAY"], let t {
+                let p = w.split(separator: ":").compactMap { Double($0) }
+                if p.count == 2 { store.set("videoQ", String(Int(p[0]))); Store.shared.savePosition(t.id, p[1], Double(t.durationSec)) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { v.start() }
+            }
+            v.setVisible(true); if let t { v.open(t) }; bump()
             // the simulator's tests (BZ_WATCHFULL): the video turned to full screen, as a person would
             if RootView.shot != nil, ProcessInfo.processInfo.environment["BZ_WATCHFULL"] != nil {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 6) { if !full { withAnimation { full = true }; rotate(true) } }
