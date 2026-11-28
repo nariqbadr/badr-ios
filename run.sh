@@ -81,6 +81,8 @@ for m in re.finditer(r'<node [^>]*>', x):
 PY2
 }
 go home 20
+go wshots 15; snap wshots
+for n in 0 1 2; do adb pull /sdcard/Android/data/$P/files/wshot_$n.png shots/wshot_$n.png >/dev/null 2>&1; done
 go pin/ramadan 8; dump pin; snap pin
 B=$(center shots/pin.xml 'text="(Add to home screen|إضافة إلى الشاشة الرئيسية)"'); echo "pin add -> $B" >> shots/runs.txt
 [ -n "$B" ] && adb shell input tap $B
