@@ -114,20 +114,39 @@ final class VideoEngine: NSObject, ObservableObject, AVPictureInPictureControlle
         kvo.append(player.observe(\.timeControlStatus, options: [.new]) { [weak self] p, _ in
             let st = p.timeControlStatus
             Task { @MainActor in
-                self?.playing = st != .paused; self?.buffering = st == .waitingToPlayAtSpecifiedRate; self?.nowPlaying()
+                guard let self else { return }
+                // stopped for want of data (it stops as if paused when it does not wait by itself): still «playing», loading
+                if st != .paused { self.stalled = false }
+                self.playing = st != .paused || self.stalled; self.buffering = st == .waitingToPlayAtSpecifiedRate || self.stalled; self.nowPlaying()
                 // it keeps starting at once (see quick()): turning the player's own waiting back on once it played made it
                 // weigh the connection again and again (on a slow one it stood «loading» until a large part had come)
-                if st == .playing { if Self.oldWait { p.automaticallyWaitsToMinimizeStalling = true }; self?.vt("playing") }
-                if st == .waitingToPlayAtSpecifiedRate { self?.vt("waiting") }
+                if st == .playing { if Self.oldWait { p.automaticallyWaitsToMinimizeStalling = true }; self.vt("playing") }
+                if st == .waitingToPlayAtSpecifiedRate { self.vt("waiting") }
             }
         })
         let nc = NotificationCenter.default
+        obs.append(nc.addObserver(forName: .AVPlayerItemPlaybackStalled, object: nil, queue: .main) { [weak self] n in
+            MainActor.assumeIsolated {
+                guard let self, (n.object as? AVPlayerItem) === self.player.currentItem, self.wantPlay, !Self.oldWait else { return }
+                self.stalled = true; self.playing = true; self.buffering = true; self.vt("stalled")
+            }
+        })
+        // a call or another app's sound stopped it: it is not taken up again by itself
+        obs.append(nc.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] n in
+            MainActor.assumeIsolated {
+                guard let self, (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue, self.stalled else { return }
+                self.stalled = false; self.wantPlay = false; self.playing = false; self.buffering = false
+            }
+        })
         obs.append(nc.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] n in
             MainActor.assumeIsolated { guard let self, (n.object as? AVPlayerItem) === self.player.currentItem else { return }; self.ended() }
         })
         // the end signal sometimes never comes for an online video: standing still at its end for 2 seconds counts as the end
         endWatch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.watchEnd(); self?.resume() }
+            Task { @MainActor in
+                self?.watchEnd(); self?.resume()
+                if let t0 = self?.vt0, Date().timeIntervalSince(t0) > 20 { self?.vt("20s", end: true) }
+            }
         }
         // background: the sound goes on, the picture comes off (unless it is in the floating window)
         obs.append(nc.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -184,11 +203,11 @@ final class VideoEngine: NSObject, ObservableObject, AVPictureInPictureControlle
     /// not when the player judges that the whole of the rest will flow
     private func resume() {
         guard !Self.oldWait, wantPlay, seekTarget == nil, let item = player.currentItem, item.status == .readyToPlay,
-              player.timeControlStatus == .waitingToPlayAtSpecifiedRate else { return }
+              stalled || player.timeControlStatus == .waitingToPlayAtSpecifiedRate else { return }
         let now = player.currentTime()
         let ahead = item.loadedTimeRanges.map(\.timeRangeValue).first { $0.containsTime(now) || $0.start.seconds - now.seconds < 0.5 && $0.end > now }
             .map { $0.end.seconds - now.seconds } ?? 0
-        if ahead >= 2 || item.isPlaybackLikelyToKeepUp || item.isPlaybackBufferFull { vt("resume"); quick() }
+        if ahead >= 2 || item.isPlaybackLikelyToKeepUp || item.isPlaybackBufferFull { vt(String(format: "resume ahead=%.1f", ahead)); quick() }
     }
     private func watchEnd() {
         guard let t = track, wantPlay, seekTarget == nil, endedID != t.id, let item = player.currentItem else { stuck = nil; return }
@@ -228,7 +247,7 @@ final class VideoEngine: NSObject, ObservableObject, AVPictureInPictureControlle
     }
     func load(_ q: Int, at: Double, play: Bool, retry: Bool = false) {
         guard let t = track, let v = t.video else { return }
-        h = q; failed = false; stale = false
+        h = q; failed = false; stale = false; stalled = false
         if !retry { retries = 0 }
         if play { wantPlay = true }
         let url: URL? = VideoFiles.savedH(t.id) == q ? VideoFiles.local(t.id) : Repo.media((v.q.first { $0.h == q } ?? v.q[0]).url)
@@ -262,7 +281,7 @@ final class VideoEngine: NSObject, ObservableObject, AVPictureInPictureControlle
     private var itemKVO: NSKeyValueObservation?
     /// a copy that broke (often the connection, e.g. while the same video is being saved): tried again quietly at the same
     /// second; the message shows only when the person asked to play and it still fails
-    private var retries = 0, wantPlay = false, stale = false
+    private var retries = 0, wantPlay = false, stale = false, stalled = false
     private func recover() {
         guard let t = track else { return }
         let at = position, play = wantPlay || playing
@@ -299,7 +318,7 @@ final class VideoEngine: NSObject, ObservableObject, AVPictureInPictureControlle
         Repo.shared.event("play", ["id": track?.id ?? ""])
     }
     func toggle() { if playing { pause() } else { start() } }
-    func pause() { wantPlay = false; player.pause(); player.currentItem?.preferredForwardBufferDuration = 3 }
+    func pause() { wantPlay = false; stalled = false; player.pause(); player.currentItem?.preferredForwardBufferDuration = 3 }
     /// exact seeks: the default one jumps to the nearest key frame, which can be several seconds away —
     /// «forward 10» then landed only 6 seconds on, or even behind where it started
     /// the page is left: a playing video continues as sound in the audio player at the same moment
@@ -323,7 +342,7 @@ final class VideoEngine: NSObject, ObservableObject, AVPictureInPictureControlle
     func setQ(_ q: Int) { let at = position, was = playing; load(q, at: at, play: was) }
     func close() {
         if let t = track { Store.shared.savePosition(t.id, position, duration) }
-        player.pause(); player.replaceCurrentItem(with: nil); track = nil
+        stalled = false; player.pause(); player.replaceCurrentItem(with: nil); track = nil
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
     }
@@ -338,7 +357,6 @@ final class VideoEngine: NSObject, ObservableObject, AVPictureInPictureControlle
     private func tick(_ s: Double) {
         guard let t = track else { return }
         if s.isFinite && seekTarget == nil { position = s; if s > 0.3 && !started { started = true; vt("moving") } }
-        if let t0 = vt0, Date().timeIntervalSince(t0) > 20 { vt("20s", end: true) }
         if let d = player.currentItem?.duration.seconds, d.isFinite, d > 0 { duration = d }
         if playing, Date().timeIntervalSince(lastSave) > 5 { lastSave = Date(); Store.shared.savePosition(t.id, position, duration) }
     }
