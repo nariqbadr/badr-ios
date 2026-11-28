@@ -81,13 +81,8 @@ for m in re.finditer(r'<node [^>]*>', x):
 PY2
 }
 go home 25
-adb emu network speed 1000:2500; adb emu network delay 150:150; adb emu network status >> shots/vt.txt 2>&1
-for w in 480:0 720:0 480:150 480:0; do
-  adb logcat -c
-  go "watchplay/$w" 26
-  echo "== $w" >> shots/vt.txt
-  timeout 30 adb logcat -d -s BZVT 2>/dev/null | grep BZVT >> shots/vt.txt
-done
-snap watch
+setpref ayahReciter yasser
+go "mushafplay/track-mx0vrwsia5f4" 25; snap mushafplay
+up 2; snap mushafplay2
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 kill $GEO 2>/dev/null || true
