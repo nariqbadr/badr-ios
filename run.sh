@@ -80,27 +80,13 @@ for m in re.finditer(r'<node [^>]*>', x):
             a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 PY2
 }
-go home 20
-go wshots 15; snap wshots
-for n in 0 1 2; do adb pull /sdcard/Android/data/$P/files/wshot_$n.png shots/wshot_$n.png >/dev/null 2>&1; done
-go pin/ramadan 8; dump pin; snap pin
-B=$(center shots/pin.xml 'text="(Add to home screen|إضافة إلى الشاشة الرئيسية)"'); echo "pin add -> $B" >> shots/runs.txt
-[ -n "$B" ] && adb shell input tap $B
-sleep 6; adb shell input keyevent 3; sleep 6; snap home
-W="250 280"   # where the launcher puts it (the dump of the home screen comes back stale)
-if [ -n "$W" ]; then
-  adb shell input swipe $W $W 1600; sleep 2; dump press; snap press
-  R=$(center shots/press.xml 'content-desc="[^"]*(Change widget settings|Reconfigure|إعادة ضبط|Customize|تخصيص|Widget settings|إعدادات الأداة|إعدادات التطبيق المصغّر)[^"]*"|text="(Reconfigure|إعادة ضبط|Customize|تخصيص)"'); echo "reconfigure -> $R" >> shots/runs.txt
-  if [ -n "$R" ]; then
-    adb shell input tap $R; sleep 5; dump cfg; snap cfg
-    adb shell input tap 300 1150; sleep 3; snap cfg2
-    tapText 'text="تم"'; sleep 3; adb shell input keyevent 3; sleep 6; snap home2; dump home2
-    grep -c 'content-desc="مواقيت الصلاة"' shots/home2.xml | sed 's/^/widget after تم: /' >> shots/runs.txt
-    sleep 10; snap home3; adb shell am broadcast -a android.appwidget.action.APPWIDGET_UPDATE -n $P/com.bawazirquran.app.widget.PrayerWidget --eia appWidgetIds 2 >/dev/null; sleep 6; snap home4
-    adb shell am force-stop com.google.android.apps.nexuslauncher; sleep 2; adb shell input keyevent 3; sleep 10; snap home5
-    LP=$(adb shell pidof com.google.android.apps.nexuslauncher | tr -d "\r"); timeout 30 adb logcat -d --pid=$LP 2>/dev/null | tail -120 > shots/launcherlog.txt; adb shell dumpsys appwidget | grep -A12 "id=2\b\|Widgets:" | head -60 > shots/appwidget.txt
-  fi
-fi
+go home 25
+for w in 480:0 480:150 720:0 720:150 1080:0 480:0; do
+  adb logcat -c
+  go "watchplay/$w" 22
+  echo "== $w" >> shots/vt.txt
+  timeout 30 adb logcat -d -s BZVT 2>/dev/null | grep BZVT >> shots/vt.txt
+done
+snap watch
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
-timeout 60 adb logcat -d 2>/dev/null | grep -i -E 'BadrWidget|appwidget|RemoteViews|TransactionTooLarge' | grep -v -i 'chrome' | tail -150 > shots/widgetlog.txt || true
 kill $GEO 2>/dev/null || true
