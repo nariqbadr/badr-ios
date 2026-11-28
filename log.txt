@@ -1,0 +1,35 @@
+keys ['version', 'rev', 'site', 'surahReciters', 'readable', 'quranFull', 'quranFulls', 'adhans', 'iqamas', 'reciters', 'recitations', 'fiqh', 'notices', 'events', 'weeklyPopular', 'plays']
+reciter bawazir الشيخ خالد بن سالم باوزير
+reciter badr الشيخ بدر بن محمد التركي - تلاوات الحرم المكي
+reciter ali الشيخ علي بن عبدالله جابر
+reciter maher الشيخ ماهر بن حمد المعيقلي
+reciter yasser الشيخ ياسر بن راشد الدوسري
+reciter nasser الشيخ ناصر بن علي القطامي
+reciter ALmenshawy الشيخ محمد صديق المنشاوي
+reciter Hazza الشيخ هزاع بن عبدالله البلوشي
+reciter Mosaad الشيخ عبدالرحمن مسعد
+reciter ALKHLAF الشيخ عبدالله الخلف
+reciter ALTABLAWI الشيخ محمد محمود الطبلاوي
+reciter ALSHREEM الشيخ سعود بن إبراهيم الشريم
+reciter reciter-mvv2ntz1rr9l الشيخ عبدالله المالكي
+reciter reciter-mvvj9bf63xwr الشيخ عمر بن ضياء الدين
+reciter reciter-mvvjky5j0j8h الشيخ مشاري بن راشد العفاسي
+reciter reciter-mvvjwgelgwyl الشيخ محمد عبادة
+reciter reciter-mvvkp1zn8gi9 الشيخ عبدالملك عبدالله الراجح
+reciter reciter-mw1t9x7gyc12 الشيخ سامر الخضير
+reciter reciter-mwchwqxtgp33 الشيخ أحمد بن طالب
+reciter reciter-mwci4kl722sg الشيخ بندر بن عبالعزيز بليلة
+reciter reciter-mwn0d5oo609a القارئ محمد إبراهيم
+reciter reciter-mws27ge7d1mk الشيخ صالح سيد الأنصاري
+reciter reciter-mws4kjdfn2if الشيخ عبدالرحمن الجريذي
+readable type <class 'dict'> ['sr', 'tracks', 'v', 'dur', 'play']
+tracks 81
+track track-24 ALSHREEM فجرية من خواتيم سورة المؤمنون بتحبير خاشع الشيخ سعود الشريم
+track track-mvxd9u04qvul reciter-mvv2ntz1rr9l تلاوة من سورتي المائدة و الأنعام صلاة القيام ليلة ٢٢ رمضان ١
+track track-mwcizkgwyxmr reciter-mwchwqxtgp33 تلاوة من سورة الأنعام لفضيلة الشيخ أحمد بن طالب
+track track-mwla2j9f0hmm yasser سورة الأنعام
+track track-mwsepbtld5eu ALSHREEM تلاوة خاشعة بالصوت الرخيم لفضيلة الشيخ سعود الشريم من سورة ا
+track track-mx0vrwsia5f4 ALSHREEM تلاوات فجرية لفضيلة الشيخ د.سعود الشريم من الحرم المكي
+site keys ['title', 'subtitle', 'announcement', 'showAnnouncement', 'defaultTheme', 'featuredReciterId', 'live', 'sections', 'allowDownloads', 'maintenance', 'seo', 'pwa', 'features', 'showAdminLink', 'finalBuild', 'player', 'tagline', 'heroTitle', 'heroText', 'logo', 'announcementLink', 'accent', 'mushafUrl', 'mushafOffset', 'heroImage', 'adhanUrl', 'maker', 'dailyAyah', 'prayer', 'footer', 'introImage', 'push', 'surahReciters', 'about', 'reciterNames', 'app', 'newBadgeDays', 'brand2', 'quranFulls', 'adhanVoices']
+reciterNames []
+surahReciters [{"id": "badr", "name": "الشيخ بدر التركي"}, {"id": "qmvykjtrt", "name": "الشيخ ياسر الدوسري"}]
