@@ -34,6 +34,12 @@ for t in tr:
             print('   ffprobe:',pr.strip().replace('\n',' | '))
             kf=subprocess.run(['ffprobe','-v','error','-select_streams','v:0','-skip_frame','nokey','-show_entries','frame=pts_time','-read_intervals','%+60','-of','csv=p=0',u],capture_output=True,text=True,timeout=180).stdout.split()
             print('   keyframes first 60s:',kf[:15])
+            pk=subprocess.run(['ffprobe','-v','error','-show_entries','packet=stream_index,pos,pts_time','-read_intervals','%+20','-of','csv=p=0',u],capture_output=True,text=True,timeout=180).stdout.split()
+            # interleave: largest jump of byte positions between consecutive packets, and the stream order of the first 40
+            rows=[r.split(',') for r in pk if r.count(',')>=2]
+            pos=[int(r[2]) for r in rows if r[2].isdigit()]
+            print('   packets first 20s:',len(rows),'streams order',''.join(r[0] for r in rows[:60]),'max byte gap',max((b-a for a,b in zip(pos,pos[1:])),default=0))
+            print('   audio first pos', next((r for r in rows if r[0]=='1'),None), 'video first', next((r for r in rows if r[0]=='0'),None))
             print('   8MB from start:',speed(u,0,8))
             print('   8MB from 40%:',speed(u,int(size*0.4),8))
             print('   8MB from 40% again:',speed(u,int(size*0.4),8))
