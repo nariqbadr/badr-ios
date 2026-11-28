@@ -41,6 +41,7 @@ jobs:
         env:
           TL: ${{ secrets.BZ_TEST_LOGIN }}
           TP: ${{ secrets.BZ_TEST_PASS }}
+          VTONLY: ${{ contains(github.event.head_commit.message, '[vtonly]') }}
         continue-on-error: true
         timeout-minutes: 40
         run: |
@@ -68,13 +69,23 @@ jobs:
           # a video turned to full screen: the app must stay responsive (it froze — two pages passing the video layer to and
           # fro — and was killed in the background), then sent to the background and back
           T() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-          # how long a video takes to start after «play»: each copy, from its start and from a saved place (vt.txt)
-          for w in 480:0 480:150 720:0 720:150 1080:0 480:0; do
+          # how long a video takes to start after «play» on a slow connection (2.5 Mbit/s, 150 ms, only to the site's
+          # servers): the earlier way (BZ_OLDWAIT) and the new one, from the start and from a saved place (vt.txt)
+          IPS=$( (dig +short bawazirquran.com; echo 77.37.76.30; echo 147.79.120.133) | grep -E '^[0-9.]+$' | sort -u | tr '\n' ' ')
+          echo "throttled: $IPS" >> shots/vt.txt
+          sudo dnctl pipe 1 config bw 2500Kbit/s delay 150; sudo dnctl pipe 2 config bw 1000Kbit/s delay 150
+          { echo 'dummynet-anchor "bz"'; echo 'anchor "bz"'; } > /tmp/pf.conf
+          for ip in $IPS; do echo "dummynet in quick proto tcp from $ip to any pipe 1"; echo "dummynet out quick proto tcp from any to $ip pipe 2"; done > /tmp/bz.conf
+          sudo pfctl -f /tmp/pf.conf 2>/dev/null; sudo pfctl -a bz -f /tmp/bz.conf 2>>shots/vt.txt; sudo pfctl -E 2>/dev/null || true
+          for w in old:480:0 new:480:0 old:480:150 new:480:150 new:720:0 old:720:0; do
             T 30 xcrun simctl terminate "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
-            SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ROUTE=watch SIMCTL_CHILD_BZ_WATCHPLAY=$w T 40 xcrun simctl launch "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "vt $w launch hung" >> shots/runs.txt
-            sleep 20; echo "== $w" >> shots/vt.txt
+            O=""; [ "${w%%:*}" = old ] && O=1
+            SIMCTL_CHILD_BZ_OLDWAIT=$O SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ROUTE=watch SIMCTL_CHILD_BZ_WATCHPLAY=${w#*:} T 40 xcrun simctl launch "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "vt $w launch hung" >> shots/runs.txt
+            sleep 28
           done
+          sudo pfctl -a bz -F all 2>/dev/null || true; sudo dnctl -q flush || true
           D=$(xcrun simctl get_app_container "$UDID" com.bawazirquran.app data 2>/dev/null); cat "$D/Documents/vt.txt" >> shots/vt.txt 2>/dev/null || echo "no vt.txt" >> shots/vt.txt
+          if [ "$VTONLY" != true ]; then
           for m in new; do
             T 30 xcrun simctl terminate "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
             if [ $m = old ]; then SIMCTL_CHILD_BZ_OLDDISAPPEAR=1 SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ROUTE=watch SIMCTL_CHILD_BZ_WATCHFULL=1 T 40 xcrun simctl launch "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "full-$m launch hung" >> shots/runs.txt
@@ -98,6 +109,7 @@ jobs:
           sleep 40
           if xcrun simctl spawn "$UDID" launchctl list | grep -q UIKitApplication:com.bawazirquran.app; then echo "clipfonts ok" >> shots/runs.txt; else echo "clipfonts CRASHED" >> shots/runs.txt; fi
           xcrun simctl io "$UDID" screenshot "shots/clipfonts.png" >/dev/null 2>&1 || true
+          fi
           for r in ${BZ_SHOTS:-home watch recitations}; do
             T=""; case "$r" in *@*) T="${r##*@}";; esac
             SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_THEME="$T" SIMCTL_CHILD_BZ_ROUTE="${r%@*}" xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1

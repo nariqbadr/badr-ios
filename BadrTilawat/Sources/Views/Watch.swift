@@ -115,8 +115,10 @@ final class VideoEngine: NSObject, ObservableObject, AVPictureInPictureControlle
             let st = p.timeControlStatus
             Task { @MainActor in
                 self?.playing = st != .paused; self?.buffering = st == .waitingToPlayAtSpecifiedRate; self?.nowPlaying()
-                // started at once (see quick()); once it plays, later stalls wait for enough again, as usual
-                if st == .playing { p.automaticallyWaitsToMinimizeStalling = true; self?.vt("playing") }
+                // it keeps starting at once (see quick()): turning the player's own waiting back on once it played made it
+                // weigh the connection again and again (on a slow one it stood «loading» until a large part had come)
+                if st == .playing { if Self.oldWait { p.automaticallyWaitsToMinimizeStalling = true }; self?.vt("playing") }
+                if st == .waitingToPlayAtSpecifiedRate { self?.vt("waiting") }
             }
         })
         let nc = NotificationCenter.default
@@ -125,7 +127,7 @@ final class VideoEngine: NSObject, ObservableObject, AVPictureInPictureControlle
         })
         // the end signal sometimes never comes for an online video: standing still at its end for 2 seconds counts as the end
         endWatch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.watchEnd() }
+            Task { @MainActor in self?.watchEnd(); self?.resume() }
         }
         // background: the sound goes on, the picture comes off (unless it is in the floating window)
         obs.append(nc.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -176,6 +178,18 @@ final class VideoEngine: NSObject, ObservableObject, AVPictureInPictureControlle
 
     private var endWatch: Timer?
     private var stuck: (at: Double, since: Date)?, endedID: String?
+    /// the simulator's tests (BZ_OLDWAIT): the earlier way, to compare with on a slow connection
+    static let oldWait = RootView.shot != nil && ProcessInfo.processInfo.environment["BZ_OLDWAIT"] != nil
+    /// stopped for want of data while it should play: it goes on as soon as 2 seconds ahead are here (as on Android),
+    /// not when the player judges that the whole of the rest will flow
+    private func resume() {
+        guard !Self.oldWait, wantPlay, seekTarget == nil, let item = player.currentItem, item.status == .readyToPlay,
+              player.timeControlStatus == .waitingToPlayAtSpecifiedRate else { return }
+        let now = player.currentTime()
+        let ahead = item.loadedTimeRanges.map(\.timeRangeValue).first { $0.containsTime(now) || $0.start.seconds - now.seconds < 0.5 && $0.end > now }
+            .map { $0.end.seconds - now.seconds } ?? 0
+        if ahead >= 2 || item.isPlaybackLikelyToKeepUp || item.isPlaybackBufferFull { vt("resume"); quick() }
+    }
     private func watchEnd() {
         guard let t = track, wantPlay, seekTarget == nil, endedID != t.id, let item = player.currentItem else { stuck = nil; return }
         let d = item.duration.seconds, len = d.isFinite && d > 0 ? d : duration
@@ -272,7 +286,7 @@ final class VideoEngine: NSObject, ObservableObject, AVPictureInPictureControlle
         try? (old + line + "\n").write(to: u, atomically: true, encoding: .utf8)
     }
     func start() {
-        if RootView.shot != nil, ProcessInfo.processInfo.environment["BZ_WATCHPLAY"] != nil { vt0 = Date() }
+        if RootView.shot != nil, ProcessInfo.processInfo.environment["BZ_WATCHPLAY"] != nil { vt0 = Date(); vt("start " + (ProcessInfo.processInfo.environment["BZ_WATCHPLAY"] ?? "") + (Self.oldWait ? " old" : " new")) }
         // a paused copy that broke meanwhile: a fresh one, from the same second
         if stale || player.currentItem == nil || player.currentItem?.status == .failed { stale = false; retries = 0; wantPlay = true; load(h, at: position, play: true); return }
         wantPlay = true
@@ -324,7 +338,7 @@ final class VideoEngine: NSObject, ObservableObject, AVPictureInPictureControlle
     private func tick(_ s: Double) {
         guard let t = track else { return }
         if s.isFinite && seekTarget == nil { position = s; if s > 0.3 && !started { started = true; vt("moving") } }
-        if let t0 = vt0, Date().timeIntervalSince(t0) > 12 { vt("12s", end: true) }
+        if let t0 = vt0, Date().timeIntervalSince(t0) > 20 { vt("20s", end: true) }
         if let d = player.currentItem?.duration.seconds, d.isFinite, d > 0 { duration = d }
         if playing, Date().timeIntervalSince(lastSave) > 5 { lastSave = Date(); Store.shared.savePosition(t.id, position, duration) }
     }
