@@ -168,7 +168,7 @@ struct ComposeView: View {
                             if cm.videoPct >= 0 { err = tr("انتظر حتى يكتمل رفع الفيديو."); return }
                             busy = true; err = nil
                             Task {
-                                do { try await cm.post(text: text, media: media, embed: att, replyTo: reply, quoteOf: quote); ui.say(tr("نُشر ✓")); ui.path.removeLast() }
+                                do { let held = try await cm.post(text: text, media: media, embed: att, replyTo: reply, quoteOf: quote); ui.say(held ? tr("منشورك فيه ألفاظ غير لائقة — أُرسل للإدارة، ويظهر لو وافقت عليه.") : tr("نُشر ✓")); ui.path.removeLast() }
                                 catch { err = Community.msg(error) }
                                 busy = false
                             }
