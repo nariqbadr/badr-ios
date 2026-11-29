@@ -192,6 +192,8 @@ function bzc_cfg(): array {
         // a size saved before videos came in pieces (when 200 was the most) counts as at least 500 until it is saved again
         'videoMaxMb' => max(5, min(BZC_VIDEO_CAP_MB, empty($s['videoV2']) ? max(500, (int)($s['videoMaxMb'] ?? 500)) : (int)($s['videoMaxMb'] ?? 500))),
         'postsPerHour' => max(1, min(500, (int)($s['postsPerHour'] ?? 30))),
+        // «حسابات مقترحة»: 'x' — ranked as X ranks «who to follow» (the default), 'classic' — the earlier way (till 2.21.70)
+        'suggest' => ($s['suggest'] ?? 'x') === 'classic' ? 'classic' : 'x',
     ];
 }
 function bzc_secret(): string { $c = bz_admin_cfg(); return hash('sha256', 'bzc|' . $c['token_secret']); }
@@ -1136,6 +1138,7 @@ function bz_api_c_suggest(): void {
     $mine = $v ? array_map('intval', $wpdb->get_col($wpdb->prepare("SELECT followee FROM $f WHERE follower = %d", $vid)) ?: []) : [];
     $skip = array_merge($mine, $vid ? [$vid] : [], $v ? bzc_rel($v)['hide'] : []);
     $not = ' AND id NOT IN (' . bzc_ids_sql($skip) . ')';
+    if (bzc_cfg()['suggest'] === 'classic') { bzc_suggest_out(bzc_suggest_classic($v, $owners, $mine, $skip)); }
     $score = []; $rows = [];
     $take = function (array $rs, callable $pts) use (&$score, &$rows, $skip) {
         foreach ($rs as $r) { $id = (int)$r['id']; if (in_array($id, $skip, true) || ($r['status'] ?? 'active') !== 'active') continue; $rows[$id] = $r; $score[$id] = ($score[$id] ?? 0) + $pts($r); }
@@ -1164,7 +1167,38 @@ function bz_api_c_suggest(): void {
     if ($own) { $ids = array_values(array_unique(array_merge($own, $ids))); foreach ($own as $o) if (!isset($rows[$o])) { $r = bzc_member($o); if ($r) $rows[$o] = $r; } }
     $ids = array_slice(array_values(array_filter($ids, fn($i) => isset($rows[$i]))), 0, 10);
     $backSet = array_fill_keys($back, 1);
-    $people = array_map(fn($i) => bzc_pub_member($rows[$i], true) + ['iFollow' => false, 'followsMe' => isset($backSet[$i])], $ids);
+    bzc_suggest_out(array_map(fn($i) => bzc_pub_member($rows[$i], true) + ['iFollow' => false, 'followsMe' => isset($backSet[$i])], $ids));
+}
+/**
+ * The earlier «حسابات مقترحة» (chosen in the dashboard: المجتمع ← ترتيب الحسابات المقترحة ← الترتيب السابق): first the owner;
+ * once you follow the owner — accounts with a badge, people followed by the people you follow, and a few active members
+ * (a different few each day). Never yourself, people you follow, hidden accounts, or accounts that haven't posted yet.
+ */
+function bzc_suggest_classic(?array $v, array $owners, array $mine, array $skip): array {
+    global $wpdb;
+    $mt = bzc_t('members'); $f = bzc_t('follows');
+    $pick = [];
+    $add = function (array $rows) use (&$pick, $skip) { foreach ($rows as $r) { $id = (int)$r['id']; if (count($pick) >= 5 || isset($pick[$id]) || in_array($id, $skip, true)) continue; $pick[$id] = $r; } };
+    if ($owners) $add($wpdb->get_results('SELECT * FROM ' . $mt . ' WHERE id IN (' . bzc_ids_sql($owners) . ')', ARRAY_A) ?: []);
+    $followsOwner = $v && (!$owners || array_intersect($owners, $mine) || in_array((int)$v['id'], $owners, true));
+    if ($followsOwner) {
+        $not = ' AND id NOT IN (' . bzc_ids_sql($skip) . ')';
+        $day = wp_date('Y-m-d');
+        $badged = $wpdb->get_results("SELECT * FROM $mt WHERE status = 'active' AND (verified > 0 OR badges <> '')$not ORDER BY followers DESC LIMIT 20", ARRAY_A) ?: [];
+        usort($badged, fn($a, $b) => crc32($day . $a['id']) <=> crc32($day . $b['id']));
+        $add(array_slice($badged, 0, 2));
+        if ($mine) $add($wpdb->get_results($wpdb->prepare("SELECT m.*, COUNT(*) n FROM $f x JOIN $mt m ON m.id = x.followee WHERE x.follower IN (" . bzc_ids_sql($mine) . ") AND m.status = 'active' AND m.posts > 0 AND m.id NOT IN (" . bzc_ids_sql($skip) . ") GROUP BY m.id ORDER BY n DESC, m.followers DESC LIMIT %d", 3), ARRAY_A) ?: []);
+        $active = $wpdb->get_results($wpdb->prepare("SELECT * FROM $mt WHERE status = 'active' AND posts > 0 AND last_seen > %d$not ORDER BY followers DESC LIMIT 40", time() - 30 * DAY_IN_SECONDS), ARRAY_A) ?: [];
+        usort($active, fn($a, $b) => crc32($day . '|' . ($v['id'] ?? 0) . '|' . $a['id']) <=> crc32($day . '|' . ($v['id'] ?? 0) . '|' . $b['id']));
+        $add($active);
+    }
+    // «رد المتابعة» shows here too
+    $back = $v ? array_fill_keys(array_map('intval', $wpdb->get_col($wpdb->prepare("SELECT follower FROM $f WHERE followee = %d", (int)$v['id'])) ?: []), 1) : [];
+    return array_map(fn($r) => bzc_pub_member($r, true) + ['iFollow' => false, 'followsMe' => isset($back[(int)$r['id']])], array_values($pick));
+}
+/** the people chosen (either way) and the week's hashtags (none with an insult in it) */
+function bzc_suggest_out(array $people): void {
+    global $wpdb;
     $tags = [];
     foreach ($wpdb->get_col($wpdb->prepare('SELECT body FROM ' . bzc_t('posts') . " WHERE deleted = 0 AND kind = 'post' AND created > %d AND body LIKE %s ORDER BY id DESC LIMIT 400", time() - 7 * DAY_IN_SECONDS, '%#%')) as $b)
         if (preg_match_all('/#([\p{L}\p{N}_]{2,40})/u', $b, $mm)) foreach (array_unique($mm[1]) as $tg) $tags[$tg] = ($tags[$tg] ?? 0) + 1;

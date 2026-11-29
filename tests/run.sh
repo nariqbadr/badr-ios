@@ -18,6 +18,11 @@ A="http://127.0.0.1:8080/wp/wp-admin/admin-ajax.php?action=bz&do="
 g() { curl -s -b "$CK" -H "X-BZC-CSRF: $CS" "$A$1"; }
 echo "== c_me (alice)"; g c_me | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('me',{}).get('handle'),d.get('cfg'))"
 echo "== suggestions (alice)"; g c_suggest | python3 -c "import json,sys;d=json.load(sys.stdin);[print(p['handle'],p['name'],'followsMe' if p.get('followsMe') else '', 'iFollow' if p.get('iFollow') else '') for p in d['people']];print('tags',d['tags'])"
+echo "== suggestions, the earlier way (classic)"; wpc eval-file $PWD/tests/setsug.php classic; echo
+g c_suggest | python3 -c "import json,sys;d=json.load(sys.stdin);[print(p['handle'],'followsMe' if p.get('followsMe') else '') for p in d['people']]"
+echo "visitor (classic): $(curl -s "${A}c_suggest" | python3 -c "import json,sys;d=json.load(sys.stdin);print([p['handle'] for p in d['people']])")"
+wpc eval-file $PWD/tests/setsug.php x; echo
+echo "alice (new again): $(g c_suggest | python3 -c "import json,sys;d=json.load(sys.stdin);print([p['handle'] for p in d['people']])")"
 echo "== suggestions (visitor)"; curl -s "${A}c_suggest" | python3 -c "import json,sys;d=json.load(sys.stdin);print([p['handle'] for p in d['people']])"
 echo "== bob's posts (visitor): the filter"; curl -s "${A}c_user&handle=bob" | python3 -c "import json,sys;d=json.load(sys.stdin);[print(i['post']['text']) for i in d.get('items',[])]"
 echo "== a member's name and bio"; curl -s "${A}c_user&handle=eve" | python3 -c "import json,sys;d=json.load(sys.stdin);u=d.get('user') or d.get('profile') or {};print(u.get('name'),'|',u.get('bio'))"
