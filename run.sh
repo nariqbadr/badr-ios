@@ -81,8 +81,8 @@ for m in re.finditer(r'<node [^>]*>', x):
 PY2
 }
 go home 25
-go recitations 20
-adb shell input swipe 540 1300 540 700 600; sleep 2; snap recs
-adb shell input swipe 300 1050 1000 1050 500; sleep 2; snap recs2
+go heldsheet 14; snap held
+setpref theme graphite
+go heldsheet 14; snap held-graphite
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 kill $GEO 2>/dev/null || true
