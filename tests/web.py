@@ -47,6 +47,7 @@ with sync_playwright() as p:
     time.sleep(1.2)
     print('after taking it back, the box has:', mp.input_value('#cmTopC textarea'))
     mp.screenshot(path='out/web-held-back.png')
+    time.sleep(61)   # the site lets a member post 6 times a minute
     # the desktop look
     pg.fill('#cmTopC textarea', 'يا حمار انت عرص')
     pg.click('#cmTopC [data-c="send"]')
