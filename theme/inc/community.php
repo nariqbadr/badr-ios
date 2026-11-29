@@ -10,7 +10,7 @@
 if (!defined('ABSPATH')) exit;
 
 const BZC_COOKIE = 'bzc_session';
-const BZC_DB_VERSION = '5';
+const BZC_DB_VERSION = '6';
 /** Badges an admin can give (several per member), in display order. */
 const BZC_BADGES = ['owner', 'admin', 'mod', 'official', 'verified', 'reciter', 'teacher', 'supporter', 'founder'];
 const BZC_MAX_TEXT = 280;
@@ -148,6 +148,9 @@ function bzc_install(): void {
         PRIMARY KEY (id),
         KEY member_id (member_id, last)
     ) $c");
+    // v6: a post kept back for an insult and then allowed by the administration is shown as written
+    $pcols = $wpdb->get_col("SHOW COLUMNS FROM $p", 0);
+    if (is_array($pcols) && $pcols && !in_array('allowed', $pcols, true)) $wpdb->query("ALTER TABLE $p ADD COLUMN allowed TINYINT NOT NULL DEFAULT 0");
     update_option('bzc_db', BZC_DB_VERSION, true);
 }
 /** Remember the member's IP / app / device: one row per (member, IP, device), refreshed at most every 5 minutes. */
@@ -363,7 +366,7 @@ function bzc_hydrate(array $rows, ?array $viewer, int $depth = 0): array {
         $out[] = [
             'id' => (int)$r['id'],
             'author' => $a ? bzc_pub_member($a) : null,
-            'text' => $gone ? '' : (!empty($GLOBALS['bzc_admin_view']) ? (string)$r['body'] : bzc_clean((string)$r['body'])),
+            'text' => $gone ? '' : (!empty($GLOBALS['bzc_admin_view']) || !empty($r['allowed']) ? (string)$r['body'] : bzc_clean((string)$r['body'])),
             'media' => $gone ? [] : (json_decode((string)$r['media'], true) ?: []),
             'embed' => $gone ? '' : (string)$r['embed'],
             'created' => (int)$r['created'],
@@ -1347,7 +1350,7 @@ function bz_api_cm_post_action(): void {
     // a post kept back for an insult: allowed (out now, as if just posted) or refused (removed)
     if (in_array(bz_in('act'), ['allow', 'refuse'], true)) {
         if ((int)$p['deleted'] !== 2) bz_err('bad_request', 422);
-        if (bz_in('act') === 'allow') { $wpdb->update(bzc_t('posts'), ['deleted' => 0, 'created' => time()], ['id' => $p['id']]); $p['deleted'] = 0; bzc_after_post($p); }
+        if (bz_in('act') === 'allow') { $wpdb->update(bzc_t('posts'), ['deleted' => 0, 'created' => time(), 'allowed' => 1], ['id' => $p['id']]); $p['deleted'] = 0; bzc_after_post($p); }
         else $wpdb->update(bzc_t('posts'), ['deleted' => 1], ['id' => $p['id']]);
         bz_audit('community', (bz_in('act') === 'allow' ? 'السماح بمنشور كان ينتظر الموافقة' : 'رفض منشور فيه ألفاظ غير لائقة') . ' #' . $p['id']);
         bz_out(['ok' => true, 'held' => bzc_held_count()]);
