@@ -1,0 +1,4 @@
+full-new pid=24614
+full-new settings opened
+full-new CRASHED in background
+bisect: stop after full screen

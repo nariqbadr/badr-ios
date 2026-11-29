@@ -1,0 +1,2 @@
+Sampling process 24614 for 2 seconds with 1 millisecond of run time between samples
+/Users/runner/work/_temp/c5a4a66a-ac03-402d-83d4-0109875d5942.sh: line 24: 28324 Alarm clock: 14         perl -e 'alarm shift; exec @ARGV' "$@"

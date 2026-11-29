@@ -1,0 +1,2 @@
+24073 /Users/runner/Library/Developer/CoreSimulator/Devices/C15FAC2A-CB46-4F16-B882-3970BD44CFAD/data/Containers/Bundle/Application/28ACC742-59B5-428C-9F2C-AB7D3DE04A67/BadrTilawat.app/PlugIns/BadrWidgets.appex/BadrWidgets -LaunchArguments eyJ0eXBlIjoxLCJlbmhhbmNlZFNlY3VyaXR5IjpmYWxzZSwic2VydmljZU5hbWUiOiJjb20uYmF3YXppcnF1cmFuLmFwcC53aWRnZXRzIn0=
+24614 /Users/runner/Library/Developer/CoreSimulator/Devices/C15FAC2A-CB46-4F16-B882-3970BD44CFAD/data/Containers/Bundle/Application/28ACC742-59B5-428C-9F2C-AB7D3DE04A67/BadrTilawat.app/BadrTilawat
