@@ -168,6 +168,12 @@ final class Community: ObservableObject {
                     do { r = try await api("c_upload_chunk", form: ["id": id, "i": "\(i)", "n": "\(n)", "size": "\(size)", "w": "\(w)", "h": "\(h)"], file: ("video.part", "application/octet-stream", d)); break }
                     catch let e as CmError {
                         if e.code == "c_upload_lost" { lost = true; break }
+                        // a site not yet updated has no pieces: the whole file at once, as before
+                        if e.code == "unknown_action" && i == 0 {
+                            let all = try Data(contentsOf: url, options: .mappedIfSafe)
+                            let r = try await api("c_upload", form: ["kind": "video", "w": "\(w)", "h": "\(h)"], file: ("video.mp4", "video/mp4", all))
+                            return CMedia(type: "video", url: r["url"].str, path: r["path"].str, w: r["w"].int, h: r["h"].int)
+                        }
                         if t == 2 || e.code != "network" { throw e }
                         try await Task.sleep(nanoseconds: UInt64(1_500_000_000 * (t + 1)))
                     }
@@ -257,16 +263,3 @@ final class Community: ObservableObject {
     static func num(_ n: Int) -> String { n >= 1000 ? String(format: "%.1fK", Double(n) / 1000).replacingOccurrences(of: ".0K", with: "K") : n.ar }
 }
 
-/// a video picked from the photos, copied to a file of its own (it is sent from there piece by piece)
-struct PickedMovie: Transferable {
-    let url: URL
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(contentType: .movie) { m in SentTransferredFile(m.url) } importing: { r in
-            let ext = r.file.pathExtension.isEmpty ? "mov" : r.file.pathExtension
-            let dst = FileManager.default.temporaryDirectory.appendingPathComponent("cm-\(UUID().uuidString).\(ext)")
-            try? FileManager.default.removeItem(at: dst)
-            try FileManager.default.copyItem(at: r.file, to: dst)
-            return PickedMovie(url: dst)
-        }
-    }
-}
