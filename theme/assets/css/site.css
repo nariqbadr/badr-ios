@@ -2929,7 +2929,8 @@ button.bh-row { cursor: pointer; font: inherit; }
 .cm-held-card h2 { font-size: 25px; color: var(--text); margin-bottom: 8px; }
 .cm-held-card p { color: var(--muted); font-size: 15px; line-height: 1.8; margin: 0 auto 16px; max-width: 32ch; }
 .cm-held-text { margin: 0 0 20px; padding: 12px 16px; border-radius: 16px; background: var(--surface-2, rgba(255, 255, 255, .04)); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); color: var(--text); font-size: 15px; line-height: 1.9; text-align: start; overflow-wrap: anywhere; max-height: 9.5em; overflow: hidden; }
-.cm-held-text mark { background: color-mix(in srgb, var(--danger) 20%, transparent); color: var(--danger); border-radius: 8px; padding: 0 7px; letter-spacing: 2px; font-weight: 800; }
+.cm-held-text mark { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 2.6em; height: 1.55em; padding: 0 8px; margin: 0 2px; vertical-align: middle; border-radius: 9px; background: color-mix(in srgb, var(--danger) 20%, transparent); }
+.cm-held-text mark i { width: 5px; height: 5px; border-radius: 50%; background: var(--danger); }
 .cm-held-ok { width: 100%; justify-content: center; padding-block: 13px; font-size: 16px; border-radius: 16px; }
 .cm-held-edit { margin-top: 6px; width: 100%; padding: 11px; background: none; border: 0; color: var(--gold); font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; border-radius: 12px; }
 .cm-held-edit:hover, .cm-held-edit:focus-visible { background: color-mix(in srgb, var(--gold) 10%, transparent); }

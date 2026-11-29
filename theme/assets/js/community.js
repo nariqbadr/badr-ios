@@ -361,7 +361,7 @@ async function upVideo(f, dur, progress, cancelled) {
  */
 function heldNotice(j, restore) {
   $('#cmHeld')?.remove();
-  const words = esc(j.preview || '').replace(/\*\*\*/g, '<mark aria-label="كلمة غير لائقة">•••</mark>');
+  const words = esc(j.preview || '').replace(/\*\*\*/g, '<mark aria-label="كلمة غير لائقة"><i></i><i></i><i></i></mark>');
   const el = document.createElement('div'); el.className = 'cm-held'; el.id = 'cmHeld';
   el.innerHTML = `<div class="cm-held-card" role="alertdialog" aria-modal="true" aria-labelledby="cmHeldT" aria-describedby="cmHeldD">
       <div class="cm-held-seal" aria-hidden="true"><span class="ring"></span>${icon('shield')}<i>!</i></div>
