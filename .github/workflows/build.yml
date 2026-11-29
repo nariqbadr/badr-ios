@@ -1,7 +1,7 @@
 name: Build iPhone app (unsigned IPA for Sideloadly)
 on:
   push:
-    branches: [main]
+    branches: [main, bisect, bisect2]
   workflow_dispatch:
 permissions:
   contents: write
@@ -37,7 +37,7 @@ jobs:
           git checkout -q -b ci-logs && git add -A && git commit -qm "build ${GITHUB_RUN_NUMBER}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:ci-logs
       - name: Simulator run (screenshots + crash check)
-        if: always() && contains(github.event.head_commit.message, '[shots]')
+        if: always() && (contains(github.event.head_commit.message, '[shots]') || startsWith(github.ref_name, 'bisect'))
         env:
           TL: ${{ secrets.BZ_TEST_LOGIN }}
           TP: ${{ secrets.BZ_TEST_PASS }}
@@ -97,7 +97,7 @@ jobs:
             T 30 xcrun simctl terminate "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
             if [ $m = old ]; then SIMCTL_CHILD_BZ_OLDDISAPPEAR=1 SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ROUTE=watch SIMCTL_CHILD_BZ_WATCHFULL=1 T 40 xcrun simctl launch "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "full-$m launch hung" >> shots/runs.txt
             else SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ROUTE=watch SIMCTL_CHILD_BZ_WATCHFULL=1 T 40 xcrun simctl launch "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "full-$m launch hung" >> shots/runs.txt; fi
-            for k in 1 2 3 4; do sleep 4; T 20 xcrun simctl io "$UDID" screenshot "shots/full-$m-$k.png" >/dev/null 2>&1 || echo "full-$m shot $k hung" >> shots/runs.txt; done
+            for k in 1 2 3 4 5 6 7 8; do sleep 3; T 20 xcrun simctl io "$UDID" screenshot "shots/full-$m-$k.png" >/dev/null 2>&1 || echo "full-$m shot $k hung" >> shots/runs.txt; done
             ps axo pid,command | grep -i 'badrtilawat\|bawazir' | grep -v grep > "shots/ps-$m.txt" || true
             PID=$(ps axo pid,command | grep -i '\.app/BadrTilawat' | grep -v grep | awk '{print $1}' | head -1)
             echo "full-$m pid=$PID" >> shots/runs.txt
@@ -107,6 +107,7 @@ jobs:
             if T 20 xcrun simctl spawn "$UDID" launchctl list | grep -q UIKitApplication:com.bawazirquran.app; then echo "full-$m alive in background" >> shots/runs.txt; else echo "full-$m CRASHED in background" >> shots/runs.txt; fi
             find ~/Library/Logs/DiagnosticReports -name "BadrTilawat*" -exec cp {} shots/ \; 2>/dev/null || true
           done
+          case "$GITHUB_REF_NAME" in bisect*) echo "bisect: stop after full screen" >> shots/runs.txt; exit 0;; esac
           # memorizing «إخفاء حتى تُقرأ»: hidden words not seen, the words appearing one by one as the sheikh reads
           SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ROUTE=read SIMCTL_CHILD_BZ_HIFZ=until xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1
           for k in 1 2 3 4; do sleep 8; xcrun simctl io "$UDID" screenshot "shots/hifz-$k.png" >/dev/null 2>&1 || true; done
