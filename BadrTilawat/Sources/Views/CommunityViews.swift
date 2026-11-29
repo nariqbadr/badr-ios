@@ -113,6 +113,9 @@ struct ComposeView: View {
     @State private var media: [CMedia] = []
     @State private var pick: [PhotosPickerItem] = []
     @State private var pickVideo: PhotosPickerItem?
+    /// kept back for an insult: its notice (HeldSheet)
+    @State private var held: HeldPost?
+    @State private var heldBack = false
     @State private var busy = false
     @State private var err: String?
     @State private var auth = false
@@ -168,7 +171,7 @@ struct ComposeView: View {
                             if cm.videoPct >= 0 { err = tr("انتظر حتى يكتمل رفع الفيديو."); return }
                             busy = true; err = nil
                             Task {
-                                do { let held = try await cm.post(text: text, media: media, embed: att, replyTo: reply, quoteOf: quote); ui.say(held ? tr("منشورك فيه ألفاظ غير لائقة — أُرسل للإدارة، ويظهر لو وافقت عليه.") : tr("نُشر ✓")); ui.path.removeLast() }
+                                do { if let h = try await cm.post(text: text, media: media, embed: att, replyTo: reply, quoteOf: quote) { held = h } else { ui.say(tr("نُشر ✓")); ui.path.removeLast() } }
                                 catch { err = Community.msg(error) }
                                 busy = false
                             }
@@ -178,7 +181,11 @@ struct ComposeView: View {
             }.padding(18)
         }
         .background(Backdrop()).navigationTitle(reply > 0 ? tr("ردّ") : quote > 0 ? tr("اقتباس") : tr("منشور جديد")).navigationBarTitleDisplayMode(.inline)
-        .task { await cm.loadMe() }
+        .task {
+            await cm.loadMe()
+            // tests (BZ_ROUTE=heldsheet): the notice of a post kept back, as the poster sees it
+            if RootView.shot == "heldsheet" { try? await Task.sleep(nanoseconds: 1_000_000_000); held = HeldPost(id: 0, preview: "انت حمار يا *** ***، والله ما انت فاهم حاجة") }
+        }
         .onChange(of: pick) { items in
             Task {
                 for it in items { if let d = try? await it.loadTransferable(type: Data.self), let img = UIImage(data: d) { do { media.append(try await cm.upload(img)) } catch { err = Community.msg(error) } } }
@@ -198,6 +205,51 @@ struct ComposeView: View {
             }
         }
         .bzSheet(isPresented: $auth) { AuthSheet() }
+        // «حسنًا» leaves the composer; «اسحبه وعدّل الكلام» takes the post back and keeps its text here
+        .sheet(item: $held, onDismiss: { if !heldBack { ui.path.removeLast() }; heldBack = false }) { h in
+            HeldSheet(preview: h.preview) { held = nil } onEdit: {
+                Task { do { try await cm.withdraw(h.id); heldBack = true; held = nil; ui.say(tr("سُحب المنشور — عدّله وانشره من جديد")) } catch { ui.say(Community.msg(error)) } }
+            }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(c.bg2)
+        }
+    }
+}
+
+/// A post kept back for an insult: a seal (a shield in a turning dashed ring), what happens next, the post as others would
+/// have seen it (the words that kept it back as dots), «حسنًا» and «اسحبه وعدّل الكلام». As the site's notice.
+struct HeldSheet: View {
+    let preview: String
+    let onOk: () -> Void
+    let onEdit: () -> Void
+    @Environment(\.pal) private var c
+    @State private var turn = false
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                ZStack {
+                    Circle().stroke(c.gold.opacity(0.55), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])).frame(width: 98, height: 98)
+                        .rotationEffect(.degrees(turn ? 360 : 0)).animation(.linear(duration: 14).repeatForever(autoreverses: false), value: turn)
+                    Circle().fill(c.gold.opacity(0.14)).frame(width: 84, height: 84)
+                    Ico(name: "shield", size: 40).foregroundStyle(c.gold)
+                    Text("!").font(.system(size: 17, weight: .heavy)).foregroundStyle(c.gold).offset(y: 1)
+                }.padding(.top, 22).onAppear { turn = true }
+                Text(tr("منشورك قيد المراجعة")).font(F.amiri(25)).foregroundStyle(c.text).padding(.top, 16)
+                Text(tr("فيه كلمات لا تليق بمجتمعنا، فأرسلناه للإدارة لتراجعه. يظهر للجميع فور الموافقة عليه.")).font(F.plex(15)).foregroundStyle(c.muted)
+                    .multilineTextAlignment(.center).lineSpacing(5).fixedSize(horizontal: false, vertical: true).padding(.top, 8).padding(.bottom, 16)
+                if !preview.trimmingCharacters(in: .whitespaces).isEmpty {
+                    marked.font(F.plex(15)).lineSpacing(6).lineLimit(5).frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16).padding(.vertical, 12)
+                        .background(RoundedRectangle(cornerRadius: 16).fill(c.surface)).overlay(RoundedRectangle(cornerRadius: 16).stroke(c.danger.opacity(0.3), lineWidth: 1))
+                }
+                GoldButton(title: tr("حسنًا")) { onOk() }.frame(maxWidth: .infinity).padding(.top, 20)
+                Button { onEdit() } label: { Text(tr("اسحبه وعدّل الكلام")).font(F.plex(14.5, .semibold)).foregroundStyle(c.gold).frame(maxWidth: .infinity).padding(12) }.padding(.top, 6)
+            }.padding(.horizontal, 24).padding(.bottom, 12)
+        }.environment(\.layoutDirection, L.dir)
+    }
+    /// the text, the words that kept it back as red dots
+    private var marked: Text {
+        preview.components(separatedBy: "***").enumerated().reduce(Text("")) { t, p in
+            (p.offset > 0 ? t + Text(" ••• ").foregroundColor(c.danger).fontWeight(.heavy) : t) + Text(p.element).foregroundColor(c.text)
+        }
     }
 }
 

@@ -245,11 +245,14 @@ final class Community: ObservableObject {
     /// block / mute (on = false undoes it); bumps relRev so open lists reload without that account
     func rel(_ handle: String, _ kind: String, _ on: Bool) async throws { _ = try await api("c_rel", form: ["handle": handle, "kind": kind, "on": on ? "1" : "0"]); relRev += 1 }
     func rels(_ kind: String) async throws -> [Member] { try await api("c_rels", query: ["kind": kind])["people"].array.map(Member.init) }
-    /// true: kept back for an insult, until the administration allows it
-    @discardableResult func post(text: String, media: [CMedia], embed: String, replyTo: Int, quoteOf: Int) async throws -> Bool {
+    /// kept back for an insult until the administration allows it: its number and the text with those words as «***»; nil when out
+    @discardableResult func post(text: String, media: [CMedia], embed: String, replyTo: Int, quoteOf: Int) async throws -> HeldPost? {
         let m = String(data: (try? JSONSerialization.data(withJSONObject: media.map { $0.json })) ?? Data("[]".utf8), encoding: .utf8) ?? "[]"
-        return try await api("c_post", form: ["text": text, "media": m, "embed": embed, "replyTo": "\(replyTo)", "quoteOf": "\(quoteOf)"])["held"].bool()
+        let r = try await api("c_post", form: ["text": text, "media": m, "embed": embed, "replyTo": "\(replyTo)", "quoteOf": "\(quoteOf)"])
+        return r["held"].bool() ? HeldPost(id: r["id"].int, preview: r["preview"].str) : nil
     }
+    /// a post still waiting for approval, taken back by its writer
+    func withdraw(_ id: Int) async throws { _ = try await api("c_delete", form: ["id": "\(id)"]) }
     func saveProfile(_ f: [String: String]) async throws { let j = try await api("c_profile_save", form: f); if !j["csrf"].str.isEmpty { csrf = j["csrf"].str }; await loadMe() }
     /// Images are scaled to ≤2048 px JPEG first, like the site.
     func upload(_ img: UIImage, kind: String = "post") async throws -> CMedia {
@@ -264,3 +267,6 @@ final class Community: ObservableObject {
     static func num(_ n: Int) -> String { n >= 1000 ? String(format: "%.1fK", Double(n) / 1000).replacingOccurrences(of: ".0K", with: "K") : n.ar }
 }
 
+
+/// a post kept back for an insult (see HeldSheet)
+struct HeldPost: Identifiable { let id: Int; let preview: String }
