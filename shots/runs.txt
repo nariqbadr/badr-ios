@@ -1,0 +1,4 @@
+full-new pid=30070
+full-new settings opened
+full-new alive in background
+bisect: stop after full screen
