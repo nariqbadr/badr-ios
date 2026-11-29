@@ -414,6 +414,7 @@ struct FeedView: View {
     @Environment(\.pal) private var c
     @State private var tab = "all"
     @State private var sug: (people: [Member], tags: [(String, Int)])?
+    @State private var sugFollow: [String: Bool] = [:]
     var body: some View {
         PagedPosts(key: tab, load: { try await cm.feed(tab, before: $0) }, empty: tab == "following" ? tr("لا توجد منشورات بعد — تابع حسابات لترى منشوراتها هنا.") : tr("لا توجد منشورات بعد — كن أول من ينشر.")) { _ in
             if cm.me != nil { Seg(items: [tr("لك"), tr("المتابَعون")], selected: tab == "all" ? 0 : 1) { tab = $0 == 0 ? "all" : "following" }.padding(.horizontal, 16).padding(.vertical, 6) }
@@ -440,6 +441,19 @@ struct FeedView: View {
                                     Avatar(m: m, size: 54)
                                     HStack(spacing: 2) { Text(m.name).font(F.plex(13, .semibold)).foregroundStyle(c.text).lineLimit(1); BadgeIcons(m: m, max: 1, size: 14) }.padding(.top, 4)
                                     Text("\u{2066}@\(m.handle)\u{2069}").font(F.plex(11)).foregroundStyle(c.muted).lineLimit(1)
+                                    // follow from here, as on X («رد المتابعة» when it follows you)
+                                    if cm.me != nil {
+                                        let on = sugFollow[m.handle] ?? m.iFollow
+                                        Button {
+                                            sugFollow[m.handle] = !on
+                                            Task { if let e = await cm.follow(m.handle, !on) { sugFollow[m.handle] = on; ui.say(e) } }
+                                        } label: {
+                                            Text(on ? tr("تتابعه") : m.followsMe ? tr("رد المتابعة") : tr("متابعة")).font(F.plex(12, .bold)).foregroundStyle(on ? c.text : c.onGold).lineLimit(1)
+                                                .padding(.horizontal, 12).padding(.vertical, 5)
+                                                .background(Capsule().fill(on ? AnyShapeStyle(Color.clear) : AnyShapeStyle(c.goldGradient)))
+                                                .overlay(Capsule().stroke(on ? c.line : .clear, lineWidth: 1))
+                                        }.buttonStyle(Press()).padding(.top, 4)
+                                    }
                                 }.frame(width: 90).padding(10).background(RoundedRectangle(cornerRadius: 18).fill(c.bg2.opacity(0.6)))
                             }.buttonStyle(Press())
                         }
@@ -491,7 +505,7 @@ struct UserView: View {
                     if pg.blocked { if u.blocked { GhostButton(title: tr("إلغاء الحظر"), icon: "nosign") { Task { await setRel(u.handle, "block", false) } } } }
                     else {
                         let f = follow ?? u.iFollow
-                        if f { GhostButton(title: tr("متابَع"), icon: "check") { toggle(u, false) } } else { GoldButton(title: tr("متابعة"), icon: "person.badge.plus") { toggle(u, true) } }
+                        if f { GhostButton(title: tr("متابَع"), icon: "check") { toggle(u, false) } } else { GoldButton(title: u.followsMe ? tr("رد المتابعة") : tr("متابعة"), icon: "person.badge.plus") { toggle(u, true) } }
                     }
                 }
             }.padding(.horizontal, 16).offset(y: -38).padding(.bottom, -38)

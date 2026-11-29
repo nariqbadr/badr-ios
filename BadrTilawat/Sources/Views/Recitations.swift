@@ -81,12 +81,10 @@ struct RecitationsView: View {
 }
 
 /// «الكل / صوتية / مرئية».
-/// A reciter's name in two words under his photo: «بدر بن محمد التركي - تلاوات الحرم المكي» → «بدر التركي»
+/// A reciter's whole name under his photo: «بدر بن محمد التركي - تلاوات الحرم المكي» → «بدر بن محمد التركي»; one line when
+/// it fits, else two (see ReciterCircles)
 func circleName(_ n: String) -> String {
-    let base = noSheikh(n).components(separatedBy: " - ")[0].replacingOccurrences(of: "د.", with: "")
-    var out: [String] = [], skip = false
-    for x in base.split(whereSeparator: { $0.isWhitespace }).map(String.init) { if skip { skip = false; continue }; if x == "بن" || x == "ابن" { skip = true; continue }; out.append(x) }
-    return out.count <= 2 ? out.joined(separator: " ") : "\(out.first!) \(out.last!)"
+    noSheikh(n).components(separatedBy: " - ")[0].replacingOccurrences(of: "د.", with: "").split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
 }
 /// four small rounded squares («الكل»)
 struct GridGlyph: View {
@@ -107,7 +105,7 @@ struct ReciterCircles: View {
         Button(action: tap) {
             VStack(spacing: 0) {
                 pic().clipShape(Circle()).padding(on ? 4 : 1).frame(width: 64, height: 64).overlay(Circle().stroke(on ? c.gold : c.line, lineWidth: on ? 2 : 1))
-                Text(name).font(F.plex(12.5, on ? .bold : .semibold)).foregroundStyle(on ? c.text : c.text.opacity(0.85)).lineLimit(1).padding(.top, 6)
+                Text(name).font(F.plex(12.5, on ? .bold : .semibold)).foregroundStyle(on ? c.text : c.text.opacity(0.85)).lineLimit(2).multilineTextAlignment(.center).lineSpacing(-2).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
                 Text(tr("{0} تلاوة", n.ar)).font(F.plex(10.5)).foregroundStyle(c.faint.mix(c.muted, 0.5)).lineLimit(1)
             }.frame(width: 74)
         }.buttonStyle(Press(scale: 0.94))
@@ -115,7 +113,7 @@ struct ReciterCircles: View {
     var body: some View {
         let counts = (repo.data?.reciters ?? []).map { r in (r, all.filter { $0.reciterId == r.id }.count) }.filter { $0.1 > 0 }
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(alignment: .top, spacing: 6) {
                 cell(rec.isEmpty, tr("الكل"), all.count, { pick("") }) { ZStack { Circle().fill(rec.isEmpty ? c.gold : Color.clear); GridGlyph(color: rec.isEmpty ? c.onGold : c.text).frame(width: 24, height: 24) } }
                 ForEach(counts, id: \.0.id) { r, n in
                     let on = rec == r.id

@@ -1,5 +1,8 @@
 import Foundation
 import UIKit
+import AVFoundation
+import CoreTransferable
+import UniformTypeIdentifiers
 
 struct Member: Identifiable, Hashable {
     let id: Int, handle: String, name: String, avatar: String, badges: [String], bio: String, cover: String, location: String
@@ -71,7 +74,7 @@ final class Community: ObservableObject {
         "too_many": tr("محاولات كثيرة — انتظر قليلًا ثم حاول مجددًا."), "bad_code": tr("رمز التحقق غير صحيح."), "code_expired": tr("انتهت صلاحية الرمز — اطلب رمزًا جديدًا."),
         "invalid_login": tr("اسم المستخدم أو كلمة المرور غير صحيحة."), "locked": tr("محاولات كثيرة — انتظر ربع ساعة."), "c_suspended": tr("هذا الحساب موقوف."),
         "c_slow_down": tr("أنت تنشر بسرعة — انتظر قليلًا."), "c_too_long": tr("المنشور أطول من المسموح."), "c_empty": tr("اكتب شيئًا أو أضف صورة."),
-        "c_post_gone": tr("هذا المنشور لم يعد موجودًا."), "c_limited": tr("حسابك مقيّد مؤقتًا من الإدارة."), "c_cant_limit": tr("لا يمكن تقييد هذا الحساب."), "forbidden": tr("ليس لديك صلاحية لهذا الإجراء."), "file_too_large": tr("الملف أكبر من المسموح."), "type_not_allowed": tr("نوع الملف غير مدعوم."), "network": tr("تعذّر الاتصال — تحقق من الإنترنت."),
+        "c_post_gone": tr("هذا المنشور لم يعد موجودًا."), "c_limited": tr("حسابك مقيّد مؤقتًا من الإدارة."), "c_cant_limit": tr("لا يمكن تقييد هذا الحساب."), "forbidden": tr("ليس لديك صلاحية لهذا الإجراء."), "file_too_large": tr("الملف أكبر من المسموح."), "c_upload_lost": tr("انقطع رفع الفيديو — حاول مرة أخرى."), "type_not_allowed": tr("نوع الملف غير مدعوم."), "network": tr("تعذّر الاتصال — تحقق من الإنترنت."),
     ]
     static func limitDate(_ t: Int) -> String {
         let f = DateFormatter(); f.locale = L.locale; f.dateFormat = tr("d MMMM 'في' h:mm a")
@@ -82,6 +85,7 @@ final class Community: ObservableObject {
     }
     static func msg(_ e: Error) -> String {
         if let c = e as? CmError, c.code == "c_limited", let d = c.data, d["until"].int > 0 { return limitMsg(d["until"].int, d["note"].str) }
+        if let c = e as? CmError, c.code == "file_too_large", let d = c.data, d["max"].int > 0 { return tr("الملف أكبر من المسموح ({0} ميجا).", (d["max"].int / 1048576).ar) }
         return (e as? CmError).flatMap { errors[$0.code] } ?? tr("حدث خطأ — حاول مرة أخرى.")
     }
 
@@ -126,6 +130,57 @@ final class Community: ObservableObject {
         guard let j else { return }
         csrf = j["csrf"].str; me = j["me"].isNull ? nil : Member(j["me"]); unread = j["unread"].int
         allowSignup = j["cfg"]["allowSignup"].bool(true)
+        allowImages = j["cfg"]["allowImages"].bool(true); allowVideo = j["cfg"]["allowVideo"].bool(true)
+        videoMaxMb = j["cfg"]["videoMaxMb"].int > 0 ? j["cfg"]["videoMaxMb"].int : 500; chunk = j["cfg"]["chunk"].int > 0 ? j["cfg"]["chunk"].int : 4 * 1048576
+    }
+    @Published var allowImages = true
+    @Published var allowVideo = true
+    var videoMaxMb = 500, chunk = 4 * 1048576
+    /// how far the video being sent has come (0–100), -1 when none is
+    @Published var videoPct = -1
+    /**
+     A video from the phone, in pieces (c_upload_chunk) as the site and Android send it: any size the site allows, never all
+     of it in memory at once; a piece that fails is tried again (3 times), a lost start sends it all again.
+     */
+    func uploadVideo(_ url: URL) async throws -> CMedia {
+        let size = ((try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? NSNumber)?.intValue ?? 0
+        if size <= 0 { throw CmError(code: "type_not_allowed", data: nil) }
+        if size > videoMaxMb * 1048576 { throw CmError(code: "file_too_large", data: J(["max": videoMaxMb * 1048576])) }
+        var w = 0, h = 0
+        if let t = try? await AVURLAsset(url: url).loadTracks(withMediaType: .video).first,
+           let p = try? await t.load(.naturalSize, .preferredTransform) {
+            let (n, tf) = p
+            let r = CGRect(origin: .zero, size: n).applying(tf); w = Int(abs(r.width)); h = Int(abs(r.height))
+        }
+        let piece = chunk, n = (size + piece - 1) / piece
+        let id = (0..<12).map { _ in String(format: "%02x", Int.random(in: 0..<256)) }.joined()
+        videoPct = 0
+        defer { videoPct = -1 }
+        guard let fh = try? FileHandle(forReadingFrom: url) else { throw CmError(code: "type_not_allowed", data: nil) }
+        defer { try? fh.close() }
+        for _ in 0..<2 {
+            var i = 0, lost = false
+            while i < n {
+                try fh.seek(toOffset: UInt64(piece * i))
+                guard let d = try fh.read(upToCount: i < n - 1 ? piece : size - piece * (n - 1)) else { throw CmError(code: "network", data: nil) }
+                var r: J?
+                for t in 0..<3 {
+                    do { r = try await api("c_upload_chunk", form: ["id": id, "i": "\(i)", "n": "\(n)", "size": "\(size)", "w": "\(w)", "h": "\(h)"], file: ("video.part", "application/octet-stream", d)); break }
+                    catch let e as CmError {
+                        if e.code == "c_upload_lost" { lost = true; break }
+                        if t == 2 || e.code != "network" { throw e }
+                        try await Task.sleep(nanoseconds: UInt64(1_500_000_000 * (t + 1)))
+                    }
+                }
+                if lost { break }
+                videoPct = min(99, (i + 1) * 100 / n)
+                if i == n - 1, let r { return CMedia(type: r["type"].str.isEmpty ? "video" : r["type"].str, url: r["url"].str, path: r["path"].str, w: r["w"].int, h: r["h"].int) }
+                i += 1
+            }
+            if !lost { break }
+            videoPct = 0
+        }
+        throw CmError(code: "c_upload_lost", data: nil)
     }
     private func session(_ j: J) { csrf = j["csrf"].str; me = j["me"].isNull ? nil : Member(j["me"]) }
     func login(_ handle: String, _ password: String) async throws { session(try await api("c_login", form: ["handle": handle, "password": password, "newHandle": ""])) }
@@ -200,4 +255,18 @@ final class Community: ObservableObject {
         return CMedia(type: "image", url: r["url"].str, path: r["path"].str, w: r["w"].int, h: r["h"].int)
     }
     static func num(_ n: Int) -> String { n >= 1000 ? String(format: "%.1fK", Double(n) / 1000).replacingOccurrences(of: ".0K", with: "K") : n.ar }
+}
+
+/// a video picked from the photos, copied to a file of its own (it is sent from there piece by piece)
+struct PickedMovie: Transferable {
+    let url: URL
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .movie) { m in SentTransferredFile(m.url) } importing: { r in
+            let ext = r.file.pathExtension.isEmpty ? "mov" : r.file.pathExtension
+            let dst = FileManager.default.temporaryDirectory.appendingPathComponent("cm-\(UUID().uuidString).\(ext)")
+            try? FileManager.default.removeItem(at: dst)
+            try FileManager.default.copyItem(at: r.file, to: dst)
+            return PickedMovie(url: dst)
+        }
+    }
 }

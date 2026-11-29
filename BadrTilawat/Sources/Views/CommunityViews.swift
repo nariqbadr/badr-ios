@@ -81,7 +81,7 @@ struct PeopleView: View {
                     following[m.handle] = !on
                     Task { if let e = await cm.follow(m.handle, !on) { following[m.handle] = on; ui.say(e) } else { ui.say(!on ? tr("تتابع @{0} الآن", m.handle) : tr("ألغيت متابعة @{0}", m.handle)) } }
                 } label: {
-                    Text(on ? tr("تتابعه") : tr("متابعة")).font(F.plex(13.5, .bold)).foregroundStyle(on ? c.text : c.onGold)
+                    Text(on ? tr("تتابعه") : m.followsMe ? tr("رد المتابعة") : tr("متابعة")).font(F.plex(13.5, .bold)).foregroundStyle(on ? c.text : c.onGold)
                         .padding(.horizontal, 16).padding(.vertical, 7)
                         .background(Capsule().fill(on ? AnyShapeStyle(Color.clear) : AnyShapeStyle(c.goldGradient)))
                         .overlay(Capsule().stroke(on ? c.line : .clear, lineWidth: 1))
@@ -112,6 +112,7 @@ struct ComposeView: View {
     @State private var text = ""
     @State private var media: [CMedia] = []
     @State private var pick: [PhotosPickerItem] = []
+    @State private var pickVideo: PhotosPickerItem?
     @State private var busy = false
     @State private var err: String?
     @State private var auth = false
@@ -136,14 +137,35 @@ struct ComposeView: View {
                         TextField(reply > 0 ? tr("اكتب ردّك…") : tr("بماذا تفكر؟"), text: $text, axis: .vertical).font(F.plex(16)).lineLimit(4...12)
                     }
                     if !att.isEmpty { PostEmbed(e: att) }
-                    ScrollView(.horizontal) { HStack { ForEach(media, id: \.self) { m in RemoteImage(raw: m.url).frame(width: 110, height: 110).clipShape(RoundedRectangle(cornerRadius: 14)) } } }
+                    ScrollView(.horizontal) {
+                        HStack {
+                            // a video on its way: how far it has come
+                            if cm.videoPct >= 0 {
+                                ZStack {
+                                    Circle().stroke(c.line, lineWidth: 3).frame(width: 54, height: 54)
+                                    Circle().trim(from: 0, to: CGFloat(cm.videoPct) / 100).stroke(c.gold, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90)).frame(width: 54, height: 54)
+                                    Text(tr("{0}٪", cm.videoPct.ar)).font(F.plex(13, .semibold)).foregroundStyle(c.text)
+                                }.frame(width: 110, height: 110).background(RoundedRectangle(cornerRadius: 14).fill(c.surface2))
+                            }
+                            ForEach(media, id: \.self) { m in
+                                ZStack(alignment: .topTrailing) {
+                                    if m.type == "video" { Ico(name: "film", size: 30).foregroundStyle(c.gold).frame(width: 110, height: 110).background(RoundedRectangle(cornerRadius: 14).fill(c.surface2)) }
+                                    else { RemoteImage(raw: m.url).frame(width: 110, height: 110).clipShape(RoundedRectangle(cornerRadius: 14)) }
+                                    Button { media.removeAll { $0 == m } } label: { Ico(name: "close", size: 14).foregroundStyle(.white).frame(width: 26, height: 26).background(Circle().fill(Color.black.opacity(0.6))) }.padding(4)
+                                }
+                            }
+                        }
+                    }
                     if let err { Text(err).font(F.plex(13)).foregroundStyle(c.danger) }
                     HStack {
-                        PhotosPicker(selection: $pick, maxSelectionCount: 4, matching: .images) { Ico(name: "photo", size: 24.0).foregroundStyle(c.gold) }
+                        if cm.allowImages { PhotosPicker(selection: $pick, maxSelectionCount: 4, matching: .images) { Ico(name: "photo", size: 24.0).foregroundStyle(c.gold) }.disabled(media.contains { $0.type == "video" } || cm.videoPct >= 0) }
+                        // one video, alone in its post (as on the site and Android)
+                        if cm.allowVideo { PhotosPicker(selection: $pickVideo, matching: .videos) { Ico(name: "film", size: 24.0).foregroundStyle(c.gold) }.disabled(!media.isEmpty || cm.videoPct >= 0).padding(.leading, 6) }
                         Spacer()
                         Text("\((280 - text.count).ar)").font(F.plex(12)).foregroundStyle(text.count > 280 ? c.danger : c.muted)
                         GoldButton(title: busy ? tr("لحظات…") : (reply > 0 ? tr("ردّ") : tr("نشر"))) {
                             guard !busy else { return }
+                            if cm.videoPct >= 0 { err = tr("انتظر حتى يكتمل رفع الفيديو."); return }
                             busy = true; err = nil
                             Task {
                                 do { try await cm.post(text: text, media: media, embed: att, replyTo: reply, quoteOf: quote); ui.say(tr("نُشر ✓")); ui.path.removeLast() }
@@ -161,6 +183,18 @@ struct ComposeView: View {
             Task {
                 for it in items { if let d = try? await it.loadTransferable(type: Data.self), let img = UIImage(data: d) { do { media.append(try await cm.upload(img)) } catch { err = Community.msg(error) } } }
                 pick = []
+            }
+        }
+        .onChange(of: pickVideo) { it in
+            guard let it else { return }
+            pickVideo = nil
+            Task {
+                do {
+                    guard let mv = try await it.loadTransferable(type: PickedMovie.self) else { throw CmError(code: "type_not_allowed", data: nil) }
+                    defer { try? FileManager.default.removeItem(at: mv.url) }
+                    let v = try await cm.uploadVideo(mv.url)
+                    media = [v]
+                } catch { err = Community.msg(error) }
             }
         }
         .bzSheet(isPresented: $auth) { AuthSheet() }
