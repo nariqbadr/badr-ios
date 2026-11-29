@@ -80,9 +80,14 @@ for m in re.finditer(r'<node [^>]*>', x):
             a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 PY2
 }
-go home 25
-go heldsheet 14; snap held
+go home 25; snap home
+for k in recitations watch player kahf readtrack prayer adhkar community heldsheet drawer widgets whatsnew friday fadail quranSearch search reciter "#theme" "#prayer" "#qibla" wird makerimage clip "mushafplay/track-mx0vrwsia5f4" "watchplay/480:0"; do
+  go "$k" 16; n=$(echo "$k" | tr -c 'a-zA-Z0-9' '_'); snap "s_$n"
+  if ! adb shell pidof $P >/dev/null; then echo "$k DIED" >> shots/runs.txt; else echo "$k ok" >> shots/runs.txt; fi
+done
 setpref theme silver
-go heldsheet 14; snap held-silver
+go community 16; snap s_community_silver
+go recitations 16; snap s_recs_silver
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
+timeout 60 adb logcat -d '*:E' | grep -i "bawazir\|AndroidRuntime\|FATAL" | tail -60 > shots/errors.txt 2>&1 || true
 kill $GEO 2>/dev/null || true
