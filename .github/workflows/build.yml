@@ -78,7 +78,7 @@ jobs:
           for c in "cairo 30.0444,31.2357" "jeddah 21.4858,39.1925" "london 51.5072,-0.1276" "makkah 21.4225,39.8262"; do
             set -- $c
             xcrun simctl location "$UDID" set "$2" || true; sleep 3
-            SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ROUTE=prayer T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+            SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ROUTE=locate T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
             sleep 25; T 20 xcrun simctl io "$UDID" screenshot "shots/loc-$1.png" >/dev/null 2>&1 || true
             echo "== $1 (set $2)" >> shots/loc.txt
             T 20 xcrun simctl spawn "$UDID" defaults read com.bawazirquran.app 2>/dev/null | grep -E '^ *"?(lat|lon|place|placeBy|placeCity|placeCountry|placeArea|placeStreet|cc)"? =' >> shots/loc.txt || true

@@ -186,6 +186,8 @@ struct RootView: View {
         case "fadail": ui.path = [.fadail]
         case "liveMd": ui.path = [.liveAt("md")]
         case "lang": ui.sheet = .lang
+        // the place found as each start finds it (the tests' cities: loc.txt), then the prayer page
+        case "locate": Task { await Prayers.shared.relocateIfStale() }; if let t = Route.tab("prayer") { ui.go(t) }
         case "prayerSettings": ui.sheet = .prayer
         case "quranSearch": ui.go(.quran)
         case "voiceQiyam": ui.voice = VoiceKey(k: "qiyam")
