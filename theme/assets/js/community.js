@@ -354,6 +354,35 @@ async function upVideo(f, dur, progress, cancelled) {
   }
   return j;
 }
+/**
+ * A post kept back for an insult: a notice of its own (not a passing toast) — the seal, what happens next, the post as
+ * others would have seen it (the words that kept it back as dots), «حسنًا», and «اسحبه وعدّل الكلام» (takes it back and
+ * puts the text in the box again).
+ */
+function heldNotice(j, restore) {
+  $('#cmHeld')?.remove();
+  const words = esc(j.preview || '').replace(/\*\*\*/g, '<mark aria-label="كلمة غير لائقة">•••</mark>');
+  const el = document.createElement('div'); el.className = 'cm-held'; el.id = 'cmHeld';
+  el.innerHTML = `<div class="cm-held-card" role="alertdialog" aria-modal="true" aria-labelledby="cmHeldT" aria-describedby="cmHeldD">
+      <div class="cm-held-seal" aria-hidden="true"><span class="ring"></span>${icon('shield')}<i>!</i></div>
+      <h2 id="cmHeldT">منشورك قيد المراجعة</h2>
+      <p id="cmHeldD">فيه كلمات لا تليق بمجتمعنا، فأرسلناه للإدارة لتراجعه. يظهر للجميع فور الموافقة عليه.</p>
+      ${words ? `<blockquote class="cm-held-text">${words}</blockquote>` : ''}
+      <button class="btn gold cm-held-ok" data-ok>حسنًا</button>
+      <button class="cm-held-edit" data-edit>اسحبه وعدّل الكلام</button>
+    </div>`;
+  const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 220); document.removeEventListener('keydown', key); };
+  const key = e => { if (e.key === 'Escape') close(); };
+  el.onclick = async e => {
+    if (e.target === el || e.target.closest('[data-ok]')) return close();
+    const b = e.target.closest('[data-edit]'); if (!b) return;
+    b.disabled = true;
+    try { await api('c_delete', { form: { id: j.id } }); close(); restore(); toast('سُحب المنشور — عدّله وانشره من جديد'); } catch (er) { b.disabled = false; toast(msg(er)); }
+  };
+  document.addEventListener('keydown', key);
+  document.body.appendChild(el);
+  $('[data-ok]', el).focus();
+}
 function bindComposer(box, onDone) {
   if (!box || box.classList.contains('cm-limited')) return null;   // limited by the administration: nothing to bind
   const st = { media: [], embed: '', uploading: 0 };
@@ -411,11 +440,12 @@ function bindComposer(box, onDone) {
     if (st.sending) return;
     st.sending = true; send.disabled = true;   // no second post while the first is on its way
     try {
+      const sent = ta.value;
       const j = await api('c_post', { form: { text: ta.value, media: JSON.stringify(st.media.filter(m => m.path)), embed: st.embed, replyTo: box.dataset.reply || 0, quoteOf: box.dataset.quote || 0, replyRule: (rb && rb.dataset.v) || 'all' } });
       ta.value = ''; st.media = []; st.embed = ''; drawAtt(); box.classList.remove('focus'); if (rb) { rb.dataset.v = 'all'; $('span', rb).textContent = RULES.all; rb.classList.remove('set'); }
       st.sending = false; sync();
       // an insult in it: kept back until the administration allows it
-      if (j.held) { toast('منشورك فيه ألفاظ غير لائقة — أُرسل للإدارة، ويظهر لو وافقت عليه.'); return; }
+      if (j.held) { heldNotice(j, () => { ta.value = sent; sync(); ta.focus(); }); return; }
       onDone && onDone(j.post);
     } catch (e) { st.sending = false; toast(msg(e)); sync(); }
   };

@@ -2917,3 +2917,23 @@ button.bh-row { cursor: pointer; font: inherit; }
 .ps-hit b { font-size: 15px; font-weight: 600; }
 .ps-hit small { color: var(--muted); font-size: 12px; }
 .ps-hit.on b { color: var(--gold); }
+
+/* a post kept back for an insult: its own notice — a seal, what happens next, the post with the words that kept it back as dots */
+.cm-held { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px; background: rgba(4, 9, 8, .66); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fade .2s; }
+.cm-held.out { opacity: 0; transition: opacity .2s; }
+.cm-held-card { width: min(400px, 100%); text-align: center; padding: 30px 24px 18px; border-radius: 28px; background: radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--gold) 14%, var(--bg-2)) 0%, var(--bg-2) 62%); border: 1px solid color-mix(in srgb, var(--gold) 38%, transparent); box-shadow: 0 24px 60px rgba(0, 0, 0, .45); animation: heldIn .34s cubic-bezier(.2, .9, .3, 1.15); }
+.cm-held-seal { position: relative; width: 84px; height: 84px; margin: 0 auto 16px; border-radius: 50%; display: grid; place-items: center; color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, transparent); }
+.cm-held-seal .ic { width: 40px; height: 40px; }
+.cm-held-seal .ring { position: absolute; inset: -7px; border-radius: 50%; border: 1.5px dashed color-mix(in srgb, var(--gold) 55%, transparent); animation: heldRing 14s linear infinite; }
+.cm-held-seal i { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -46%); font-style: normal; font-weight: 800; font-size: 17px; color: var(--gold); }
+.cm-held-card h2 { font-size: 25px; color: var(--text); margin-bottom: 8px; }
+.cm-held-card p { color: var(--muted); font-size: 15px; line-height: 1.8; margin: 0 auto 16px; max-width: 32ch; }
+.cm-held-text { margin: 0 0 20px; padding: 12px 16px; border-radius: 16px; background: var(--surface-2, rgba(255, 255, 255, .04)); border-inline-start: 3px solid color-mix(in srgb, var(--danger) 70%, transparent); color: var(--text); font-size: 15px; line-height: 1.9; text-align: start; overflow-wrap: anywhere; max-height: 9.5em; overflow: hidden; }
+.cm-held-text mark { background: color-mix(in srgb, var(--danger) 20%, transparent); color: var(--danger); border-radius: 8px; padding: 0 7px; letter-spacing: 2px; font-weight: 800; }
+.cm-held-ok { width: 100%; justify-content: center; padding-block: 13px; font-size: 16px; border-radius: 16px; }
+.cm-held-edit { margin-top: 6px; width: 100%; padding: 11px; background: none; border: 0; color: var(--gold); font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; border-radius: 12px; }
+.cm-held-edit:hover, .cm-held-edit:focus-visible { background: color-mix(in srgb, var(--gold) 10%, transparent); }
+@keyframes heldIn { from { opacity: 0; transform: translateY(18px) scale(.96); } }
+@keyframes heldRing { to { transform: rotate(360deg); } }
+@media (max-width: 560px) { .cm-held { place-items: end center; padding: 0; } .cm-held-card { width: 100%; border-radius: 28px 28px 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom)); } }
+@media (prefers-reduced-motion: reduce) { .cm-held-card, .cm-held-seal .ring { animation: none; } }

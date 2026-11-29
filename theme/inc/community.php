@@ -778,7 +778,8 @@ function bz_api_c_post(): void {
     $id = (int)$wpdb->insert_id;
     if (!$id) bz_err('c_failed', 500);
     $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM $t WHERE id = %d", $id), ARRAY_A);
-    if ($held) bz_out(['ok' => true, 'held' => true, 'post' => null]);
+    // the poster is told, with the words that kept it back marked (as «***») and the post's number, to take it back and fix it
+    if ($held) bz_out(['ok' => true, 'held' => true, 'post' => null, 'id' => $id, 'preview' => bzc_clean($text)]);
     bzc_after_post($row);
     bz_out(['ok' => true, 'post' => bzc_hydrate([$row], $m)[0]]);
 }
@@ -796,8 +797,10 @@ function bz_api_c_delete(): void {
     global $wpdb;
     $m = bzc_require();
     $t = bzc_t('posts');
-    $p = $wpdb->get_row($wpdb->prepare("SELECT * FROM $t WHERE id = %d AND deleted = 0", (int)bz_in('id', 0)), ARRAY_A);
+    $p = $wpdb->get_row($wpdb->prepare("SELECT * FROM $t WHERE id = %d AND deleted IN (0, 2)", (int)bz_in('id', 0)), ARRAY_A);
     if (!$p || (int)$p['member_id'] !== (int)$m['id']) bz_err('not_found', 404);
+    // still waiting for approval: taken back by its writer (nothing was counted for it yet)
+    if ((int)$p['deleted'] === 2) { $wpdb->update($t, ['deleted' => 1], ['id' => $p['id']]); bz_out(['ok' => true]); }
     bzc_remove_post($p);
     bz_out(['ok' => true]);
 }

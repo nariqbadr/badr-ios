@@ -54,4 +54,5 @@ echo "after refusing: $(wpc eval-file $PWD/tests/admin.php list | cut -c1-120)"
 echo "name with an insult: $(curl -s -b "$CK" -H "X-BZC-CSRF: $CS" --data-urlencode "name=يا شرموط" "${A}c_profile_save" | cut -c1-120)"
 echo "clean name: $(curl -s -b "$CK" -H "X-BZC-CSRF: $CS" --data-urlencode "name=أليس الطيبة" "${A}c_profile_save" | cut -c1-80)"
 echo "== the site's composer in a browser"; python3 tests/web.py
+echo "held left for the dashboard: $(wpc eval-file $PWD/tests/admin.php list | python3 -c "import json,sys;d=json.load(sys.stdin);print(d['held'],[p['text'] for p in d['posts']])")"
 echo "== php errors"; grep -i "fatal\|warning\|notice\|error" $O/server.log | head -20; cat $O/seed.err | head
