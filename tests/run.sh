@@ -17,11 +17,12 @@ g() { curl -s -b "$CK" -H "X-BZC-CSRF: $CS" "$A$1"; }
 echo "== c_me (alice)"; g c_me | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('me',{}).get('handle'),d.get('cfg'))"
 echo "== suggestions (alice)"; g c_suggest | python3 -c "import json,sys;d=json.load(sys.stdin);[print(p['handle'],p['name'],'followsMe' if p.get('followsMe') else '', 'iFollow' if p.get('iFollow') else '') for p in d['people']];print('tags',d['tags'])"
 echo "== suggestions (visitor)"; curl -s "${A}c_suggest" | python3 -c "import json,sys;d=json.load(sys.stdin);print([p['handle'] for p in d['people']])"
-echo "== feed (visitor): the filter"; curl -s "${A}c_feed" | python3 -c "import json,sys;d=json.load(sys.stdin);[print(i['post']['text']) for i in d['items']]"
+echo "== bob's posts (visitor): the filter"; curl -s "${A}c_user&handle=bob" | python3 -c "import json,sys;d=json.load(sys.stdin);[print(i['post']['text']) for i in d.get('items',[])]"
 echo "== a member's name and bio"; curl -s "${A}c_user&handle=eve" | python3 -c "import json,sys;d=json.load(sys.stdin);u=d.get('user') or d.get('profile') or {};print(u.get('name'),'|',u.get('bio'))"
 echo "== profile of bob (alice): followsMe"; g "c_user&handle=bob" | python3 -c "import json,sys;d=json.load(sys.stdin);u=d.get('user') or d.get('profile') or {};print('followsMe',u.get('followsMe'),'iFollow',u.get('iFollow'))"
 # a video in pieces: 11 MB, the server's own upload limit is 2 MB here (php -S defaults)
-ffmpeg -loglevel error -f lavfi -i testsrc=size=1280x720:rate=30 -t 20 -b:v 4500k -pix_fmt yuv420p -y $O/v.mp4
+ffmpeg -loglevel error -f lavfi -i testsrc=size=1280x720:rate=30 -t 20 -b:v 4500k -pix_fmt yuv420p -y $O/v0.mp4
+cat $O/v0.mp4 <(head -c 9500000 /dev/urandom) > $O/v.mp4
 SZ=$(stat -c %s $O/v.mp4); CH=$(g c_me | python3 -c "import json,sys;print(json.load(sys.stdin)['cfg']['chunk'])"); N=$(( (SZ + CH - 1) / CH ))
 echo "== upload: size=$SZ chunk=$CH pieces=$N"
 split -b $CH -d -a 3 $O/v.mp4 $O/p.
