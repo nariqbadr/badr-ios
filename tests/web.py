@@ -47,6 +47,18 @@ with sync_playwright() as p:
     time.sleep(1.2)
     print('after taking it back, the box has:', mp.input_value('#cmTopC textarea'))
     mp.screenshot(path='out/web-held-back.png')
+    # the same on the silver colours (فضي)
+    sv = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=3, locale='ar', is_mobile=True, has_touch=True)
+    sv.add_cookies([{'name': d['cookie'], 'value': d['tok'], 'domain': '127.0.0.1', 'path': '/'}])
+    sv.add_init_script("try { localStorage.setItem('bzTheme', JSON.stringify('silver')) } catch (e) {}")
+    sp = sv.new_page()
+    sp.goto('http://127.0.0.1:8080/wp/community/', wait_until='networkidle')
+    sp.wait_for_selector('#cmTopC', timeout=25000); time.sleep(1.5)
+    print('theme:', sp.evaluate("() => document.documentElement.dataset.theme"))
+    sp.fill('#cmTopC textarea', 'انت حمار يا ابن الكلب، والله ما انت فاهم حاجة')
+    sp.click('#cmTopC [data-c="send"]')
+    sp.wait_for_selector('#cmHeld .cm-held-card', timeout=20000); time.sleep(0.8)
+    sp.screenshot(path='out/web-held-silver.png')
     time.sleep(61)   # the site lets a member post 6 times a minute
     # the desktop look
     pg.fill('#cmTopC textarea', 'يا حمار انت عرص')
