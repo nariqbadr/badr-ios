@@ -82,7 +82,7 @@ PY2
 }
 go home 25
 go heldsheet 14; snap held
-setpref theme graphite
-go heldsheet 14; snap held-graphite
+setpref theme silver
+go heldsheet 14; snap held-silver
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 kill $GEO 2>/dev/null || true
