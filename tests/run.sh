@@ -8,12 +8,13 @@ curl -sSLo wp-cli.phar https://raw.githubusercontent.com/wp-cli/builds/gh-pages/
 wpc core download --quiet && wpc config create --dbname=wp --dbuser=root --dbpass=root --dbhost=127.0.0.1 --skip-check --quiet
 wpc core install --url=http://127.0.0.1:8080 --title=t --admin_user=a --admin_password=a --admin_email=a@a.co --skip-email --quiet
 cp -r theme $W/wp-content/themes/bawazir-v2 && wpc theme activate bawazir-v2
-wpc rewrite structure '/%postname%/' --quiet; cp tests/router.php $W/router.php
-(cd $W && php -S 127.0.0.1:8080 router.php > $O/server.log 2>&1 &) ; sleep 2
+wpc rewrite structure '/%postname%/' --quiet; cp tests/router.php $PWD/router.php
+(php -S 127.0.0.1:8080 router.php > $O/server.log 2>&1 &) ; sleep 2
+echo "home: $(wpc option get home) site: $(wpc option get siteurl)"
 wpc eval-file $PWD/tests/seed.php > $O/seed.json 2>$O/seed.err; cat $O/seed.json; echo
 CK=$(python3 -c "import json;d=json.load(open('$O/seed.json'));print(d['cookie']+'='+d['tok'])")
 CS=$(python3 -c "import json;d=json.load(open('$O/seed.json'));print(d['csrf'])")
-A="http://127.0.0.1:8080/wp-admin/admin-ajax.php?action=bz&do="
+A="http://127.0.0.1:8080/wp/wp-admin/admin-ajax.php?action=bz&do="
 g() { curl -s -b "$CK" -H "X-BZC-CSRF: $CS" "$A$1"; }
 echo "== c_me (alice)"; g c_me | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('me',{}).get('handle'),d.get('cfg'))"
 echo "== suggestions (alice)"; g c_suggest | python3 -c "import json,sys;d=json.load(sys.stdin);[print(p['handle'],p['name'],'followsMe' if p.get('followsMe') else '', 'iFollow' if p.get('iFollow') else '') for p in d['people']];print('tags',d['tags'])"
