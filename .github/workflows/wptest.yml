@@ -1,0 +1,19 @@
+name: wptest
+on:
+  push:
+    branches: [wptest]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - run: bash tests/run.sh > log.txt 2>&1; mkdir -p out; mv log.txt out/; tail -80 out/log.txt
+      - name: publish
+        if: always()
+        run: |
+          cd out && rm -f v.mp4 r.bin p.* q.* && git init -q && git checkout -q -b wptest-out && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm out
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" wptest-out
