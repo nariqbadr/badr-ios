@@ -8,7 +8,8 @@ curl -sSLo wp-cli.phar https://raw.githubusercontent.com/wp-cli/builds/gh-pages/
 wpc core download --quiet && wpc config create --dbname=wp --dbuser=root --dbpass=root --dbhost=127.0.0.1 --skip-check --quiet
 wpc core install --url=http://127.0.0.1:8080 --title=t --admin_user=a --admin_password=a --admin_email=a@a.co --skip-email --quiet
 cp -r theme $W/wp-content/themes/bawazir-v2 && wpc theme activate bawazir-v2
-(cd $W && php -S 127.0.0.1:8080 > $O/server.log 2>&1 &) ; sleep 2
+wpc rewrite structure '/%postname%/' --quiet; cp tests/router.php $W/router.php
+(cd $W && php -S 127.0.0.1:8080 router.php > $O/server.log 2>&1 &) ; sleep 2
 wpc eval-file $PWD/tests/seed.php > $O/seed.json 2>$O/seed.err; cat $O/seed.json; echo
 CK=$(python3 -c "import json;d=json.load(open('$O/seed.json'));print(d['cookie']+'='+d['tok'])")
 CS=$(python3 -c "import json;d=json.load(open('$O/seed.json'));print(d['csrf'])")
@@ -36,4 +37,5 @@ echo "== too large: $(curl -s -b "$CK" -H "X-BZC-CSRF: $CS" -F id=0123456789abcd
 echo "== not signed in: $(curl -s -F id=0123456789abcdef7777 -F i=0 -F n=$N -F size=$SZ -F "file=@$O/p.000" "${A}c_upload_chunk")"
 echo "== not a video:"; head -c $SZ /dev/urandom > $O/r.bin; split -b $CH -d -a 3 $O/r.bin $O/q.; for i in $(seq 0 $((N-1))); do R=$(up 0123456789abcdef5555 $i $(printf "$O/q.%03d" $i)); done; echo "$R"
 echo "== post with the video"; g c_post >/dev/null; curl -s -b "$CK" -H "X-BZC-CSRF: $CS" --data-urlencode "text=فيديو تجربة" --data-urlencode "media=[{\"type\":\"video\",\"path\":\"$P\",\"w\":1280,\"h\":720}]" "${A}c_post" | cut -c1-300; echo
+echo "== the site's composer in a browser"; python3 tests/web.py
 echo "== php errors"; grep -i "fatal\|warning\|notice\|error" $O/server.log | head -20; cat $O/seed.err | head
