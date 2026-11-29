@@ -48,6 +48,7 @@ with sync_playwright() as p:
     print('after taking it back, the box has:', mp.input_value('#cmTopC textarea'))
     mp.screenshot(path='out/web-held-back.png')
     # the same on the silver colours (فضي)
+    time.sleep(61)   # the site lets a member post 6 times a minute
     sv = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=3, locale='ar', is_mobile=True, has_touch=True)
     sv.add_cookies([{'name': d['cookie'], 'value': d['tok'], 'domain': '127.0.0.1', 'path': '/'}])
     sv.add_init_script("try { localStorage.setItem('bzTheme', JSON.stringify('silver')) } catch (e) {}")
