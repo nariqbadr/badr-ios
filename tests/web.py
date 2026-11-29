@@ -8,8 +8,11 @@ with sync_playwright() as p:
     ctx.add_cookies([{'name': d['cookie'], 'value': d['tok'], 'domain': '127.0.0.1', 'path': '/'}])
     pg = ctx.new_page()
     logs = []; pg.on('console', lambda m: logs.append(m.type + ': ' + m.text)); pg.on('pageerror', lambda e: logs.append('PAGEERROR: ' + str(e)))
-    pg.goto('http://127.0.0.1:8080/community/', wait_until='networkidle')
-    pg.wait_for_selector('#cmTopC', timeout=20000)
+    r = pg.goto('http://127.0.0.1:8080/community/', wait_until='networkidle')
+    print('status', r.status if r else None, pg.url)
+    try: pg.wait_for_selector('#cmTopC', timeout=25000)
+    except Exception:
+        pg.screenshot(path='out/web-fail.png'); print(pg.content()[:3000]); print('\n'.join(logs[:30])); raise
     time.sleep(2)
     pg.screenshot(path='out/web-feed.png')
     print('aside:', pg.inner_text('#cmAside')[:600].replace('\n', ' | '))
