@@ -81,8 +81,9 @@ for m in re.finditer(r'<node [^>]*>', x):
 PY2
 }
 go home 25
-setpref ayahReciter yasser
-go "mushafplay/track-mx0vrwsia5f4" 25; snap mushafplay
-up 2; snap mushafplay2
+go recitations 20; snap recs
+swipe_left() { adb shell input swipe 300 900 900 900 400; }
+adb shell input swipe 300 820 1000 820 500; sleep 2; snap recs2
+go community 22; snap community
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 kill $GEO 2>/dev/null || true
