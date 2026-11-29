@@ -25,7 +25,7 @@ const ERR = {
   c_name_required: 'اكتب اسمك.', c_bad_handle: 'اسم المستخدم من 3 إلى 20 حرفًا إنجليزيًا أو أرقام أو _ فقط.', c_handle_taken: 'اسم المستخدم هذا مسجّل مسبقًا. إن كان حسابك فتفضّل بتسجيل الدخول، وإلا فيُرجى اختيار اسم مستخدم آخر.',
   password_too_short: 'كلمة المرور 8 أحرف على الأقل.', c_bad_email: 'البريد غير صحيح.', c_email_taken: 'هذا البريد مسجّل بحساب آخر.', invalid_login: 'اسم المستخدم أو كلمة المرور غير صحيحة.',
   locked: 'محاولات كثيرة — انتظر ربع ساعة.', c_suspended: 'هذا الحساب موقوف.', c_slow_down: 'أنت تنشر بسرعة — انتظر قليلًا.', c_too_long: 'المنشور أطول من المسموح.',
-  c_empty: 'اكتب شيئًا أو أضف صورة.', c_post_gone: 'هذا المنشور لم يعد موجودًا.', file_too_large: 'الملف أكبر من المسموح.', c_upload_lost: 'انقطع رفع الفيديو — حاول مرة أخرى.', type_not_allowed: 'نوع الملف غير مدعوم.',
+  c_empty: 'اكتب شيئًا أو أضف صورة.', c_post_gone: 'هذا المنشور لم يعد موجودًا.', file_too_large: 'الملف أكبر من المسموح.', c_upload_lost: 'انقطع رفع الفيديو — حاول مرة أخرى.', c_bad_words: 'فيه ألفاظ غير لائقة — غيّرها وحاول مرة أخرى.', type_not_allowed: 'نوع الملف غير مدعوم.',
   c_handle_staff: 'اسم المستخدم هذا مسجّل مسبقًا. إن كان حسابك فتفضّل بتسجيل الدخول، وإلا فيُرجى اختيار اسم مستخدم آخر.', c_staff_handle: 'اسم المستخدم في لوحة التحكم فيه حروف لا تصلح للمجتمع — اختر اسم مستخدم للمجتمع.',
   c_blocked: 'لا يمكنك التفاعل مع هذا الحساب.', c_limited: 'حسابك مقيّد مؤقتًا من الإدارة.', c_cant_limit: 'لا يمكن تقييد هذا الحساب.', forbidden: 'ليس لديك صلاحية لهذا الإجراء.', c_reply_limited: 'حدّد صاحب المنشور من يمكنه الرد عليه.',
   c_wrong_password: 'كلمة المرور الحالية غير صحيحة.', c_video_off: 'رفع الفيديو متوقف.', c_images_off: 'رفع الصور متوقف.', not_found: 'غير موجود.', network: 'تعذّر الاتصال — تحقق من الإنترنت.',
@@ -414,6 +414,8 @@ function bindComposer(box, onDone) {
       const j = await api('c_post', { form: { text: ta.value, media: JSON.stringify(st.media.filter(m => m.path)), embed: st.embed, replyTo: box.dataset.reply || 0, quoteOf: box.dataset.quote || 0, replyRule: (rb && rb.dataset.v) || 'all' } });
       ta.value = ''; st.media = []; st.embed = ''; drawAtt(); box.classList.remove('focus'); if (rb) { rb.dataset.v = 'all'; $('span', rb).textContent = RULES.all; rb.classList.remove('set'); }
       st.sending = false; sync();
+      // an insult in it: kept back until the administration allows it
+      if (j.held) { toast('منشورك فيه ألفاظ غير لائقة — أُرسل للإدارة، ويظهر لو وافقت عليه.'); return; }
       onDone && onDone(j.post);
     } catch (e) { st.sending = false; toast(msg(e)); sync(); }
   };

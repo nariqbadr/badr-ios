@@ -359,11 +359,11 @@ function bzc_hydrate(array $rows, ?array $viewer, int $depth = 0): array {
     $out = [];
     foreach ($rows as $r) {
         $a = $authors[(int)$r['member_id']] ?? null;
-        $gone = (int)$r['deleted'] === 1 || !$a || $a['status'] !== 'active';
+        $gone = (empty($GLOBALS['bzc_admin_view']) && (int)$r['deleted'] !== 0) || (int)$r['deleted'] === 1 || !$a || $a['status'] !== 'active';
         $out[] = [
             'id' => (int)$r['id'],
             'author' => $a ? bzc_pub_member($a) : null,
-            'text' => $gone ? '' : bzc_clean((string)$r['body']),
+            'text' => $gone ? '' : (!empty($GLOBALS['bzc_admin_view']) ? (string)$r['body'] : bzc_clean((string)$r['body'])),
             'media' => $gone ? [] : (json_decode((string)$r['media'], true) ?: []),
             'embed' => $gone ? '' : (string)$r['embed'],
             'created' => (int)$r['created'],
@@ -509,6 +509,7 @@ function bz_api_c_register(): void {
     $pw = (string)bz_in('password', '');
     $email = sanitize_email((string)bz_in('email', ''));
     if ($name === '') bz_err('c_name_required', 422);
+    if (bzc_has_bad($name) || bzc_has_bad($h)) bz_err('c_bad_words', 422);   // a name with an insult in it is not taken
     if (!bzc_handle_ok($h)) bz_err('c_bad_handle', 422);
     if (mb_strlen($pw) < 8) bz_err('password_too_short', 422);
     // the e-mail is required: it's where «نسيت كلمة المرور» sends the code
@@ -615,6 +616,7 @@ function bz_api_c_profile_save(): void {
     if (isset($_POST['name'])) { $up['name'] = bz_str(bz_in('name'), 50); if ($up['name'] === '') bz_err('c_name_required', 422); }
     if (isset($_POST['bio'])) $up['bio'] = mb_substr(sanitize_textarea_field((string)bz_in('bio')), 0, 160);
     if (isset($_POST['location'])) $up['location'] = bz_str(bz_in('location'), 40);
+    foreach (['name', 'bio', 'location'] as $k) if (isset($up[$k]) && bzc_has_bad((string)$up[$k])) bz_err('c_bad_words', 422);   // insults are not taken here
     if (isset($_POST['website'])) { $w = esc_url_raw(trim((string)bz_in('website'))); $up['website'] = preg_match('~^https?://~i', $w) ? mb_substr($w, 0, 180) : ''; }
     foreach (['avatar', 'cover'] as $k) if (isset($_POST[$k])) { $v = (string)bz_in($k); $up[$k] = preg_match('~^community/[0-9]{6}/[a-zA-Z0-9._-]+$~', $v) || $v === '' ? $v : $m[$k]; }
     if (isset($_POST['email'])) {
@@ -628,6 +630,7 @@ function bz_api_c_profile_save(): void {
         $h = mb_strtolower(trim((string)bz_in('handle')));
         if ($h !== $m['handle']) {
             if (!bzc_handle_ok($h)) bz_err('c_bad_handle', 422);
+            if (bzc_has_bad($h)) bz_err('c_bad_words', 422);
             if (!bzc_username_free($h, (int)$m['id'], (string)$m['staff_id'])) bz_err('c_handle_taken', 409);
             $up['handle'] = $h;
             if ($m['staff_id'] !== '') bz_admin_cfg_update(function ($c) use ($m, $h) { foreach ($c['users'] as &$u) if ((string)$u['id'] === (string)$m['staff_id']) $u['username'] = $h; unset($u); return $c; });
@@ -765,16 +768,26 @@ function bz_api_c_post(): void {
     if ($qp && in_array((int)$qp['member_id'], bzc_rel($m)['wall'], true)) bz_err('c_blocked', 403);
     $rule = $rp ? '' : (in_array((string)bz_in('replyRule', 'all'), ['follow', 'mention'], true) ? (string)bz_in('replyRule') : '');
     if ($text === '' && !$media && !$embed && !$qp) bz_err('c_empty', 422);
+    // an insult in it: kept back (deleted = 2, seen by no one) until the administration allows it («تنتظر الموافقة»)
+    $held = bzc_has_bad($text);
     $wpdb->insert($t, ['member_id' => $m['id'], 'kind' => 'post', 'body' => $text, 'media' => $media ? wp_json_encode($media) : '', 'embed' => $embed,
-        'reply_to' => $rp ? (int)$rp['id'] : 0, 'quote_of' => $qp ? (int)$qp['id'] : 0, 'repost_of' => 0, 'reply_rule' => $rule, 'created' => time()]);
+        'reply_to' => $rp ? (int)$rp['id'] : 0, 'quote_of' => $qp ? (int)$qp['id'] : 0, 'repost_of' => 0, 'reply_rule' => $rule, 'created' => time(), 'deleted' => $held ? 2 : 0]);
     $id = (int)$wpdb->insert_id;
     if (!$id) bz_err('c_failed', 500);
-    bzc_bump_member((int)$m['id'], 'posts', 1);
-    if ($rp) { bzc_bump((int)$rp['id'], 'replies', 1); bzc_notify((int)$rp['member_id'], (int)$m['id'], 'reply', $id); }
-    if ($qp) { bzc_bump((int)$qp['id'], 'quotes', 1); bzc_notify((int)$qp['member_id'], (int)$m['id'], 'quote', $id); }
-    if (preg_match_all('/@([a-z0-9_]{3,20})/i', $text, $mm)) foreach (array_slice(array_unique(array_map('mb_strtolower', $mm[1])), 0, 10) as $h) { $x = bzc_member_by_handle($h); if ($x) bzc_notify((int)$x['id'], (int)$m['id'], 'mention', $id); }
     $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM $t WHERE id = %d", $id), ARRAY_A);
+    if ($held) bz_out(['ok' => true, 'held' => true, 'post' => null]);
+    bzc_after_post($row);
     bz_out(['ok' => true, 'post' => bzc_hydrate([$row], $m)[0]]);
+}
+/** What a post sets going once it is out (at once, or when the administration allows a post kept back): counts, notices. */
+function bzc_after_post(array $row): void {
+    global $wpdb;
+    $t = bzc_t('posts'); $id = (int)$row['id']; $mid = (int)$row['member_id'];
+    $get = fn(int $x) => $x ? $wpdb->get_row($wpdb->prepare("SELECT * FROM $t WHERE id = %d AND deleted = 0", $x), ARRAY_A) : null;
+    bzc_bump_member($mid, 'posts', 1);
+    if ($rp = $get((int)$row['reply_to'])) { bzc_bump((int)$rp['id'], 'replies', 1); bzc_notify((int)$rp['member_id'], $mid, 'reply', $id); }
+    if ($qp = $get((int)$row['quote_of'])) { bzc_bump((int)$qp['id'], 'quotes', 1); bzc_notify((int)$qp['member_id'], $mid, 'quote', $id); }
+    if (preg_match_all('/@([a-z0-9_]{3,20})/i', (string)$row['body'], $mm)) foreach (array_slice(array_unique(array_map('mb_strtolower', $mm[1])), 0, 10) as $h) { $x = bzc_member_by_handle($h); if ($x) bzc_notify((int)$x['id'], $mid, 'mention', $id); }
 }
 function bz_api_c_delete(): void {
     global $wpdb;
@@ -1209,8 +1222,9 @@ function bz_api_cm_members(): void {
     $total = (int)$wpdb->get_var('SELECT COUNT(*) FROM ' . bzc_t('members') . " WHERE status <> 'deleted'");
     $posts = (int)$wpdb->get_var('SELECT COUNT(*) FROM ' . bzc_t('posts') . " WHERE deleted = 0 AND kind = 'post'");
     $reports = (int)$wpdb->get_var('SELECT COUNT(*) FROM ' . bzc_t('reports') . ' WHERE done = 0');
+    $held = bzc_held_count();
     $seen = bz_can('community') ? bzc_last_seen_rows(array_column($rows, 'id')) : [];
-    bz_out(['ok' => true, 'members' => array_map(fn($r) => bzc_admin_member($r, $seen[(int)$r['id']] ?? null), $rows), 'total' => $total, 'posts' => $posts, 'reports' => $reports]);
+    bz_out(['ok' => true, 'members' => array_map(fn($r) => bzc_admin_member($r, $seen[(int)$r['id']] ?? null), $rows), 'total' => $total, 'posts' => $posts, 'reports' => $reports, 'held' => $held]);
 }
 /** Create a member from the dashboard, or change one: verify, suspend, rename, reset password, delete. */
 function bzc_badges_in(): array { $b = json_decode((string)bz_in('badges', '[]'), true); return array_values(array_intersect(BZC_BADGES, is_array($b) ? array_map('strval', $b) : [])); }
@@ -1299,20 +1313,25 @@ function bz_api_cm_staff_link(): void {
     bz_audit('community', 'دخول لوحة التحكم للعضو @' . $m['handle'] . ' (' . ($roles[$role]['label'] ?? $role) . ')');
     bz_out(['ok' => true, 'staffId' => $sid]);
 }
+/** posts kept back for an insult, waiting for the administration */
+function bzc_held_count(): int { global $wpdb; return (int)$wpdb->get_var('SELECT COUNT(*) FROM ' . bzc_t('posts') . " WHERE deleted = 2 AND kind = 'post'"); }
 function bz_api_cm_posts(): void {
     global $wpdb;
     $t = bzc_t('posts');
     $f = (string)bz_in('filter', 'recent'); $q = trim(bz_str(bz_in('q', ''), 60));
-    if ($f === 'reported') {
+    $GLOBALS['bzc_admin_view'] = true;   // as written, the insults too
+    if ($f === 'held') {
+        $rows = $wpdb->get_results("SELECT * FROM $t WHERE deleted = 2 AND kind = 'post' ORDER BY id DESC LIMIT 200", ARRAY_A);
+    } elseif ($f === 'reported') {
         $rows = $wpdb->get_results("SELECT p.*, COUNT(r.id) AS rcount, MAX(r.reason) AS rreason FROM " . bzc_t('reports') . " r JOIN $t p ON p.id = r.post_id WHERE r.done = 0 GROUP BY p.id ORDER BY MAX(r.id) DESC LIMIT 100", ARRAY_A);
     } else {
         $sql = "SELECT * FROM $t WHERE deleted = 0 AND kind = 'post'" . ($q !== '' ? ' AND body LIKE %s' : '') . ' ORDER BY id DESC LIMIT 100';
         $rows = $q !== '' ? $wpdb->get_results($wpdb->prepare($sql, '%' . $wpdb->esc_like($q) . '%'), ARRAY_A) : $wpdb->get_results($sql, ARRAY_A);
     }
     $h = bzc_hydrate($rows, null);
-    foreach ($h as $i => &$p) { $p['reports'] = (int)($rows[$i]['rcount'] ?? 0); $p['reason'] = (string)($rows[$i]['rreason'] ?? ''); $p['deleted'] = (int)$rows[$i]['deleted'] === 1; }
+    foreach ($h as $i => &$p) { $p['reports'] = (int)($rows[$i]['rcount'] ?? 0); $p['reason'] = (string)($rows[$i]['rreason'] ?? ''); $p['deleted'] = (int)$rows[$i]['deleted'] === 1; $p['held'] = (int)$rows[$i]['deleted'] === 2; }
     unset($p);
-    bz_out(['ok' => true, 'posts' => $h, 'feedPin' => (int)get_option('bzc_feed_pin', 0)]);
+    bz_out(['ok' => true, 'posts' => $h, 'feedPin' => (int)get_option('bzc_feed_pin', 0), 'held' => bzc_held_count()]);
 }
 function bz_api_cm_post_action(): void {
     global $wpdb;
@@ -1324,6 +1343,14 @@ function bz_api_cm_post_action(): void {
         elseif ((int)get_option('bzc_feed_pin', 0) === (int)$p['id']) delete_option('bzc_feed_pin');
         bz_audit('community', (bz_in('act') === 'feedpin' ? 'تثبيت منشور في أول المجتمع' : 'إلغاء تثبيت منشور من أول المجتمع') . ' #' . $p['id']);
         bz_out(['ok' => true]);
+    }
+    // a post kept back for an insult: allowed (out now, as if just posted) or refused (removed)
+    if (in_array(bz_in('act'), ['allow', 'refuse'], true)) {
+        if ((int)$p['deleted'] !== 2) bz_err('bad_request', 422);
+        if (bz_in('act') === 'allow') { $wpdb->update(bzc_t('posts'), ['deleted' => 0, 'created' => time()], ['id' => $p['id']]); $p['deleted'] = 0; bzc_after_post($p); }
+        else $wpdb->update(bzc_t('posts'), ['deleted' => 1], ['id' => $p['id']]);
+        bz_audit('community', (bz_in('act') === 'allow' ? 'السماح بمنشور كان ينتظر الموافقة' : 'رفض منشور فيه ألفاظ غير لائقة') . ' #' . $p['id']);
+        bz_out(['ok' => true, 'held' => bzc_held_count()]);
     }
     if (bz_in('act') === 'delete' && (int)$p['deleted'] === 0) bzc_remove_post($p);
     $wpdb->update(bzc_t('reports'), ['done' => 1], ['post_id' => $p['id']]);

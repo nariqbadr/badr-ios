@@ -38,5 +38,20 @@ echo "== too large: $(curl -s -b "$CK" -H "X-BZC-CSRF: $CS" -F id=0123456789abcd
 echo "== not signed in: $(curl -s -F id=0123456789abcdef7777 -F i=0 -F n=$N -F size=$SZ -F "file=@$O/p.000" "${A}c_upload_chunk")"
 echo "== not a video:"; head -c $SZ /dev/urandom > $O/r.bin; split -b $CH -d -a 3 $O/r.bin $O/q.; for i in $(seq 0 $((N-1))); do R=$(up 0123456789abcdef5555 $i $(printf "$O/q.%03d" $i)); done; echo "$R"
 echo "== post with the video"; g c_post >/dev/null; curl -s -b "$CK" -H "X-BZC-CSRF: $CS" --data-urlencode "text=فيديو تجربة" --data-urlencode "media=[{\"type\":\"video\",\"path\":\"$P\",\"w\":1280,\"h\":720}]" "${A}c_post" | cut -c1-300; echo
+echo "== held posts"
+pst() { curl -s -b "$CK" -H "X-BZC-CSRF: $CS" --data-urlencode "text=$1" --data-urlencode "media=[]" "${A}c_post"; echo; }
+echo "insult: $(pst 'انت حمار يا ابن الكلب' | cut -c1-200)"
+echo "clean: $(pst 'مثلهم كمثل الحمار يحمل أسفارا' | cut -c1-120)"
+echo "alice's posts (visitor): $(curl -s "${A}c_user&handle=alice" | python3 -c "import json,sys;d=json.load(sys.stdin);print([i['post']['text'] for i in d.get('items',[])])")"
+echo "dashboard list: $(wpc eval-file $PWD/tests/admin.php list | python3 -c "import json,sys;d=json.load(sys.stdin);print('held',d['held'],[(p['id'],p['text'],p['held']) for p in d['posts']])")"
+HID=$(wpc eval-file $PWD/tests/admin.php list | python3 -c "import json,sys;print(json.load(sys.stdin)['posts'][0]['id'])")
+echo "allow $HID: $(wpc eval-file $PWD/tests/admin.php allow $HID)"
+echo "alice's posts after allowing (visitor): $(curl -s "${A}c_user&handle=alice" | python3 -c "import json,sys;d=json.load(sys.stdin);print([i['post']['text'] for i in d.get('items',[])])")"
+R2=$(pst 'كسمك' | python3 -c "import json,sys;print(json.load(sys.stdin).get('held'))"); echo "second insult held: $R2"
+HID2=$(wpc eval-file $PWD/tests/admin.php list | python3 -c "import json,sys;print(json.load(sys.stdin)['posts'][0]['id'])")
+echo "refuse $HID2: $(wpc eval-file $PWD/tests/admin.php refuse $HID2)"
+echo "after refusing: $(wpc eval-file $PWD/tests/admin.php list | cut -c1-120)"
+echo "name with an insult: $(curl -s -b "$CK" -H "X-BZC-CSRF: $CS" --data-urlencode "name=يا شرموط" "${A}c_profile_save" | cut -c1-120)"
+echo "clean name: $(curl -s -b "$CK" -H "X-BZC-CSRF: $CS" --data-urlencode "name=أليس الطيبة" "${A}c_profile_save" | cut -c1-80)"
 echo "== the site's composer in a browser"; python3 tests/web.py
 echo "== php errors"; grep -i "fatal\|warning\|notice\|error" $O/server.log | head -20; cat $O/seed.err | head
