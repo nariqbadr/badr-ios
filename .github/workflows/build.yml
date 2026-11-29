@@ -70,6 +70,9 @@ jobs:
           # a video turned to full screen: the app must stay responsive (it froze — two pages passing the video layer to and
           # fro — and was killed in the background), then sent to the background and back
           T() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          # a first launch to fetch the site's data (the screens below open what it lists)
+          SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ROUTE=home T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+          sleep 25
           if [ "$VT" = true ]; then
           # how long a video takes to start after «play» on a slow connection (2.5 Mbit/s, 150 ms, only to the site's
           # servers): the earlier way (BZ_OLDWAIT) and the new one, from the start and from a saved place (vt.txt)
