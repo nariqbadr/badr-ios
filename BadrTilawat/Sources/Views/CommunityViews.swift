@@ -240,15 +240,26 @@ struct HeldSheet: View {
                         .padding(.horizontal, 16).padding(.vertical, 12)
                         .background(RoundedRectangle(cornerRadius: 16).fill(c.surface)).overlay(RoundedRectangle(cornerRadius: 16).stroke(c.danger.opacity(0.3), lineWidth: 1))
                 }
-                GoldButton(title: tr("حسنًا")) { onOk() }.frame(maxWidth: .infinity).padding(.top, 20)
+                Button { onOk() } label: {
+                    Text(tr("حسنًا")).font(F.plex(16, .bold)).foregroundStyle(c.onGold).frame(maxWidth: .infinity).frame(minHeight: 52)
+                        .background(RoundedRectangle(cornerRadius: 16).fill(c.goldBrush))
+                }.buttonStyle(Press()).padding(.top, 20)
                 Button { onEdit() } label: { Text(tr("اسحبه وعدّل الكلام")).font(F.plex(14.5, .semibold)).foregroundStyle(c.gold).frame(maxWidth: .infinity).padding(12) }.padding(.top, 6)
             }.padding(.horizontal, 24).padding(.bottom, 12)
         }.environment(\.layoutDirection, L.dir)
     }
-    /// the text, the words that kept it back as red dots
+    /// the text, each word that kept it back as a rounded red mark with three dots in its middle
     private var marked: Text {
-        preview.components(separatedBy: "***").enumerated().reduce(Text("")) { t, p in
-            (p.offset > 0 ? t + Text(" ••• ").foregroundColor(c.danger).fontWeight(.heavy) : t) + Text(p.element).foregroundColor(c.text)
+        let pill = Self.pill(UIColor(c.danger))
+        return preview.components(separatedBy: "***").enumerated().reduce(Text("")) { t, p in
+            (p.offset > 0 ? t + Text(" ") + Text(Image(uiImage: pill)).baselineOffset(-5) + Text(" ") : t) + Text(p.element).foregroundColor(c.text)
+        }
+    }
+    /// the mark: 40 × 22 pt, the dots drawn as circles (centred exactly, whatever the font)
+    static func pill(_ col: UIColor) -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 40, height: 22)).image { _ in
+            col.withAlphaComponent(0.2).setFill(); UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: 40, height: 22), cornerRadius: 8).fill()
+            col.setFill(); for i in 0..<3 { UIBezierPath(ovalIn: CGRect(x: 20 - 2.5 + CGFloat(i - 1) * 8, y: 8.5, width: 5, height: 5)).fill() }
         }
     }
 }
