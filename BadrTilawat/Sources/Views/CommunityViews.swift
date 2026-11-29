@@ -209,7 +209,7 @@ struct ComposeView: View {
         .sheet(item: $held, onDismiss: { if !heldBack { ui.path.removeLast() }; heldBack = false }) { h in
             HeldSheet(preview: h.preview) { held = nil } onEdit: {
                 Task { do { try await cm.withdraw(h.id); heldBack = true; held = nil; ui.say(tr("سُحب المنشور — عدّله وانشره من جديد")) } catch { ui.say(Community.msg(error)) } }
-            }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(c.bg2)
+            }.presentationDetents([.medium, .large]).modifier(SheetSkin())
         }
     }
 }
