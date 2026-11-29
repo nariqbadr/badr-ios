@@ -80,14 +80,17 @@ for m in re.finditer(r'<node [^>]*>', x):
             a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 PY2
 }
-go home 25; snap home
-for k in recitations watch player kahf readtrack prayer adhkar community heldsheet drawer widgets whatsnew friday fadail quranSearch search reciter "#theme" "#prayer" "#qibla" wird makerimage clip "mushafplay/track-mx0vrwsia5f4" "watchplay/480:0"; do
-  go "$k" 16; n=$(echo "$k" | tr -c 'a-zA-Z0-9' '_'); snap "s_$n"
-  if ! adb shell pidof $P >/dev/null; then echo "$k DIED" >> shots/runs.txt; else echo "$k ok" >> shots/runs.txt; fi
+go home 25
+kill $GEO 2>/dev/null
+echo "tz: $(adb shell getprop persist.sys.timezone) date: $(adb shell date)" >> shots/loc.txt
+for c in "cairo 31.2357 30.0444" "jeddah 39.1925 21.4858" "london -0.1276 51.5072" "makkah 39.8262 21.4225"; do
+  set -- $c; n=$1
+  ( for i in $(seq 1 60); do adb emu geo fix $2 $3 >/dev/null 2>&1; sleep 2; done ) & G=$!
+  sleep 6
+  go prayer 30; snap "loc_$n"
+  adb pull /data/data/$P/shared_prefs/badr.xml /tmp/b.xml >/dev/null 2>&1
+  echo "== $n (set $3,$2)" >> shots/loc.txt
+  grep -oE '<(string|long|float|double)[^>]*name="(lat|lon|place|placeBy|placeCity|placeCountry|placeArea|placeStreet|cc)"[^<]*(</string>|/>)' /tmp/b.xml >> shots/loc.txt
+  kill $G 2>/dev/null; wait $G 2>/dev/null
 done
-setpref theme silver
-go community 16; snap s_community_silver
-go recitations 16; snap s_recs_silver
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
-timeout 60 adb logcat -d '*:E' | grep -i "bawazir\|AndroidRuntime\|FATAL" | tail -60 > shots/errors.txt 2>&1 || true
-kill $GEO 2>/dev/null || true
