@@ -69,26 +69,23 @@ PY
 }
 
 kill $GEO 2>/dev/null
-alarms() { # $1 label: the app's alarms on the phone's clock (time, and which)
-  echo "--- $1  (phone: $(adb shell date '+%m-%d %H:%M %Z' | tr -d '\r'))" >> shots/qiyam.txt
-  adb shell dumpsys alarm | tr -d '\r' | grep -A2 "$P}" | grep -E "tag=|origWhen=" | sed 's/^ *//' | paste - - | sed -E 's/tag=\*walarm\*:([^ ]*).*origWhen=([0-9-]+ [0-9:]+).*/\2  \1/' | sort | head -12 >> shots/qiyam.txt
+# maker: the user's designs, made by themselves; time per part, and every error
+mk() { # $1 name $2 "surah|from|to|tpl|anim|reciter" $3 open (makervideo/makerimage) $4 max seconds
+  adb logcat -c
+  adb shell am force-stop $P
+  timeout 40 adb shell "am start -W -n $P/.MainActivity --ez shot true --es open $3 --es mk '$2'" > /dev/null
+  local t=0; while [ $t -lt $4 ]; do sleep 10; t=$((t+10))
+    [ $t -eq 30 ] && snap "mk_$1_30s"; [ $t -eq 120 ] && snap "mk_$1_120s"
+    adb logcat -d -s BZMK | grep -qE "video done|video failed" && break
+    [ "$3" = makerimage ] && [ $t -ge 40 ] && break
+  done
+  snap "mk_$1_end"
+  echo "===== $1 ($2) after ${t}s" >> shots/maker.txt
+  adb logcat -d -s BZMK:* AndroidRuntime:E | tr -d '\r' | grep -vE "^-----" | tail -40 >> shots/maker.txt
 }
-adb shell settings put global auto_time 0
-adb shell settings put global auto_time_zone 0
-adb shell setprop persist.sys.timezone Africa/Cairo; adb shell cmd alarm set-timezone Africa/Cairo >/dev/null 2>&1
-for v in old new; do
-  setup $v.apk $v
-  echo "===== $v: $(adb shell dumpsys package $P | grep -m1 versionName | tr -d '\r')" >> shots/qiyam.txt
-  adb shell pm grant $P android.permission.SCHEDULE_EXACT_ALARM >/dev/null 2>&1; adb shell appops set $P SCHEDULE_EXACT_ALARM allow >/dev/null 2>&1
-  # the evening (22:00): tonight's «قيام الليل» is set
-  adb shell date 113022002026.00 >/dev/null; sleep 2
-  adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 15; adb shell input keyevent HOME; sleep 2
-  alarms "$v 22:00 after opening the app"
-  # after midnight (00:30): the app opened again, then an alert fires (each one sets the alarms again)
-  adb shell date 120100302026.00 >/dev/null; sleep 2
-  adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 15; adb shell input keyevent HOME; sleep 2
-  alarms "$v 00:30 after opening the app"
-  adb shell "am broadcast -n $P/.prayer.AdhanReceiver --es kind salawat --es key salawat" >/dev/null 2>&1; sleep 5
-  alarms "$v 00:30 after an alert (salawat) fired"
-done
+setup new.apk new
+echo "== $(adb shell dumpsys package $P | grep -m1 versionName | tr -d '\r')" >> shots/maker.txt
+mk nisa82_yasser "4|82|82|night|fade|ياسر" makervideo 420
+mk ahqaf_turki_sea "46|13|16|sea|shine|بدر التركي" makervideo 600
+mk nur_emerald_img "24|35|36|emerald|fade|بدر التركي" makerimage 60
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
