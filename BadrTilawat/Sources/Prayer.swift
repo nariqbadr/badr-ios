@@ -376,6 +376,8 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
     func requestNotifications() async -> Bool {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
     }
+    /// what the last schedule() handed to iOS (the tests read it: the simulator cannot allow notifications without a tap)
+    static var lastPlan: [UNNotificationRequest] = []
     /// iOS keeps at most 64 pending notifications: the next ~8 days of prayers are scheduled (refreshed each time the app opens).
     func schedule() {
         let c = UNUserNotificationCenter.current()
@@ -383,6 +385,7 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
         let wird = Wird.requests() + reminders(Date())
         /// replaces this app's prayer and wird alerts, and leaves the imams' alerts (Haram.schedule) alone
         func replace(_ reqs: [UNNotificationRequest]) {
+            Prayers.lastPlan = reqs
             c.getPendingNotificationRequests { old in
                 c.removePendingNotificationRequests(withIdentifiers: old.map(\.identifier).filter { !$0.hasPrefix("imam-") && !$0.hasSuffix("-test") })
                 for r in reqs { c.add(r) }

@@ -193,7 +193,7 @@ struct RootView: View {
         case "pending":
             Prayers.shared.schedule(); if let t = Route.tab("prayer") { ui.go(t) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
-                UNUserNotificationCenter.current().getPendingNotificationRequests { rs in
+                do { let rs = Prayers.lastPlan
                     let f = DateFormatter(); f.dateFormat = "MM-dd HH:mm"; f.timeZone = .current
                     let lines = rs.map { r -> (Date, String) in
                         let d = (r.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() ?? .distantFuture
