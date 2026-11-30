@@ -98,4 +98,14 @@ for c in "cairo 31.2357 30.0444" "jeddah 39.1925 21.4858" "london -0.1276 51.507
   grep -oE '<(string|long|float|double)[^>]*name="(lat|lon|place|placeBy|placeCity|placeCountry|placeArea|placeStreet|cc)"[^<]*(</string>|/>)' /tmp/b.xml >> shots/loc.txt
   kill $G 2>/dev/null; wait $G 2>/dev/null
 done
+# a new install: the first opening (the welcome), then — the welcome done — the second and third: never «ما الجديد»
+adb uninstall $P >/dev/null 2>&1; adb install -r new.apk >/dev/null 2>&1; perms
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 22; snap fresh1
+adb shell am force-stop $P; setpref onboarded 1
+for k in 2 3; do adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 22; snap fresh$k; adb shell am force-stop $P; sleep 2; done
+adb pull /data/data/$P/shared_prefs/badr.xml /tmp/b.xml >/dev/null 2>&1
+echo "fresh: $(grep -oE '<string name="(wnInstall|wnSeen|onboarded)">[^<]*</string>' /tmp/b.xml | tr '\n' ' ')" >> shots/loc.txt
+# someone who had the app (installed before this round): «ما الجديد» once
+adb shell "sed -i 's#<string name=\"wnInstall\">[^<]*</string>##; s#<string name=\"wnSeen\">[^<]*</string>##' /data/data/$P/shared_prefs/badr.xml"
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 22; snap existing1; adb shell am force-stop $P
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
