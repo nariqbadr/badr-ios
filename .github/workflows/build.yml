@@ -42,6 +42,7 @@ jobs:
           TL: ${{ secrets.BZ_TEST_LOGIN }}
           TP: ${{ secrets.BZ_TEST_PASS }}
           VTONLY: ${{ contains(github.event.head_commit.message, '[vtonly]') || contains(github.event.head_commit.message, '[pnonly]') }}
+          PNONLY: ${{ contains(github.event.head_commit.message, '[pnonly]') }}
           VT: ${{ contains(github.event.head_commit.message, '[vt]') || contains(github.event.head_commit.message, '[vtonly]') }}
         continue-on-error: true
         timeout-minutes: 70
@@ -97,6 +98,8 @@ jobs:
           done
           T 20 xcrun simctl spawn "$UDID" defaults write com.bawazirquran.app salawatEvery 1440 || true
           T 20 xcrun simctl spawn "$UDID" defaults write com.bawazirquran.app preMin 0 || true
+          cat shots/pending.txt
+          if [ "$PNONLY" = true ]; then exit 0; fi
           if [ "$VT" = true ]; then
           # how long a video takes to start after «play» on a slow connection (2.5 Mbit/s, 150 ms, only to the site's
           # servers): the earlier way (BZ_OLDWAIT) and the new one, from the start and from a saved place (vt.txt)
