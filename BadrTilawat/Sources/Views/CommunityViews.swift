@@ -466,10 +466,11 @@ struct EditProfileSheet: View {
             if let icon { Image(systemName: icon).foregroundStyle(c.faint) }
             if secure { SecureField(ph, text: t) }
             else if lines { TextField(ph, text: t, axis: .vertical).lineLimit(2...5) }
-            else { TextField(ph, text: t).textInputAutocapitalization(.never).autocorrectionDisabled(icon != nil) }
+            // one line, but laid out as the bio is: the one-line kind writes from the phone's language side, this one from the app's
+            else { TextField(ph, text: Binding(get: { t.wrappedValue }, set: { t.wrappedValue = $0.replacingOccurrences(of: "\n", with: "") }), axis: .vertical)
+                    .lineLimit(1).submitLabel(.done).textInputAutocapitalization(.never).autocorrectionDisabled(icon != nil) }
         }
-        // the writing starts at the side of the language (right in Arabic), whatever the phone's own language
-        .multilineTextAlignment(.leading).padding(13).background(RoundedRectangle(cornerRadius: 14).fill(c.surface))
+        .padding(13).background(RoundedRectangle(cornerRadius: 14).fill(c.surface))
     }
     var body: some View {
         ScrollView {
