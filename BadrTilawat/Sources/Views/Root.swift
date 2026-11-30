@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 private struct TabDef { let key: String, label: String, icon: String, sec: String? }
 private var TAB_DEFS: [TabDef] { [
@@ -188,6 +189,20 @@ struct RootView: View {
         case "lang": ui.sheet = .lang
         // the place found as each start finds it (the tests' cities: loc.txt), then the prayer page
         case "locate": Task { await Prayers.shared.relocateIfStale() }; if let t = Route.tab("prayer") { ui.go(t) }
+        // tests: what iOS will deliver (pending.txt: each alert, its time and whether it sounds), then the prayer page
+        case "pending":
+            Prayers.shared.schedule(); if let t = Route.tab("prayer") { ui.go(t) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+                UNUserNotificationCenter.current().getPendingNotificationRequests { rs in
+                    let f = DateFormatter(); f.dateFormat = "MM-dd HH:mm"; f.timeZone = .current
+                    let lines = rs.map { r -> (Date, String) in
+                        let d = (r.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() ?? .distantFuture
+                        return (d, "\(f.string(from: d))  \(r.identifier)  sound=\(r.content.sound == nil ? "none" : "yes")  \(r.content.title)")
+                    }.sorted { $0.0 < $1.0 }.map(\.1)
+                    let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                    try? ("count=\(rs.count)\n" + lines.joined(separator: "\n")).write(to: dir.appendingPathComponent("pending.txt"), atomically: true, encoding: .utf8)
+                }
+            }
         case "prayerSettings": ui.sheet = .prayer
         case "quranSearch": ui.go(.quran)
         case "voiceQiyam": ui.voice = VoiceKey(k: "qiyam")

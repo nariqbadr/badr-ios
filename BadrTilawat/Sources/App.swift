@@ -57,6 +57,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // (the simulator's check of the first open after an update) someone who already had the app
         // tests: the welcome done at the first opening (as «سماح ومتابعة» or «لاحقًا» leaves it)
         if ProcessInfo.processInfo.environment["BZ_ONBOARDED"] == "1" { UserDefaults.standard.set(true, forKey: "onboarded") }
+        // tests: settings as a person may have them («salawatEvery=30,preMin=10»)
+        for kv in (ProcessInfo.processInfo.environment["BZ_SET"] ?? "").split(separator: ",") {
+            let p = kv.split(separator: "=", maxSplits: 1).map(String.init); if p.count == 2 { UserDefaults.standard.set(p[1], forKey: p[0]) }
+        }
         if ProcessInfo.processInfo.environment["BZ_EXISTING"] == "1" { UserDefaults.standard.set(true, forKey: "onboarded"); UserDefaults.standard.removeObject(forKey: "wnSeen"); UserDefaults.standard.removeObject(forKey: "wnInstall") }
         Repo.shared.event("view")
         Task { @MainActor in

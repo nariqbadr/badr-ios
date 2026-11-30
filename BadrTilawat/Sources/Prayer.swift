@@ -448,10 +448,16 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
                 reqs.append(UNNotificationRequest(identifier: "jum-\(Int(at.timeIntervalSince1970))", content: n, trigger: trigger(at)))
             }
         }
-        // iOS keeps 64: the imams' alerts keep up to 16 of them
-        // the soonest first (the prayer, its iqama and the next one's reminder are kept in time order)
-        reqs.sort { ($0.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() ?? .distantFuture < ($1.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() ?? .distantFuture }
-        replace(Array(reqs.prefix(max(8, 48 - wird.count))) + wird)
+        // iOS keeps 64 (the imams' alerts keep up to 16 of them): the prayers' own alerts of the next three days come first,
+        // whatever else is on (the salawat, the wird, the Fridays), so the adhan keeps coming even when the app is not opened;
+        // then everything else, the soonest first
+        func when(_ r: UNNotificationRequest) -> Date { (r.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() ?? .distantFuture }
+        let horizon = now.addingTimeInterval(3 * 86400)
+        let all = reqs + wird
+        let must = all.filter { ($0.identifier.hasPrefix("p-") && when($0) < horizon) || $0.identifier.hasPrefix("slw-r") }
+        let mustIds = Set(must.map(\.identifier))
+        let rest = all.filter { !mustIds.contains($0.identifier) }.sorted { when($0) < when($1) }
+        replace(must + Array(rest.prefix(max(0, 48 - must.count))))
     }
     private func trigger(_ d: Date) -> UNCalendarNotificationTrigger {
         UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: d), repeats: false)
