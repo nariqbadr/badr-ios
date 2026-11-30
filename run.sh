@@ -82,10 +82,12 @@ PY2
 }
 go home 25
 kill $GEO 2>/dev/null
+adb shell appops set com.android.shell android:mock_location allow
+for pv in gps network fused; do adb shell cmd location providers add-test-provider $pv --requiresNetwork false >> shots/loc.txt 2>&1; adb shell cmd location providers set-test-provider-enabled $pv true >> shots/loc.txt 2>&1; done
 echo "tz: $(adb shell getprop persist.sys.timezone) date: $(adb shell date)" >> shots/loc.txt
 for c in "cairo 31.2357 30.0444" "jeddah 39.1925 21.4858" "london -0.1276 51.5072" "makkah 39.8262 21.4225"; do
   set -- $c; n=$1
-  ( for i in $(seq 1 60); do adb emu geo fix $2 $3 >/dev/null 2>&1; sleep 2; done ) & G=$!
+  ( for i in $(seq 1 60); do for pv in gps network fused; do adb shell cmd location providers set-test-provider-location $pv --location $3,$2 --accuracy 8 >/dev/null 2>&1; done; sleep 2; done ) & G=$!
   sleep 6
   adb logcat -c
   go locate 35; snap "loc_$n"
