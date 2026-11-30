@@ -21,6 +21,7 @@ final class Lang: ObservableObject {
         code = Lang.codes.contains(saved) ? saved : Lang.device()
         table = Lang.load(code)
         L.code = code; L.table = table
+        L.fields()
     }
     /// The phone's language, if we have it.
     static func device() -> String {
@@ -41,6 +42,7 @@ final class Lang: ObservableObject {
         guard Lang.codes.contains(c), c != code else { return }
         UserDefaults.standard.set(c, forKey: "lang")
         table = Lang.load(c); L.code = c; L.table = table
+        L.fields()
         code = c
     }
     var rtl: Bool { L.rtl }
@@ -57,6 +59,13 @@ enum L {
     static var ar: Bool { code == "ar" }
     static var locale: Locale { Locale(identifier: code == "ar" ? "ar" : code) }
     static func t(_ s: String) -> String { table[s] ?? s }
+    /// one-line text fields write from the app language's side (right in Arabic) even when the phone's own language
+    /// runs the other way: iOS lays them out by the phone's language, unlike the rest of the app
+    static func fields() {
+        let a: UISemanticContentAttribute = rtl ? .forceRightToLeft : .forceLeftToRight
+        UITextField.appearance().semanticContentAttribute = a
+        UITextView.appearance().semanticContentAttribute = a
+    }
     /// Digits as this language writes them.
     static func digits(_ s: String) -> String {
         let to: [Character]
