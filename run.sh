@@ -85,7 +85,8 @@ kill $GEO 2>/dev/null
 echo "tz: $(adb shell getprop persist.sys.timezone) date: $(adb shell date)" >> shots/loc.txt
 for c in "cairo 31.2357 30.0444" "jeddah 39.1925 21.4858" "london -0.1276 51.5072" "makkah 39.8262 21.4225"; do
   set -- $c; n=$1
-  for i in 1 2 3 4 5 6; do adb emu geo fix $2 $3 >> shots/loc.txt 2>&1; sleep 1; done
+  sleep 125   # the phone's last fix is then over two minutes old: the app asks for a new one, as after a real journey
+  for i in 1 2 3 4 5 6; do adb emu geo fix $2 $3 >/dev/null 2>&1; sleep 1; done
   echo "-- the phone's own last fix: $(adb shell dumpsys location | grep -m2 -iE 'last location|Location\[gps' | tr -s ' ' | cut -c1-160 | tr '\n' ' ')" >> shots/loc.txt
   ( for i in $(seq 1 60); do adb emu geo fix $2 $3 >/dev/null 2>&1; sleep 2; done ) & G=$!
   sleep 6
