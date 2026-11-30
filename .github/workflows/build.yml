@@ -98,6 +98,11 @@ jobs:
           done
           T 20 xcrun simctl spawn "$UDID" defaults write com.bawazirquran.app salawatEvery 1440 || true
           T 20 xcrun simctl spawn "$UDID" defaults write com.bawazirquran.app preMin 0 || true
+          # «تعديل الملف الشخصي»: the cover, the photo over it, every field (as Android and the website)
+          for th in default silver; do
+            SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_THEME=$th SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_ROUTE=editprofile T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+            sleep 16; T 20 xcrun simctl io "$UDID" screenshot "shots/editprofile-$th.png" >/dev/null 2>&1 || true
+          done
           cat shots/pending.txt
           if [ "$PNONLY" = true ]; then exit 0; fi
           if [ "$VT" = true ]; then

@@ -34,6 +34,8 @@ struct RootView: View {
     @State private var rise = RootView.shot == nil && !RootView.introDone && Repo.shared.data?.site.introOn == false
     @State private var onboard = RootView.shot == nil && !UserDefaults.standard.bool(forKey: "onboarded")
     @State private var wnExisting = WhatsNew.existingUser()
+    /// tests only: «تعديل الملف الشخصي» opened straight away (BZ_ROUTE=editprofile)
+    @State private var shotEdit = false
     @State private var wnDone = RootView.wnSettled
     @State private var wnWaitOver = false
     @State private var barH: CGFloat = 70
@@ -130,6 +132,7 @@ struct RootView: View {
         }
         .bzSheet(item: $ui.menuFor) { t in TrackMenu(t: t).presentationDetents([.medium, .large]) }
         .bzSheet(item: $ui.sheet) { k in sheetView(k).presentationDetents([.large]) }
+        .bzSheet(isPresented: $shotEdit) { EditProfileSheet() }
         .animation(.easeInOut(duration: 0.3), value: ui.drawer)
         // (What's New) the site's word is waited for 2 s at most after the intro
         .task(id: intro) { if !intro && !repo.fresh { try? await Task.sleep(nanoseconds: 2_000_000_000); withAnimation(.easeOut(duration: 0.3)) { wnWaitOver = true } } }
@@ -165,6 +168,7 @@ struct RootView: View {
         case "mushaf": ui.path = [.mushaf]
         case "compose": ui.path = [.compose("")]
         case "heldsheet": ui.path = [.compose("")]
+        case "editprofile": shotEdit = true
         // a recitation playing below, the mushaf open over it («بصوت» shows its sheikh)
         case "mushafplay": if let t = repo.track(ProcessInfo.processInfo.environment["BZ_TRACK"] ?? "") { player.play(t); ui.path = [.mushaf] }
         case "search": ui.path = [.search]

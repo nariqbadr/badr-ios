@@ -453,21 +453,61 @@ struct EditProfileSheet: View {
     @State private var delErr: String?
     @State private var avatarPick: PhotosPickerItem?
     @State private var avatarPath: String?
+    @State private var avatarUrl: String?
+    @State private var coverPick: PhotosPickerItem?
+    @State private var coverPath: String?
+    @State private var coverUrl: String?
+    @State private var handle = ""
+    @State private var website = ""
+    @State private var curPass = ""
+    @State private var newPass = ""
+    private func field(_ t: Binding<String>, _ ph: String, _ icon: String? = nil, secure: Bool = false, lines: Bool = false) -> some View {
+        HStack(spacing: 8) {
+            if let icon { Image(systemName: icon).foregroundStyle(c.faint) }
+            if secure { SecureField(ph, text: t) }
+            else if lines { TextField(ph, text: t, axis: .vertical).lineLimit(2...5) }
+            else { TextField(ph, text: t).textInputAutocapitalization(.never).autocorrectionDisabled(icon != nil) }
+        }.padding(13).background(RoundedRectangle(cornerRadius: 14).fill(c.surface))
+    }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(tr("تعديل الملف الشخصي")).font(F.amiri(24)).foregroundStyle(c.text)
-                PhotosPicker(selection: $avatarPick, matching: .images) { HStack { Avatar(m: cm.me, size: 64); Text(tr("تغيير الصورة")).font(F.plex(14)).foregroundStyle(c.gold) } }
-                TextField(tr("الاسم"), text: $name).padding(13).background(RoundedRectangle(cornerRadius: 14).fill(c.surface))
-                TextField(tr("نبذة"), text: $bio, axis: .vertical).lineLimit(2...5).padding(13).background(RoundedRectangle(cornerRadius: 14).fill(c.surface))
-                TextField(tr("المكان"), text: $location).padding(13).background(RoundedRectangle(cornerRadius: 14).fill(c.surface))
-                TextField(tr("البريد الإلكتروني (لاستعادة الحساب)"), text: $email).textInputAutocapitalization(.never).padding(13).background(RoundedRectangle(cornerRadius: 14).fill(c.surface))
+                // (as Android and the website) the cover, and the photo over it
+                PhotosPicker(selection: $coverPick, matching: .images) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 18).fill(c.surface3)
+                        if let cv = coverUrl ?? cm.me?.cover, !cv.isEmpty { RemoteImage(raw: cv).frame(maxWidth: .infinity).frame(height: 120).clipShape(RoundedRectangle(cornerRadius: 18)) }
+                        HStack(spacing: 6) { Image(systemName: "camera.fill"); Text(tr("الغلاف")).font(F.plex(16)) }
+                            .foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 6).background(Capsule().fill(Color.black.opacity(0.6)))
+                    }.frame(maxWidth: .infinity).frame(height: 120).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                PhotosPicker(selection: $avatarPick, matching: .images) {
+                    ZStack {
+                        Group {
+                            if let a = avatarUrl { RemoteImage(raw: a).frame(width: 80, height: 80).clipShape(Circle()) } else { Avatar(m: cm.me, size: 80) }
+                        }.padding(4).background(Circle().fill(c.bg2))
+                        Image(systemName: "camera.fill").foregroundStyle(.white).padding(7).background(Circle().fill(Color.black.opacity(0.6)))
+                    }
+                }.buttonStyle(.plain).padding(.leading, 12).padding(.top, -42)
+                field($name, tr("الاسم"))
+                field($handle, tr("اسم المستخدم"), "at")
+                field($bio, tr("نبذة"), lines: true)
+                field($location, tr("المكان"), "mappin")
+                field($website, tr("الموقع (https://…)"), "link")
+                field($email, tr("البريد الإلكتروني (لاستعادة الحساب)"), "envelope")
+                Text(tr("تغيير كلمة المرور")).font(F.plex(14, .semibold)).foregroundStyle(c.gold).padding(.top, 6)
+                field($curPass, tr("كلمة المرور الحالية"), secure: true)
+                field($newPass, tr("كلمة المرور الجديدة (8 أحرف على الأقل)"), secure: true)
                 if let err { Text(err).font(F.plex(13)).foregroundStyle(c.danger) }
                 HStack {
                     GoldButton(title: busy ? tr("لحظات…") : tr("حفظ"), icon: "checkmark") {
-                        guard let me = cm.me, !busy else { return }; busy = true
-                        var f = ["name": name, "handle": me.handle, "bio": bio, "location": location, "website": "", "email": email]
+                        guard let me = cm.me, !busy else { return }; busy = true; err = nil
+                        let h = handle.trimmingCharacters(in: .whitespaces)
+                        var f = ["name": name, "handle": h.isEmpty ? me.handle : h, "bio": bio, "location": location, "website": website, "email": email]
                         if let a = avatarPath { f["avatar"] = a }
+                        if let cv = coverPath { f["cover"] = cv }
+                        if !newPass.isEmpty { f["password"] = curPass; f["newPassword"] = newPass }
                         Task { do { try await cm.saveProfile(f); ui.say(tr("حُفظ ملفك الشخصي")); dismiss() } catch { err = Community.msg(error) }; busy = false }
                     }
                     GhostButton(title: tr("خروج"), icon: "rectangle.portrait.and.arrow.right") { Task { await cm.logout(); ui.say(tr("سُجّل خروجك")); dismiss() } }
@@ -491,9 +531,18 @@ struct EditProfileSheet: View {
             }.padding(22).font(F.plex(15))
         }
         .background(c.bg2.ignoresSafeArea()).environment(\.layoutDirection, L.dir)
-        .onAppear { name = cm.me?.name ?? ""; bio = cm.me?.bio ?? ""; location = cm.me?.location ?? ""; email = cm.me?.email ?? "" }
+        .onAppear { name = cm.me?.name ?? ""; bio = cm.me?.bio ?? ""; location = cm.me?.location ?? ""; email = cm.me?.email ?? ""; handle = cm.me?.handle ?? ""; website = cm.me?.website ?? "" }
         .onChange(of: avatarPick) { it in
-            Task { if let d = try? await it?.loadTransferable(type: Data.self), let img = UIImage(data: d), let m = try? await cm.upload(img, kind: "avatar") { avatarPath = m.path; ui.say(tr("رُفعت الصورة — اضغط حفظ")) } }
+            Task {
+                guard let d = try? await it?.loadTransferable(type: Data.self), let img = UIImage(data: d) else { return }
+                do { let m = try await cm.upload(img, kind: "avatar"); avatarPath = m.path; avatarUrl = m.url; ui.say(tr("رُفعت الصورة — اضغط حفظ")) } catch { ui.say(Community.msg(error)) }
+            }
+        }
+        .onChange(of: coverPick) { it in
+            Task {
+                guard let d = try? await it?.loadTransferable(type: Data.self), let img = UIImage(data: d) else { return }
+                do { let m = try await cm.upload(img, kind: "cover"); coverPath = m.path; coverUrl = m.url; ui.say(tr("رُفعت الصورة — اضغط حفظ")) } catch { ui.say(Community.msg(error)) }
+            }
         }
     }
 }
