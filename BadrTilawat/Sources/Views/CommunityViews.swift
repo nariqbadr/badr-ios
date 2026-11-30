@@ -184,7 +184,7 @@ struct ComposeView: View {
         .task {
             await cm.loadMe()
             // tests (BZ_ROUTE=heldsheet): the notice of a post kept back, as the poster sees it
-            if RootView.shot == "heldsheet" { try? await Task.sleep(nanoseconds: 1_000_000_000); held = HeldPost(id: 0, preview: "انت حمار يا *** ***، والله ما انت فاهم حاجة") }
+            if RootView.shot == "heldsheet" { try? await Task.sleep(nanoseconds: 1_000_000_000); held = HeldPost(id: 0, preview: "انت *** يا ***، والله ما انت فاهم حاجة") }
         }
         .onChange(of: pick) { items in
             Task {
