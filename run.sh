@@ -67,45 +67,41 @@ PY
   adb push /tmp/b.xml /data/data/$P/shared_prefs/badr.xml >/dev/null
   U=$(adb shell stat -c %u /data/data/$P | tr -d "\r"); adb shell "chown $U:$U /data/data/$P/shared_prefs/badr.xml; restorecon /data/data/$P/shared_prefs/badr.xml"
 }
-setup new.apk new
-dump() { timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb pull /sdcard/ui.xml shots/$1.xml >/dev/null 2>&1; cp shots/$1.xml /tmp/ui.xml 2>/dev/null; }
-center() { python3 - "$1" "$2" <<'PY2'
-import re,sys
-x=open(sys.argv[1],encoding='utf-8').read()
-for m in re.finditer(r'<node [^>]*>', x):
-    n=m.group(0)
-    if re.search(sys.argv[2], n):
-        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-        if b:
-            a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
-PY2
-}
-go home 25
+
 kill $GEO 2>/dev/null
-echo "tz: $(adb shell getprop persist.sys.timezone) date: $(adb shell date)" >> shots/loc.txt
-for c in "cairo 31.2357 30.0444" "jeddah 39.1925 21.4858" "london -0.1276 51.5072" "makkah 39.8262 21.4225"; do
-  set -- $c; n=$1
-  sleep 125   # the phone's last fix is then over two minutes old: the app asks for a new one, as after a real journey
-  for i in 1 2 3 4 5 6; do adb emu geo fix $2 $3 >/dev/null 2>&1; sleep 1; done
-  echo "-- the phone's own last fix: $(adb shell dumpsys location | grep -m2 -iE 'last location|Location\[gps' | tr -s ' ' | cut -c1-160 | tr '\n' ' ')" >> shots/loc.txt
-  ( for i in $(seq 1 60); do adb emu geo fix $2 $3 >/dev/null 2>&1; sleep 2; done ) & G=$!
-  sleep 6
-  adb logcat -c
-  go locate 35; snap "loc_$n"
-  timeout 20 adb logcat -d -s BZLOC >> shots/loc.txt 2>&1
-  adb pull /data/data/$P/shared_prefs/badr.xml /tmp/b.xml >/dev/null 2>&1
-  echo "== $n (set $3,$2)" >> shots/loc.txt
-  grep -oE '<(string|long|float|double)[^>]*name="(lat|lon|place|placeBy|placeCity|placeCountry|placeArea|placeStreet|cc)"[^<]*(</string>|/>)' /tmp/b.xml >> shots/loc.txt
-  kill $G 2>/dev/null; wait $G 2>/dev/null
+kill $GEO 2>/dev/null
+kill $GEO 2>/dev/null
+notes() { # $1 label: the app's notifications now (title + channel)
+  echo "--- $1" >> shots/adhan.txt
+  adb shell dumpsys notification --noredact | tr -d '\r' | awk -v P=$P '/NotificationRecord\(/{on=index($0,"pkg="P)>0} on&&/(id=|android.title=|channel=|mChannel=|android.text=)/' | grep -E "NotificationRecord|android.title=|android.text=" | sed 's/^ *//' | cut -c1-150 >> shots/adhan.txt
+}
+shade() { adb shell cmd statusbar expand-notifications; sleep 2; snap "$1"; adb shell cmd statusbar collapse; sleep 1; }
+ringer() { echo "ringer: $(adb shell dumpsys audio | tr -d '\r' | grep -m1 -iE 'ringer mode \(external\)|mRingerMode|ringer mode:')" >> shots/adhan.txt; }
+adhan() { adb shell "am broadcast -n $P/.prayer.AdhanReceiver --es kind adhan --es key maghrib --es name 'المغرب' --el at $(($(date +%s)*1000))" >> shots/adhan.txt 2>&1; }
+for v in old new; do
+  echo "===== $v: $(adb shell dumpsys package $P 2>/dev/null | grep -m1 versionName)" >> shots/adhan.txt
+  setup $v.apk $v
+  echo "===== $v: $(adb shell dumpsys package $P | grep -m1 versionName | tr -d '\r')" >> shots/adhan.txt
+  adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 12; adb shell input keyevent HOME; sleep 2
+  # A) the phone ringing normally: the adhan, then the power button / «إيقاف» stops it
+  adb shell cmd media_session volume --stream 2 --set 5 >/dev/null 2>&1; adb shell cmd audio set-ringer-mode normal >/dev/null 2>&1; ringer
+  adb logcat -c; adhan; sleep 8; notes "$v A: while the adhan sounds"; shade "${v}_A1_sounding"
+  adb shell am startservice -n $P/.prayer.AdhanService -a bz.adhan.stop >/dev/null 2>&1; sleep 4
+  notes "$v A: after the adhan is stopped"; shade "${v}_A2_after"
+  adb logcat -d | grep -iE "AdhanService|MediaPlayer.*error|FATAL" | tail -5 >> shots/adhan.txt
+  # B) the phone on vibrate / silent («يرنّ حتى في الصامت» off, as it starts)
+  adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 8; adb shell input keyevent HOME; sleep 2
+  adb shell cmd audio set-ringer-mode vibrate >/dev/null 2>&1; adb shell cmd media_session volume --stream 2 --set 0 >/dev/null 2>&1; sleep 1; ringer
+  adhan; sleep 8; notes "$v B: phone on vibrate"; shade "${v}_B_vibrate"
+  adb shell cmd audio set-ringer-mode normal >/dev/null 2>&1; adb shell cmd media_session volume --stream 2 --set 5 >/dev/null 2>&1
+  # C) every other alert, one after another (each stays in the notifications)
+  adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 8; adb shell input keyevent HOME; sleep 2
+  for k in "pre maghrib" "iqama maghrib" "salawat salawat" "notify qiyam" "notify duha" "kahf kahf" "fsunnah fsunnah" "wird wird" "notify fajr"; do
+    set -- $k; adb shell "am broadcast -n $P/.prayer.AdhanReceiver --es kind $1 --es key $2 --es name 'المغرب'" >/dev/null 2>&1; sleep 3
+  done
+  notes "$v C: all the alerts"; shade "${v}_C_all"
+  # D) the alarms set on the phone's clock (exact or not, and when)
+  echo "--- $v D: alarms" >> shots/adhan.txt
+  adb shell dumpsys alarm | tr -d '\r' | grep -B1 -A3 "$P" | grep -E "RTC_WAKEUP|origWhen|tag=|exactAllowReason|policyWhenElapsed|window=" | sed 's/^ *//' | cut -c1-160 | head -60 >> shots/adhan.txt
 done
-# a new install: the first opening (the welcome), then — the welcome done — the second and third: never «ما الجديد»
-adb uninstall $P >/dev/null 2>&1; adb install -r new.apk >/dev/null 2>&1; perms
-adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 22; snap fresh1
-adb shell am force-stop $P; setpref onboarded 1
-for k in 2 3; do adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 22; snap fresh$k; adb shell am force-stop $P; sleep 2; done
-adb pull /data/data/$P/shared_prefs/badr.xml /tmp/b.xml >/dev/null 2>&1
-echo "fresh: $(grep -oE '<string name="(wnInstall|wnSeen|onboarded)">[^<]*</string>' /tmp/b.xml | tr '\n' ' ')" >> shots/loc.txt
-# someone who had the app (installed before this round): «ما الجديد» once
-adb shell "sed -i 's#<string name=\"wnInstall\">[^<]*</string>##; s#<string name=\"wnSeen\">[^<]*</string>##' /data/data/$P/shared_prefs/badr.xml"
-adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 22; snap existing1; adb shell am force-stop $P
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
