@@ -173,10 +173,9 @@ jobs:
           xcrun simctl io "$UDID" screenshot "shots/fresh-1.png" >/dev/null 2>&1 || true
           xcrun simctl terminate "$UDID" com.bawazirquran.app || true; sleep 2
           PL="$(xcrun simctl get_app_container "$UDID" com.bawazirquran.app data)/Library/Preferences/com.bawazirquran.app.plist"
-          plutil -replace onboarded -bool YES "$PL" || true
-          echo "fresh: wnInstall=$(plutil -extract wnInstall raw "$PL" 2>&1) wnSeen=$(plutil -extract wnSeen raw "$PL" 2>&1)" >> shots/runs.txt
+          echo "fresh: wnInstall=$(plutil -extract wnInstall raw "$PL" 2>&1 | cut -c1-40)" >> shots/runs.txt
           for k in 2 3; do
-            SIMCTL_CHILD_BZ_LANG=ar xcrun simctl launch "$UDID" com.bawazirquran.app >/dev/null 2>&1; sleep 20
+            SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 xcrun simctl launch "$UDID" com.bawazirquran.app >/dev/null 2>&1; sleep 20
             xcrun simctl io "$UDID" screenshot "shots/fresh-$k.png" >/dev/null 2>&1 || true
             xcrun simctl terminate "$UDID" com.bawazirquran.app || true; sleep 2
           done
