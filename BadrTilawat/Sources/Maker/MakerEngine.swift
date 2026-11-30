@@ -342,6 +342,25 @@ enum MakerEngine {
         try? FileManager.default.removeItem(at: f); try FileManager.default.moveItem(at: tmp, to: f)
         return f
     }
+    /// The ayahs cut out of a recitation by the site (as the website does): a few seconds of MP3, not the whole surah's
+    /// recording (an hour or more for a long surah: a slow download that often failed). The file and where it starts in
+    /// the recording (ms), or nil when the site cannot cut this recording (not an MP3, not analysed).
+    static func trackClip(_ tid: String, _ first: Int, _ last: Int, _ tag: String) async -> (URL, Int)? {
+        let name = "tc-\(tid.replacingOccurrences(of: "/", with: "_"))-\(first)-\(last)-\(tag).mp3"
+        let f = cacheDir.appendingPathComponent(name), meta = cacheDir.appendingPathComponent(name + ".start")
+        if let sz = (try? FileManager.default.attributesOfItem(atPath: f.path))?[.size] as? Int, sz > 1000,
+           let st = (try? String(contentsOf: meta, encoding: .utf8)).flatMap({ Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }) { return (f, st) }
+        let ajax = await Repo.ajax, enc = await Repo.enc(tid)
+        guard let u = URL(string: ajax + "?action=bz&do=track_clip&id=\(enc)&from=\(first)&to=\(last)"),
+              let got = try? await URLSession.shared.download(from: u), let h = got.1 as? HTTPURLResponse, h.statusCode == 200,
+              !(h.value(forHTTPHeaderField: "Content-Type") ?? "").contains("json"),
+              let st = Int((h.value(forHTTPHeaderField: "X-BZ-Start") ?? "").trimmingCharacters(in: .whitespaces)),
+              let sz = (try? FileManager.default.attributesOfItem(atPath: got.0.path))?[.size] as? Int, sz > 1000 else { return nil }
+        try? FileManager.default.removeItem(at: f)
+        guard (try? FileManager.default.moveItem(at: got.0, to: f)) != nil else { return nil }
+        try? String(st).write(to: meta, atomically: true, encoding: .utf8)
+        return (f, st)
+    }
     /// [from, to] seconds of an audio file as mono float PCM at 44.1 kHz.
     static func decode(_ f: URL, _ from: Double = 0, _ to: Double = .greatestFiniteMagnitude) throws -> [Float] {
         let file = try AVAudioFile(forReading: f)
@@ -385,15 +404,27 @@ enum MakerEngine {
             // the file's name carries its address: a recitation whose audio was replaced on the site is fetched again
             // (an old copy kept here made the ayahs fall past its end: a silent video of a second and a half)
             let name = "t-\(tid.replacingOccurrences(of: "/", with: "_"))-\(String(u.absoluteString.utf8.reduce(UInt32(5381)) { ($0 &<< 5) &+ $0 &+ UInt32($1) }, radix: 16)).audio"
-            var file = try await download(u, name)
-            await status("جارٍ تجهيز الصوت…")
-            let t0 = max(0, A[1] - 300), t1 = B[2] + 300
-            var clip = (try? decode(file, Double(t0) / 1000, Double(t1) / 1000)) ?? []
-            // shorter than the ayahs need: the copy is damaged — fetched once more, and never a silent video
-            if CGFloat(clip.count) < CGFloat(t1 - t0) / 1000 * R * 0.6 {
-                try? FileManager.default.removeItem(at: file); file = try await download(u, name)
+            var t0 = max(0, A[1] - 300); let t1 = B[2] + 300
+            func enough(_ c: [Float], _ from: Int) -> Bool { CGFloat(c.count) >= CGFloat(B[2] - from) / 1000 * R * 0.6 }
+            var clip: [Float] = []
+            // 1) the site cuts the ayahs out (seconds of audio, as on the website)
+            let tag = String(name.split(separator: "-").last?.split(separator: ".").first ?? "")
+            if let cut = await trackClip(tid, first, last, tag) { let (f, st) = cut
+                await status("جارٍ تجهيز الصوت…")
+                let c = (try? decode(f)) ?? []
+                if st <= A[1] && enough(c, st) { clip = c; t0 = st } else { try? FileManager.default.removeItem(at: f) }
+            }
+            // 2) the whole recording, as before (when the site cannot cut it)
+            if clip.isEmpty {
+                var file = try await download(u, name)
+                await status("جارٍ تجهيز الصوت…")
                 clip = (try? decode(file, Double(t0) / 1000, Double(t1) / 1000)) ?? []
-                if CGFloat(clip.count) < CGFloat(t1 - t0) / 1000 * R * 0.6 { throw MakerError(msg: "تعذّر تحميل صوت التلاوة — حاول مرة أخرى") }
+                // shorter than the ayahs need: the copy is damaged — fetched once more, and never a silent video
+                if !enough(clip, t0) {
+                    try? FileManager.default.removeItem(at: file); file = try await download(u, name)
+                    clip = (try? decode(file, Double(t0) / 1000, Double(t1) / 1000)) ?? []
+                    if !enough(clip, t0) { throw MakerError(msg: "تعذّر تحميل صوت التلاوة — حاول مرة أخرى") }
+                }
             }
             let segs: [MSeg] = ayahs.enumerated().map { i, a in
                 let at = tm.ayahs.first { $0[0] == a.n }!, st = CGFloat(at[1] - t0) / 1000

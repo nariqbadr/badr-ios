@@ -146,6 +146,9 @@ struct MakerView: View {
         n.to = s0 > 0 ? max(1, a0) : max(1, mk["defaultTo"].isNull ? 2 : mk["defaultTo"].int)
         let tpl = mk["defaultTemplate"].str
         n.tpl = MAKER_TEMPLATES.contains { $0.0 == tpl } ? tpl : "emerald"
+        // tests (BZ_MK "surah|from|to|template|text"): the design set up as a person would pick it
+        let p = (ProcessInfo.processInfo.environment["BZ_MK"] ?? "").split(separator: "|").map(String.init)
+        if RootView.shot != nil, p.count >= 5, let su = Int(p[0]), let fr = Int(p[1]), let to = Int(p[2]) { n.surah = su; n.from = fr; n.to = to; n.tpl = p[3]; n.anim = p[4] }
         o = n; ready = true
         AudioPlayer.shared.pause(); AyahPlayer.shared.stop()
         refresh()
