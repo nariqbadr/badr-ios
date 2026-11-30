@@ -197,7 +197,7 @@ struct RootView: View {
                     let f = DateFormatter(); f.dateFormat = "MM-dd HH:mm"; f.timeZone = .current
                     let lines = rs.map { r -> (Date, String) in
                         let d = (r.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() ?? .distantFuture
-                        return (d, "\(f.string(from: d))  \(r.identifier)  sound=\(r.content.sound == nil ? "none" : "yes")  \(r.content.title)")
+                        return (d, "\(f.string(from: d))  \(r.identifier)  sound=\(r.content.sound == nil ? "none" : "yes")  \(r.content.interruptionLevel == .timeSensitive ? "TS" : "active")  \(r.content.title)")
                     }.sorted { $0.0 < $1.0 }.map(\.1)
                     let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
                     try? ("count=\(rs.count)\n" + lines.joined(separator: "\n")).write(to: dir.appendingPathComponent("pending.txt"), atomically: true, encoding: .utf8)

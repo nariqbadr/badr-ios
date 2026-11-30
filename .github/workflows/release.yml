@@ -55,6 +55,9 @@ jobs:
             codesign -d --entitlements - "$a" 2>/dev/null | grep -q group.com.bawazirquran.app || { echo "::error::app group missing in $a"; exit 1; }
           done
           echo "app groups: ok"
+          # the adhan, the iqama and the reminders come through a Focus only with this (else the time-sensitive level is ignored)
+          codesign -d --entitlements - build/Badr.xcarchive/Products/Applications/BadrTilawat.app 2>/dev/null | grep -q usernotifications.time-sensitive || { echo "::error::time-sensitive missing"; exit 1; }
+          echo "time-sensitive: ok"
       - name: Upload to App Store Connect (TestFlight)
         run: |
           cat > ExportOptions.plist <<PL

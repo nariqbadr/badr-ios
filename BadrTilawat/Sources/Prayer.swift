@@ -306,7 +306,10 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let salawatBody = "قال رسول الله ﷺ: «من صلّى عليَّ واحدةً صلّى الله عليه عشرًا» رواه مسلم"
     private func salawatContent() -> UNMutableNotificationContent {
         let n = UNMutableNotificationContent(); n.title = tr("صلِّ على محمد ﷺ"); n.body = tr(Prayers.salawatBody)
-        n.sound = sound("salawat"); n.userInfo = ["voice": "salawat"]; return n
+        n.sound = sound("salawat"); n.userInfo = ["voice": "salawat"]
+        // comes through a Focus (sleep, work…) like the prayers' own, unless the person turns that off in the settings
+        if #available(iOS 15.0, *) { n.interruptionLevel = .timeSensitive }
+        return n
     }
     private func qiyamContent() -> UNMutableNotificationContent {
         let n = UNMutableNotificationContent(); n.title = tr("الثلث الأخير من الليل"); n.body = tr("قال رسول الله ﷺ: «ينزل ربُّنا تبارك وتعالى كلَّ ليلةٍ إلى السماء الدنيا حين يبقى ثلثُ الليل الآخر، يقول: من يدعوني فأستجيب له، من يسألني فأعطيه، من يستغفرني فأغفر له» متفق عليه")
@@ -422,6 +425,7 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
                 }
                 if pre > 0, p.key != "sunrise", p.time.addingTimeInterval(Double(-pre * 60)) > now {
                     let n = UNMutableNotificationContent(); n.title = tr("اقتربت صلاة {0}", p.name); n.body = tr("بعد {0} دقيقة", pre.ar); n.sound = .default
+                    if #available(iOS 15.0, *) { n.interruptionLevel = .timeSensitive }
                     reqs.append(UNNotificationRequest(identifier: "pre-\(p.key)-\(Int(p.time.timeIntervalSince1970))", content: n, trigger: trigger(p.time.addingTimeInterval(Double(-pre * 60)))))
                 }
             }
@@ -431,7 +435,7 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
             guard let day = Calendar.current.date(byAdding: .day, value: d, to: now) else { continue }
             for p in extras(day) where mode(p.key) != "off" && p.time > now {
                 let n = p.key == "qiyam" ? qiyamContent() : UNMutableNotificationContent()
-                if p.key == "duha" { n.title = tr("دخل وقت صلاة الضحى"); n.body = tr("صلاة الأوّابين حين ترمض الفصال"); n.sound = .default }
+                if p.key == "duha" { n.title = tr("دخل وقت صلاة الضحى"); n.body = tr("صلاة الأوّابين حين ترمض الفصال"); n.sound = .default; if #available(iOS 15.0, *) { n.interruptionLevel = .timeSensitive } }
                 reqs.append(UNNotificationRequest(identifier: "x-\(p.key)-\(Int(p.time.timeIntervalSince1970))", content: n, trigger: trigger(p.time)))
             }
         }
