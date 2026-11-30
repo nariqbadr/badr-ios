@@ -87,7 +87,9 @@ for c in "cairo 31.2357 30.0444" "jeddah 39.1925 21.4858" "london -0.1276 51.507
   set -- $c; n=$1
   ( for i in $(seq 1 60); do adb emu geo fix $2 $3 >/dev/null 2>&1; sleep 2; done ) & G=$!
   sleep 6
+  adb logcat -c
   go locate 35; snap "loc_$n"
+  timeout 20 adb logcat -d -s BZLOC >> shots/loc.txt 2>&1
   adb pull /data/data/$P/shared_prefs/badr.xml /tmp/b.xml >/dev/null 2>&1
   echo "== $n (set $3,$2)" >> shots/loc.txt
   grep -oE '<(string|long|float|double)[^>]*name="(lat|lon|place|placeBy|placeCity|placeCountry|placeArea|placeStreet|cc)"[^<]*(</string>|/>)' /tmp/b.xml >> shots/loc.txt
