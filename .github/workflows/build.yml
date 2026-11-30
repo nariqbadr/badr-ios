@@ -8,7 +8,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-15-intel
-    timeout-minutes: 75
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
       - name: Xcode
@@ -44,7 +44,7 @@ jobs:
           VTONLY: ${{ contains(github.event.head_commit.message, '[vtonly]') }}
           VT: ${{ contains(github.event.head_commit.message, '[vt]') || contains(github.event.head_commit.message, '[vtonly]') }}
         continue-on-error: true
-        timeout-minutes: 40
+        timeout-minutes: 70
         run: |
           mkdir -p shots
           grep -q "BUILD SUCCEEDED" build.log || { echo "device build failed, skip"; exit 0; }
