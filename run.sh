@@ -69,39 +69,26 @@ PY
 }
 
 kill $GEO 2>/dev/null
-kill $GEO 2>/dev/null
-kill $GEO 2>/dev/null
-notes() { # $1 label: the app's notifications now (title + channel)
-  echo "--- $1" >> shots/adhan.txt
-  adb shell dumpsys notification --noredact | tr -d '\r' | awk -v P=$P '/NotificationRecord\(/{on=index($0,"pkg="P)>0} on&&/(id=|android.title=|channel=|mChannel=|android.text=)/' | grep -E "NotificationRecord|android.title=|android.text=" | sed 's/^ *//' | cut -c1-150 >> shots/adhan.txt
+alarms() { # $1 label: the app's alarms on the phone's clock (time, and which)
+  echo "--- $1  (phone: $(adb shell date '+%m-%d %H:%M %Z' | tr -d '\r'))" >> shots/qiyam.txt
+  adb shell dumpsys alarm | tr -d '\r' | grep -A2 "$P}" | grep -E "tag=|origWhen=" | sed 's/^ *//' | paste - - | sed -E 's/tag=\*walarm\*:([^ ]*).*origWhen=([0-9-]+ [0-9:]+).*/\2  \1/' | sort | head -12 >> shots/qiyam.txt
 }
-shade() { adb shell cmd statusbar expand-notifications; sleep 2; snap "$1"; adb shell cmd statusbar collapse; sleep 1; }
-ringer() { echo "ringer: $(adb shell dumpsys audio | tr -d '\r' | grep -m1 -iE 'ringer mode \(external\)|mRingerMode|ringer mode:')" >> shots/adhan.txt; }
-adhan() { adb shell "am broadcast -n $P/.prayer.AdhanReceiver --es kind adhan --es key maghrib --es name 'المغرب' --el at $(($(date +%s)*1000))" >> shots/adhan.txt 2>&1; }
+adb shell settings put global auto_time 0
+adb shell settings put global auto_time_zone 0
+adb shell setprop persist.sys.timezone Africa/Cairo; adb shell cmd alarm set-timezone Africa/Cairo >/dev/null 2>&1
 for v in old new; do
-  echo "===== $v: $(adb shell dumpsys package $P 2>/dev/null | grep -m1 versionName)" >> shots/adhan.txt
   setup $v.apk $v
-  echo "===== $v: $(adb shell dumpsys package $P | grep -m1 versionName | tr -d '\r')" >> shots/adhan.txt
-  adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 12; adb shell input keyevent HOME; sleep 2
-  # A) the phone ringing normally: the adhan, then the power button / «إيقاف» stops it
-  adb shell cmd media_session volume --stream 2 --set 5 >/dev/null 2>&1; adb shell cmd audio set-ringer-mode normal >/dev/null 2>&1; ringer
-  adb logcat -c; adhan; sleep 8; notes "$v A: while the adhan sounds"; shade "${v}_A1_sounding"
-  adb shell am startservice -n $P/.prayer.AdhanService -a bz.adhan.stop >/dev/null 2>&1; sleep 4
-  notes "$v A: after the adhan is stopped"; shade "${v}_A2_after"
-  adb logcat -d | grep -iE "AdhanService|MediaPlayer.*error|FATAL" | tail -5 >> shots/adhan.txt
-  # B) the phone on vibrate / silent («يرنّ حتى في الصامت» off, as it starts)
-  adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 8; adb shell input keyevent HOME; sleep 2
-  adb shell cmd audio set-ringer-mode vibrate >/dev/null 2>&1; adb shell cmd media_session volume --stream 2 --set 0 >/dev/null 2>&1; sleep 1; ringer
-  adhan; sleep 8; notes "$v B: phone on vibrate"; shade "${v}_B_vibrate"
-  adb shell cmd audio set-ringer-mode normal >/dev/null 2>&1; adb shell cmd media_session volume --stream 2 --set 5 >/dev/null 2>&1
-  # C) every other alert, one after another (each stays in the notifications)
-  adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 8; adb shell input keyevent HOME; sleep 2
-  for k in "pre maghrib" "iqama maghrib" "salawat salawat" "notify qiyam" "notify duha" "kahf kahf" "fsunnah fsunnah" "wird wird" "notify fajr"; do
-    set -- $k; adb shell "am broadcast -n $P/.prayer.AdhanReceiver --es kind $1 --es key $2 --es name 'المغرب'" >/dev/null 2>&1; sleep 3
-  done
-  notes "$v C: all the alerts"; shade "${v}_C_all"
-  # D) the alarms set on the phone's clock (exact or not, and when)
-  echo "--- $v D: alarms" >> shots/adhan.txt
-  adb shell dumpsys alarm | tr -d '\r' | grep -B1 -A3 "$P" | grep -E "RTC_WAKEUP|origWhen|tag=|exactAllowReason|policyWhenElapsed|window=" | sed 's/^ *//' | cut -c1-160 | head -60 >> shots/adhan.txt
+  echo "===== $v: $(adb shell dumpsys package $P | grep -m1 versionName | tr -d '\r')" >> shots/qiyam.txt
+  adb shell pm grant $P android.permission.SCHEDULE_EXACT_ALARM >/dev/null 2>&1; adb shell appops set $P SCHEDULE_EXACT_ALARM allow >/dev/null 2>&1
+  # the evening (22:00): tonight's «قيام الليل» is set
+  adb shell date 113022002026.00 >/dev/null; sleep 2
+  adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 15; adb shell input keyevent HOME; sleep 2
+  alarms "$v 22:00 after opening the app"
+  # after midnight (00:30): the app opened again, then an alert fires (each one sets the alarms again)
+  adb shell date 120100302026.00 >/dev/null; sleep 2
+  adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 15; adb shell input keyevent HOME; sleep 2
+  alarms "$v 00:30 after opening the app"
+  adb shell "am broadcast -n $P/.prayer.AdhanReceiver --es kind salawat --es key salawat" >/dev/null 2>&1; sleep 5
+  alarms "$v 00:30 after an alert (salawat) fired"
 done
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
