@@ -467,7 +467,9 @@ struct EditProfileSheet: View {
             if secure { SecureField(ph, text: t) }
             else if lines { TextField(ph, text: t, axis: .vertical).lineLimit(2...5) }
             else { TextField(ph, text: t).textInputAutocapitalization(.never).autocorrectionDisabled(icon != nil) }
-        }.padding(13).background(RoundedRectangle(cornerRadius: 14).fill(c.surface))
+        }
+        // the writing starts at the side of the language (right in Arabic), whatever the phone's own language
+        .multilineTextAlignment(.leading).padding(13).background(RoundedRectangle(cornerRadius: 14).fill(c.surface))
     }
     var body: some View {
         ScrollView {
