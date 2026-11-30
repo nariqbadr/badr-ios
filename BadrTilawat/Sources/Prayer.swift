@@ -430,8 +430,9 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
                 }
             }
         }
-        // «الضحى» and «قيام الليل»: a notification only, when chosen
-        for d in 0..<10 {
+        // «الضحى» and «قيام الليل»: a notification only, when chosen. From yesterday: a night's last third is after midnight
+        // (yesterday's night), and a schedule made after midnight dropped tonight's «قيام الليل» without it
+        for d in -1..<10 {
             guard let day = Calendar.current.date(byAdding: .day, value: d, to: now) else { continue }
             for p in extras(day) where mode(p.key) != "off" && p.time > now {
                 let n = p.key == "qiyam" ? qiyamContent() : UNMutableNotificationContent()
