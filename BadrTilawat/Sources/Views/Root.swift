@@ -32,7 +32,7 @@ struct RootView: View {
     /// no intro: the app comes up from the opening colour softly instead of at once
     @State private var rise = RootView.shot == nil && !RootView.introDone && Repo.shared.data?.site.introOn == false
     @State private var onboard = RootView.shot == nil && !UserDefaults.standard.bool(forKey: "onboarded")
-    @State private var wnExisting = UserDefaults.standard.bool(forKey: "onboarded")
+    @State private var wnExisting = WhatsNew.existingUser()
     @State private var wnDone = RootView.wnSettled
     @State private var wnWaitOver = false
     @State private var barH: CGFloat = 70

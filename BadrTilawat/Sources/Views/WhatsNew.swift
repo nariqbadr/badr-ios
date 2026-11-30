@@ -20,6 +20,14 @@ enum WhatsNew {
         return UserDefaults.standard.string(forKey: "wnSeen") != key(s)
     }
     static func seen(_ s: Site?) { UserDefaults.standard.set(key(s), forKey: "wnSeen") }
+    /// Had the app before this round («ما الجديد» is for them). Someone who installs it now is new for this whole round — not
+    /// only at the first opening (it came at the second one before) — unless the dashboard shows it to new users too; the next
+    /// round (an update with a new screen) is shown to them as to everyone. As on Android.
+    static func existingUser() -> Bool {
+        let d = UserDefaults.standard
+        if !d.bool(forKey: "onboarded") && (d.string(forKey: "wnInstall") ?? "").isEmpty { d.set(round, forKey: "wnInstall") }
+        return d.bool(forKey: "onboarded") && d.string(forKey: "wnInstall") != round
+    }
     static func card(_ s: Site?, _ k: String) -> Bool { w(s)?["cards"][k].bool(true) ?? true }
     static func collections(_ s: Site?) -> [TrackCollection] {
         guard let all = s?.collections else { return [] }
