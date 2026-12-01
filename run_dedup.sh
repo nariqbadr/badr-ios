@@ -89,6 +89,7 @@ dedup() { # $1 apk $2 tag $3 the new longitude
   local O=shots/dedup_$2.txt; : > $O
   setup $1 $2
   adb shell settings put global auto_time 0
+  adb shell appops set $P SCHEDULE_EXACT_ALARM allow; echo "exact alarms: $(adb shell appops get $P SCHEDULE_EXACT_ALARM | tr -d '\r')" >> $O
   adb shell am force-stop $P; setlong lat $(lngbits 30.0784); setlong lon $(lngbits 31.3016)
   setpref placeBy manual
   go "" 20; adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null; sleep 3
@@ -113,7 +114,9 @@ near=[w for w in a if t1 < w <= t1+40*60000]
 print("alerts in the 40 min after the one that came:", [ (w-t1)//1000 for w in near ], "s later")
 PY
   # let the next few minutes pass: what comes
-  setclock $((T1/1000 + ${4:-5}*60)) >> $O; sleep 50
+  adb logcat -c
+  setclock $((T1/1000 + ${4:-5}*60)) >> $O; sleep 60
+  adb logcat -d | tr -d '\r' | grep -iE "AdhanService|AdhanReceiver|bz\.alarm|FGS: Disallowed|not allowed" | tail -6 >> $O
   echo "== notifications ${4:-5} minutes later" >> $O; notes >> $O
   adb shell cmd statusbar expand-notifications; sleep 3; snap "dedup_$2_shade"; adb shell cmd statusbar collapse
 }
