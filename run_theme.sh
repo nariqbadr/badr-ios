@@ -69,20 +69,20 @@ PY
 }
 
 kill $GEO 2>/dev/null
-log() { echo "$*" >> shots/theme.txt; }
-alive() { local t=$(date +%H:%M:%S); if timeout 15 adb shell echo ok >/dev/null 2>&1; then log "[$t] $1: phone ok, app pid $(timeout 10 adb shell pidof $P | tr -d '\r')"; return 0; else log "[$t] $1: PHONE NOT ANSWERING"; return 1; fi; }
-setup new.apk new
-log "== $GPU $(adb shell getprop ro.build.version.sdk | tr -d '\r') $(adb shell dumpsys package $P | grep -m1 versionName | tr -d '\r')"
-go "" 20; alive home; snap th_home
-adb logcat -c
-( timeout 300 adb logcat -v time > shots/theme_log.txt 2>&1 ) &
-( for i in $(seq 1 60); do echo "--- $(date +%T)"; timeout 4 adb shell "top -b -n 1 -m 6 | tail -8; cat /proc/loadavg" ; sleep 2; done > shots/theme_top.txt 2>&1 ) &
-for k in "#lang" "#notices" "#theme"; do
-  adb shell am force-stop $P
-  timeout 40 adb shell "am start -W -n $P/.MainActivity --ez shot true --es open '$k'" >> shots/theme.txt 2>&1
-  for s in 3 6 10 20; do sleep $s; alive "$k +${s}s" || break; done
-  n=$(echo $k | tr -c 'a-z' '_'); snap "th_$n"
+log() { echo "$*" >> shots/clip.txt; }
+alive() { local t=$(date +%H:%M:%S); if timeout 15 adb shell echo ok >/dev/null 2>&1; then log "[$t] $1: phone ok"; else log "[$t] $1: PHONE NOT ANSWERING"; fi; }
+for v in new old; do
+  setup $v.apk $v
+  log "===== $v $GPU $(adb shell dumpsys package $P | grep -m1 versionName | tr -d '\r')"
+  # the adhan at its time, then stopped: its notice must stay (every notification listed)
+  adb shell "am broadcast -n $P/.prayer.AdhanReceiver --es kind adhan --es key maghrib --es name 'المغرب' --el at $(($(date +%s)*1000))" >/dev/null 2>&1; sleep 8
+  log "adhan sounding: $(adb shell dumpsys notification --noredact | tr -d '\r' | grep -oE 'android.title=String \([^)]*\)' | grep -v 'Serial\|Configure' | tr '\n' ' ')"
+  adb shell am startservice -n $P/.prayer.AdhanService -a bz.adhan.stop >/dev/null 2>&1; sleep 4
+  log "after stopping it: $(adb shell dumpsys notification --noredact | tr -d '\r' | grep -oE 'android.title=String \([^)]*\)' | grep -v 'Serial\|Configure' | tr '\n' ' ')"
+  # «اصنع مقطعًا»: two seconds, up to six minutes
+  adb logcat -c; go clipshort 10
+  for i in $(seq 1 36); do sleep 10; adb logcat -d -s BadrClip | grep -qE "export (done|failed)" && break; done
+  log "clip after $((i*10+10))s: $(adb logcat -d -s BadrClip:* TransformerInternal:* | tr -d '\r' | grep -vE '^-' | tail -4 | tr '\n' ' ')"
+  adb logcat -d | tr -d '\r' | grep -iE "transformer|ExportException|codec.*(error|fail)" | grep -v CCodecConfig | tail -12 >> shots/clip.txt
+  snap "clip_$v"; alive "after the clip"
 done
-alive "before tapping silver" && { timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb pull /sdcard/ui.xml shots/theme_ui.xml >/dev/null 2>&1; }
-sleep 30; alive "end"
-wait
