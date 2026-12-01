@@ -371,7 +371,7 @@ private struct ReciterQuranView: View {
             }.environment(\.layoutDirection, L.dir).presentationDetents([.medium, .large])
         }
         .bzSheet(item: $more) { t in
-            MenuSheet(title: t.title) {
+            MenuSheet(title: titleL(t)) {
                 MenuRow(icon: "repeat", title: tr("تكرار هذه السورة")) { more = nil; player.play(t, in: all); player.setRepeat(2); ui.say(tr("ستُكرَّر {0}", t.title)) }
                 MenuRow(icon: "text.line.first.and.arrowtriangle.forward", title: tr("تشغيل بعد الحالية")) { more = nil; player.playNext(t); ui.say(tr("ستُشغَّل بعد التلاوة الحالية")) }
                 MenuRow(icon: "text.badge.plus", title: tr("إضافة إلى قائمة الانتظار")) { more = nil; player.enqueue(t); ui.say(tr("أُضيفت إلى قائمة الانتظار")) }
@@ -391,7 +391,7 @@ private struct ReciterQuranView: View {
         return HStack(spacing: 12) {
             Text(t.surahNumber.ar).font(F.amiri(16)).foregroundStyle(c.gold).frame(width: 42, height: 42).background(Circle().stroke(c.gold.opacity(0.5)))
             VStack(alignment: .leading, spacing: 2) {
-                Text(t.title).font(F.amiri(19)).foregroundStyle(on ? c.gold : c.text)
+                ATText(titleL(t)).font(F.amiri(19)).foregroundStyle(on ? c.gold : c.text)
                 Text(meta).font(F.plex(12)).foregroundStyle(c.muted)
             }
             Spacer(minLength: 4)

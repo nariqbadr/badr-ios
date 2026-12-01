@@ -94,3 +94,12 @@ private struct AutoTrRunner: ViewModifier {
     }
 }
 #endif
+
+/// Text written on the site (a collection's name, a video's title, a description), shown in the app's language and
+/// redrawn when its translation arrives.
+struct ATText: View {
+    let s: String
+    @ObservedObject private var at = AutoTr.shared
+    init(_ s: String) { self.s = s }
+    var body: Text { Text(at.t(s)) }
+}

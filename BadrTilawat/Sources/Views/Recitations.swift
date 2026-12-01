@@ -117,7 +117,7 @@ struct ReciterCircles: View {
                 cell(rec.isEmpty, tr("الكل"), all.count, { pick("") }) { ZStack { Circle().fill(rec.isEmpty ? c.gold : Color.clear); GridGlyph(color: rec.isEmpty ? c.onGold : c.text).frame(width: 24, height: 24) } }
                 ForEach(counts, id: \.0.id) { r, n in
                     let on = rec == r.id
-                    cell(on, circleName(r.name), n, { pick(on ? "" : r.id) }) { RemoteImage(raw: r.image) }
+                    cell(on, nm(circleName(r.name)), n, { pick(on ? "" : r.id) }) { RemoteImage(raw: r.image) }
                 }
             }.padding(.horizontal, 12)
         }.padding(.vertical, 6)
@@ -159,7 +159,7 @@ struct VideoHero: View {
                     HStack { if isNewTrack(t) { Text(tr("جديد")).font(F.plex(11, .bold)).foregroundStyle(c.onGold).padding(.horizontal, 10).padding(.vertical, 2).background(Capsule().fill(c.goldBrush)) }; Spacer()
                         if !t.durationText.isEmpty { Text(t.durationText).font(F.plex(11, .semibold)).foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 1).background(RoundedRectangle(cornerRadius: 6).fill(.black.opacity(0.7))) } }
                     Spacer()
-                    Text(t.title).font(F.amiri(25)).foregroundStyle(Color(hex: 0xFFFFF7E6)).lineLimit(1)
+                    ATText(titleL(t)).font(F.amiri(25)).foregroundStyle(Color(hex: 0xFFFFF7E6)).lineLimit(1)
                     Text([nm(r?.name), t.location].filter { !$0.isEmpty }.joined(separator: " · ")).font(F.plex(12.5)).foregroundStyle(Color(hex: 0xC7ECE4D2)).lineLimit(1)
                 }.padding(.horizontal, 16).padding(.vertical, 12)
             }
@@ -363,7 +363,7 @@ struct SearchView: View {
                             Button { ui.go(.fiqh) } label: {
                                 HStack(spacing: 12) {
                                     RemoteImage(raw: ytId(f.video).map { "https://i.ytimg.com/vi/\($0)/default.jpg" }).frame(width: 72, height: 52).clipShape(RoundedRectangle(cornerRadius: 14))
-                                    VStack(alignment: .leading, spacing: 1) { Text(f.title).font(F.plex(14, .semibold)).foregroundStyle(c.text).lineLimit(2); Text(f.teacher).font(F.plex(12.5)).foregroundStyle(c.muted) }
+                                    VStack(alignment: .leading, spacing: 1) { ATText(f.title).font(F.plex(14, .semibold)).foregroundStyle(c.text).lineLimit(2); Text(nm(f.teacher)).font(F.plex(12.5)).foregroundStyle(c.muted) }
                                     Spacer()
                                 }.padding(.horizontal, 18).padding(.vertical, 8)
                             }.buttonStyle(.plain)
@@ -414,7 +414,7 @@ struct CollectionsRow: View {
                                     if !col.cover.isEmpty { RemoteImage(raw: col.cover).frame(width: 172, height: 108) }
                                     VStack(alignment: .leading, spacing: 2) {
                                         if col.cover.isEmpty { SiteIcon(name: colIcon(col.icon), size: 20, color: c.gold).frame(width: 38, height: 38).background(RoundedRectangle(cornerRadius: 12).fill(c.gold.opacity(0.14))).padding(.bottom, 8) }
-                                        Text(col.name).font(F.plex(15, .bold)).foregroundStyle(c.text).lineLimit(2).multilineTextAlignment(.leading)
+                                        ATText(col.name).font(F.plex(15, .bold)).foregroundStyle(c.text).lineLimit(2).multilineTextAlignment(.leading)
                                         Text(sub).font(F.plex(12.5)).foregroundStyle(c.muted).lineLimit(1)
                                     }.frame(width: 144, alignment: .leading).padding(14)
                                 }
@@ -458,7 +458,7 @@ struct CollectionView: View {
                     if !col.cover.isEmpty { RemoteImage(raw: col.cover).frame(maxWidth: .infinity).aspectRatio(16 / 7, contentMode: .fit) }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(tr("مجموعة")).font(F.plex(12.5, .semibold)).foregroundStyle(c.gold)
-                        Text(col.name).font(F.amiri(32)).foregroundStyle(c.text)
+                        ATText(col.name).font(F.amiri(32)).foregroundStyle(c.text)
                         Text([r.map { nm($0.name) } ?? col.desc, tr("{0} تلاوة", all.count.ar), colHours(all.reduce(0) { $0 + $1.durationSec })].filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(F.plex(14)).foregroundStyle(c.muted).padding(.bottom, 14)
                         HStack(spacing: 8) {

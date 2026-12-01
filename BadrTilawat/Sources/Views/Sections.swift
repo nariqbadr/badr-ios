@@ -100,9 +100,9 @@ struct FiqhView: View {
                         }
                         .aspectRatio(16 / 9, contentMode: .fit).contentShape(Rectangle()).onTapGesture { AudioPlayer.shared.pause(); open = f.id }
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(f.title).font(F.plex(16, .semibold)).foregroundStyle(c.text)
-                            if !f.teacher.isEmpty { Text(f.teacher).font(F.plex(12.5)).foregroundStyle(c.gold) }
-                            if !f.description.isEmpty { Text(f.description).font(F.plex(12.5)).foregroundStyle(c.muted).padding(.top, 4) }
+                            ATText(f.title).font(F.plex(16, .semibold)).foregroundStyle(c.text)
+                            if !f.teacher.isEmpty { Text(nm(f.teacher)).font(F.plex(12.5)).foregroundStyle(c.gold) }
+                            if !f.description.isEmpty { ATText(f.description).font(F.plex(12.5)).foregroundStyle(c.muted).padding(.top, 4) }
                         }.padding(16)
                     }
                 }
@@ -187,7 +187,7 @@ struct TimelineScreen: View {
                             } else if let t = x.t {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 1) {
-                                        Text(t.title).font(F.plex(14, .semibold)).foregroundStyle(c.text).lineLimit(2)
+                                        ATText(titleL(t)).font(F.plex(14, .semibold)).foregroundStyle(c.text).lineLimit(2)
                                         Text([repo.reciter(t.reciterId)?.shown, t.location.isEmpty ? nil : t.location].compactMap { $0 }.joined(separator: " — ")).font(F.plex(12.5)).foregroundStyle(c.muted)
                                     }
                                     Spacer()

@@ -224,7 +224,7 @@ struct QueueSheet: View {
                 HStack(spacing: 10) {
                     Group { if cur { Equalizer(playing: p.playing, color: c.gold) } else { Text((i + 1).ar).font(F.plex(13)).foregroundStyle(c.faint) } }.frame(width: 28)
                     RemoteImage(raw: q.cover.isEmpty ? Repo.shared.reciter(q.reciterId)?.image : q.cover).frame(width: 42, height: 42).clipShape(RoundedRectangle(cornerRadius: 12))
-                    VStack(alignment: .leading, spacing: 0) { Text(titleL(q)).font(F.plex(14, .semibold)).foregroundStyle(cur ? c.gold : c.text).lineLimit(1); Text(Repo.shared.reciter(q.reciterId)?.name ?? "").font(F.plex(12.5)).foregroundStyle(c.muted).lineLimit(1) }
+                    VStack(alignment: .leading, spacing: 0) { Text(titleL(q)).font(F.plex(14, .semibold)).foregroundStyle(cur ? c.gold : c.text).lineLimit(1); Text(nm(Repo.shared.reciter(q.reciterId)?.name)).font(F.plex(12.5)).foregroundStyle(c.muted).lineLimit(1) }
                     Spacer()
                     if !cur {
                         Button { p.move(i, max(0, i - 1)) } label: { SiteIcon(name: "up", size: 20, color: c.muted).frame(width: 34, height: 34) }.accessibilityLabel(tr("تحريك لأعلى"))
@@ -259,7 +259,7 @@ struct TrackMenu: View {
                     VStack(alignment: .leading, spacing: 1) { Text(titleL(t)).font(F.plex(16, .semibold)).foregroundStyle(c.text).lineLimit(2); Text(nm(r?.name)).font(F.plex(12.5)).foregroundStyle(c.gold) }
                     Spacer()
                 }.padding(.horizontal, 22).padding(.top, 22).padding(.bottom, 6)
-                if !t.description.isEmpty { Text(t.description).font(F.plex(12.5)).foregroundStyle(c.muted).padding(.horizontal, 22).padding(.vertical, 4) }
+                if !t.description.isEmpty { ATText(t.description).font(F.plex(12.5)).foregroundStyle(c.muted).padding(.horizontal, 22).padding(.vertical, 4) }
                 Rectangle().fill(c.lineSoft).frame(height: 1).padding(.vertical, 6)
                 let fav = store.favs.contains(t.id)
                 MenuRow(icon: fav ? "heart-f" : "heart", title: fav ? tr("إزالة من المفضلة") : tr("إضافة للمفضلة")) { store.toggleFav(t.id); ui.say(fav ? tr("أُزيلت من المفضلة") : tr("أُضيفت إلى المفضلة")); dismiss() }
@@ -282,7 +282,7 @@ struct TrackMenu: View {
                         dismiss()
                     }
                 }
-                if let r { MenuRow(icon: "mic", title: tr("صفحة {0}", r.name)) { dismiss(); ui.path.append(.reciter(r.id)) } }
+                if let r { MenuRow(icon: "mic", title: tr("صفحة {0}", nm(r.name))) { dismiss(); ui.path.append(.reciter(r.id)) } }
             }.padding(.bottom, 16)
         }
         .background(c.bg2.ignoresSafeArea()).environment(\.layoutDirection, L.dir)

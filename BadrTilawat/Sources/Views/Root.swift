@@ -177,6 +177,7 @@ struct RootView: View {
         case "clipfonts": if let v = d?.recitations.first(where: { $0.isVideo }) { ui.path = [.clip(v.id)] }
         case "clip": if let v = d?.recitations.first(where: { $0.isVideo && d?.readableTracks[$0.id] != nil }) ?? d?.recitations.first(where: { $0.isVideo }) { ui.path = [.clip(v.id)] }
         case "reciter": if let r = d?.reciters.first { ui.path = [.reciter(r.id)] }
+        case "collection": if let c = repo.collections().first { ui.path = [.collection(c.id)] }
         case "player": if let t = firstAudio { player.play(t); ui.playerOpen = true }
         case "drawer": ui.drawer = true
         case "wird": ui.sheet = .wird
@@ -225,7 +226,7 @@ struct RootView: View {
     private func title(_ r: Route) -> String {
         switch r {
         case .reciter(let id): return repo.reciter(id).map { nm($0.name) } ?? tr("القارئ")
-        case .collection(let id): return repo.collection(id)?.name ?? tr("مجموعة")
+        case .collection(let id): return repo.collection(id).map { AutoTr.shared.t($0.name) } ?? tr("مجموعة")
         case .surah(let n): return tr("سورة {0}", Quran.surahs[max(0, min(113, n - 1))])
         case .mushaf: return tr("المصحف")
         case .search: return tr("البحث")

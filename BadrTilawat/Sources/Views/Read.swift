@@ -79,7 +79,7 @@ struct ReadIndexView: View {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 10) {
                                 avatarChip(nil, tr("الكل"), who.isEmpty) { who = "" }
-                                ForEach(whos) { r in avatarChip(r.image, noSheikh(r.name), who == r.id) { who = r.id } }
+                                ForEach(whos) { r in avatarChip(r.image, nm(noSheikh(r.name)), who == r.id) { who = r.id } }
                             }.padding(.horizontal, 16)
                         }
                     }
@@ -327,7 +327,7 @@ struct ReadView: View {
                         HStack(spacing: 8) {
                             RemoteImage(raw: src.img).frame(width: 32, height: 32).clipShape(Circle())
                             VStack(alignment: .leading, spacing: 0) {
-                                Text(noSheikh(src.name)).font(F.plex(13, .semibold)).foregroundStyle(c.text).lineLimit(1)
+                                Text(nm(noSheikh(src.name))).font(F.plex(13, .semibold)).foregroundStyle(c.text).lineLimit(1)
                                 Text(src.kind == "track" ? rangeText(src.from, src.to) : tr("المصحف المرتّل")).font(F.plex(11)).foregroundStyle(c.muted).lineLimit(1)
                             }
                             Ico(name: "chevron.down", size: 13.2).foregroundStyle(c.muted)

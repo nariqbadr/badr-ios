@@ -114,7 +114,7 @@ struct PostEmbed: View {
             let r = repo.reciter(t.reciterId), cur = player.current?.id == t.id && player.playing
             HStack(spacing: 10) {
                 RemoteImage(raw: t.cover.isEmpty ? r?.image : t.cover).frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: 14))
-                VStack(alignment: .leading, spacing: 1) { Text(t.title).font(F.plex(14, .semibold)).foregroundStyle(c.text).lineLimit(2); Text(nm(r?.name)).font(F.plex(12.5)).foregroundStyle(c.gold) }
+                VStack(alignment: .leading, spacing: 1) { ATText(titleL(t)).font(F.plex(14, .semibold)).foregroundStyle(c.text).lineLimit(2); Text(nm(r?.name)).font(F.plex(12.5)).foregroundStyle(c.gold) }
                 Spacer()
                 Button { if cur { player.toggle() } else { player.play(t, in: [t]) } } label: { SiteIcon(name: cur ? "pause" : "play", size: 20, color: c.onGold).frame(width: 38, height: 38).background(Circle().fill(c.goldBrush)) }.buttonStyle(.plain).accessibilityLabel(tr("تشغيل"))
             }

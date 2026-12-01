@@ -425,7 +425,7 @@ struct TrackRow: View {
                 HStack(spacing: 0) {
                     // its collection («١٤٢٥هـ»), as on the site — not inside the collection's own page
                     if !inCol, !t.collection.isEmpty, let col = Repo.shared.collection(t.collection) {
-                        Text(col.short).font(F.plex(10.5, .semibold)).foregroundStyle(c.gold).lineLimit(1).padding(.horizontal, 7).overlay(Capsule().stroke(c.gold.opacity(0.4))).padding(.trailing, 6)
+                        ATText(col.short).font(F.plex(10.5, .semibold)).foregroundStyle(c.gold).lineLimit(1).padding(.horizontal, 7).overlay(Capsule().stroke(c.gold.opacity(0.4))).padding(.trailing, 6)
                     }
                     if isNewTrack(t) { Circle().fill(c.gold).frame(width: 6, height: 6).padding(.trailing, 6) }
                     if OfflineFiles.local(t.id) != nil { Image(systemName: "arrow.down.circle.fill").font(.system(size: 12)).foregroundStyle(c.ok).padding(.trailing, 4) }

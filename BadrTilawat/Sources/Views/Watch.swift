@@ -621,7 +621,7 @@ struct WatchView: View {
         let fav = store.favs.contains(t.id)
         let saved = dl.savedTick >= 0 ? VideoFiles.savedH(t.id) : nil
         return VStack(alignment: .leading, spacing: 10) {
-            Text(titleL(t)).font(F.amiri(22)).foregroundStyle(c.text)
+            ATText(titleL(t)).font(F.amiri(22)).foregroundStyle(c.text)
             if let r { Button { ui.path.append(.reciter(r.id)) } label: { HStack(spacing: 8) { RemoteImage(raw: r.image).frame(width: 30, height: 30).clipShape(Circle()); Text(nm(r.name)).font(F.plex(14, .medium)).foregroundStyle(c.gold) } }.buttonStyle(Press()) }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -632,7 +632,7 @@ struct WatchView: View {
                     ShareLink(item: URL(string: Repo.site + "watch/" + t.id) ?? URL(string: Repo.site)!) { HStack(spacing: 6) { Ico(name: "square.and.arrow.up", size: 20); Text(tr("مشاركة")) }.font(F.plex(13, .medium)).foregroundStyle(c.text).padding(.horizontal, 12).padding(.vertical, 8).background(Capsule().fill(c.surface2)) }
                 }
             }
-            if !t.description.isEmpty { Text(t.description).font(F.plex(14)).foregroundStyle(c.muted) }
+            if !t.description.isEmpty { ATText(t.description).font(F.plex(14)).foregroundStyle(c.muted) }
         }
     }
     private func chip(_ icon: String, _ s: String, _ a: @escaping () -> Void) -> some View {
@@ -714,7 +714,7 @@ struct VideoRow: View {
                     if !t.durationText.isEmpty { Text(t.durationText).font(.system(size: 11, weight: .bold).monospacedDigit()).foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(.black.opacity(0.7))).padding(6) }
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(titleL(t)).font(F.plex(14, .semibold)).foregroundStyle(c.text).lineLimit(2).multilineTextAlignment(.leading)
+                    ATText(titleL(t)).font(F.plex(14, .semibold)).foregroundStyle(c.text).lineLimit(2).multilineTextAlignment(.leading)
                     Text(repo.reciter(t.reciterId)?.shown ?? "").font(F.plex(12)).foregroundStyle(c.muted).lineLimit(1)
                 }
                 Spacer(minLength: 0)

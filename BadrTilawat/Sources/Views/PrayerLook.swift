@@ -419,7 +419,7 @@ struct ExtraChip: View {
         .background {
             ZStack {
                 LinearGradient(colors: [top, bottom], startPoint: .topTrailing, endPoint: .bottomLeading)
-                // the sun / the moon and stars, at the left corner (drawn left-to-right whatever the language)
+                // the sun / the moon and stars in the corner away from the words (the left in Arabic)
                 Canvas { ctx, _ in
                     if duha {
                         let k: CGFloat = 64 / 90, o = CGPoint(x: -16, y: -20)
@@ -444,6 +444,8 @@ struct ExtraChip: View {
                         }
                     }
                 }.environment(\.layoutDirection, .leftToRight)
+                // in the left-to-right languages it goes to the other corner, away from the words (as on Android)
+                .scaleEffect(x: L.rtl ? 1 : -1, y: 1)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 12))

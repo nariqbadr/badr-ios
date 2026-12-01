@@ -179,7 +179,7 @@ enum WidgetBridge {
     /// the recitations to choose from in the player widget (audio ones, as the site lists them)
     static func tracks() {
         guard let d = Repo.shared.data else { return }
-        put("w_tracks", d.recitations.filter { !$0.isVideo }.prefix(400).map { TrackOpt(id: $0.id, title: $0.title, sub: Repo.shared.reciter($0.reciterId)?.name ?? "") })
+        put("w_tracks", d.recitations.filter { !$0.isVideo }.prefix(400).map { TrackOpt(id: $0.id, title: titleL($0), sub: nm(Repo.shared.reciter($0.reciterId)?.name)) })
     }
     private static var lastNow = ""
     private static var lastArt = ""
@@ -190,7 +190,7 @@ enum WidgetBridge {
         let key = "\(t.id)|\(pl.playing)"
         if key == lastNow { return }
         lastNow = key
-        put("w_now", Now(title: t.title, sub: sub, playing: pl.playing, art: t.cover))
+        put("w_now", Now(title: titleL(t), sub: sub, playing: pl.playing, art: t.cover))
         let art = t.cover.isEmpty ? (Repo.shared.reciter(t.reciterId)?.image ?? "") : t.cover
         if art != lastArt, let u = Repo.media(art) {
             lastArt = art

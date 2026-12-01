@@ -182,8 +182,8 @@ struct WhatsNewView: View {
                 .overlay { if let a = t.asset { Image(a).resizable().scaledToFill() } else { RemoteImage(raw: t.image) } }
                 .clipShape(RoundedRectangle(cornerRadius: 18)).overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.08)))
                 .overlay(alignment: .topLeading) { Text(tr("جديد")).font(F.plex(10.5, .bold)).foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 2).background(Capsule().fill(.black.opacity(0.45))).padding(8) }
-            Text(t.title).font(F.amiri(17)).foregroundStyle(c.text).lineLimit(2).fixedSize(horizontal: false, vertical: true).padding(.top, 8).padding(.horizontal, 2)
-            Text(t.sub).font(F.plex(11.5)).foregroundStyle(c.muted).lineLimit(1).padding(.horizontal, 2)
+            ATText(t.title).font(F.amiri(17)).foregroundStyle(c.text).lineLimit(2).fixedSize(horizontal: false, vertical: true).padding(.top, 8).padding(.horizontal, 2)
+            ATText(t.sub).font(F.plex(11.5)).foregroundStyle(c.muted).lineLimit(1).padding(.horizontal, 2)
         }.frame(width: 150, alignment: .leading)
     }
     @ViewBuilder private func reciters(_ s: Site?) -> some View {

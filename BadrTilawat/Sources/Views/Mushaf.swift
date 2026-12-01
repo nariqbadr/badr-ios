@@ -555,7 +555,7 @@ struct ReciterButton: View {
                     Button { pick(o.value); open = false } label: {
                         VStack(spacing: 5) {
                             face(o, 58, ring: o.value == value)
-                            Text(noSheikh(o.label)).font(F.plex(12, o.value == value ? .bold : .regular)).foregroundStyle(o.value == value ? c.text : c.muted).lineLimit(2).multilineTextAlignment(.center)
+                            Text(nm(noSheikh(o.label))).font(F.plex(12, o.value == value ? .bold : .regular)).foregroundStyle(o.value == value ? c.text : c.muted).lineLimit(2).multilineTextAlignment(.center)
                         }.frame(maxWidth: .infinity).padding(.vertical, 4).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
@@ -569,7 +569,7 @@ struct ReciterButton: View {
                 face(cur, big ? 40 : 30)
                 VStack(alignment: .leading, spacing: 0) {
                     if let label { Text(label).font(F.plex(11)).foregroundStyle(c.muted) }
-                    Text(big ? (cur?.label ?? "") : noSheikh(cur?.label ?? "")).font(F.plex(14, .semibold)).foregroundStyle(c.text).lineLimit(1)
+                    Text(big ? nm(cur?.label ?? "") : nm(noSheikh(cur?.label ?? ""))).font(F.plex(14, .semibold)).foregroundStyle(c.text).lineLimit(1)
                 }
                 if big { Spacer(minLength: 6); Text(tr("تغيير")).font(F.plex(14, .semibold)).foregroundStyle(c.gold) }
                 else { SiteIcon(name: "chev-d", size: 16, color: c.muted) }
@@ -584,7 +584,7 @@ struct ReciterButton: View {
                 VStack(alignment: .leading, spacing: 6) {
                     SheetHead(title: title)
                     if opts.count > 8 { SearchField(text: $q, hint: tr("ابحث باسم القارئ")).padding(.horizontal, 16) }
-                    let shown = opts.filter { q.isEmpty || $0.label.contains(q.trimmingCharacters(in: .whitespaces)) }
+                    let shown = opts.filter { q.isEmpty || $0.label.contains(q.trimmingCharacters(in: .whitespaces)) || nm($0.label).localizedCaseInsensitiveContains(q.trimmingCharacters(in: .whitespaces)) }
                     // the site's own recitations first, then the other reciters, then «بدون صوت» (as on Android)
                     let site = shown.filter { $0.value.range(of: "^(tkr?|sr):", options: .regularExpression) != nil }
                     let other = shown.filter { !$0.value.isEmpty && $0.value.range(of: "^(tkr?|sr):", options: .regularExpression) == nil }

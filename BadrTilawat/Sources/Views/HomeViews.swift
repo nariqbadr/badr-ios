@@ -208,7 +208,7 @@ struct ResumeCard: View {
                     RemoteImage(raw: t.cover.isEmpty ? repo.reciter(t.reciterId)?.image : t.cover).frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 14))
                     VStack(alignment: .leading, spacing: 1) {
                         Text(tr("تابع الاستماع")).font(F.plex(12.5, .medium)).foregroundStyle(c.gold)
-                        Text(t.title).font(F.plex(14, .semibold)).foregroundStyle(c.text).lineLimit(1)
+                        ATText(titleL(t)).font(F.plex(14, .semibold)).foregroundStyle(c.text).lineLimit(1)
                         Text(tr("توقفت عند {0}{1}", Fmt.dur(Int(pos.0)).isEmpty ? "0:00" : Fmt.dur(Int(pos.0)), pos.1 > 0 ? " من \(Fmt.dur(Int(pos.1)))" : "")).font(F.plex(12.5)).foregroundStyle(c.muted)
                         if pos.1 > 0 { ProgressView(value: min(1, pos.0 / pos.1)).tint(c.gold).padding(.top, 6) }
                     }.frame(maxWidth: .infinity, alignment: .leading)
@@ -351,7 +351,7 @@ struct VideoCard: View {
                     }.padding(8)
                 }
                 .aspectRatio(16 / 9, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(c.line))
-                Text(t.title).font(F.plex(13, .semibold)).foregroundStyle(c.text).lineLimit(2).multilineTextAlignment(.leading).padding(.top, 7)
+                ATText(t.title).font(F.plex(13, .semibold)).foregroundStyle(c.text).lineLimit(2).multilineTextAlignment(.leading).padding(.top, 7)
                 HStack(spacing: 5) {
                     RemoteImage(raw: r?.image).frame(width: 18, height: 18).clipShape(Circle())
                     Text(nm((r?.name ?? "").replacingOccurrences(of: "الشيخ ", with: ""))).font(F.plex(11)).foregroundStyle(c.muted).lineLimit(1)
