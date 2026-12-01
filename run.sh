@@ -69,34 +69,6 @@ PY
 }
 
 kill $GEO 2>/dev/null
-# maker: the user's designs, made by themselves; time per part, and every error
-mk() { # $1 name $2 "surah|from|to|tpl|anim|reciter" $3 open (makervideo/makerimage) $4 max seconds
-  adb logcat -c
-  adb shell am force-stop $P
-  timeout 40 adb shell "am start -W -n $P/.MainActivity --ez shot true --es open $3 --es mk '$2'" > /dev/null
-  local t=0; while [ $t -lt $4 ]; do sleep 10; t=$((t+10))
-    [ $t -eq 30 ] && snap "mk_$1_30s"; [ $t -eq 120 ] && snap "mk_$1_120s"
-    adb logcat -d -s BZMK | grep -qE "video done|video failed" && break
-    [ "$3" = makerimage ] && [ $t -ge 40 ] && break
-  done
-  snap "mk_$1_end"
-  # the video itself: frames at 3 s and 10 s, its length and size (ffmpeg on the runner)
-  if [ "$3" = makervideo ]; then
-    V=$(adb shell "ls -t /data/data/$P/cache/maker-out/*.mp4 2>/dev/null | head -1" | tr -d '\r')
-    if [ -n "$V" ]; then adb pull "$V" /tmp/mk.mp4 >/dev/null 2>&1
-      ffprobe -v error -show_entries format=duration:stream=codec_name,width,height,nb_frames,r_frame_rate -of compact /tmp/mk.mp4 >> shots/maker.txt 2>&1
-      ffmpeg -v error -y -ss 3 -i /tmp/mk.mp4 -frames:v 1 -vf scale=540:-1 "shots/b_mkv_$1_3s.png" 2>> shots/maker.txt
-      ffmpeg -v error -y -ss 10 -i /tmp/mk.mp4 -frames:v 1 -vf scale=540:-1 "shots/b_mkv_$1_10s.png" 2>> shots/maker.txt
-      rm -f /tmp/mk.mp4; fi
-  fi
-  echo "===== $1 ($2) after ${t}s" >> shots/maker.txt
-  adb logcat -d -s BZMK:* AndroidRuntime:E | tr -d '\r' | grep -vE "^-----" | tail -40 >> shots/maker.txt
-  echo "-- app log" >> shots/maker.txt
-  PID=$(adb shell pidof $P | tr -d '\r'); [ -n "$PID" ] && adb logcat -d --pid=$PID | tr -d '\r' | grep -E " [EW] " | grep -v cr_VideoCapture | tail -15 | cut -c1-240 >> shots/maker.txt
-}
-which ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1)
-setup new.apk new
-echo "== $(adb shell dumpsys package $P | grep -m1 versionName | tr -d '\r')" >> shots/maker.txt
 log() { echo "$*" >> shots/features.txt; }
 dump() { timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
 center() { python3 - "$1" <<'PY2'
@@ -113,40 +85,27 @@ PY2
 tapt() { dump; local c=$(center "$1"); if [ -n "$c" ]; then adb shell input tap $c; log "  tap '$1' at $c"; return 0; else log "  NOT FOUND '$1'"; return 1; fi; }
 media() { adb shell dumpsys media_session | tr -d '\r' | grep -m1 -oE "state=PlaybackState \{state=[A-Z_]+\([0-9]+\), position=[0-9]+" | sed 's/PlaybackState {//'; }
 title() { adb shell dumpsys media_session | tr -d '\r' | grep -m1 -oE "description=[^,]{0,80}"; }
+alive() { local t=$(date +%H:%M:%S); if timeout 15 adb shell echo ok >/dev/null 2>&1; then log "   [$t] phone ok, app pid: $(timeout 10 adb shell pidof $P | tr -d '\r')"; else log "   [$t] PHONE NOT ANSWERING"; fi; }
 setup new.apk new
 log "== $(adb shell dumpsys package $P | grep -m1 versionName | tr -d '\r')"
-# 1) playing: starts, moves on, next, pause, play, and goes on with the app in the background
-go player 15; log "1 play: $(media) | $(title)"; sleep 10; log "  10 s later: $(media)"; snap f1_player
-adb shell input keyevent KEYCODE_MEDIA_NEXT; sleep 8; log "  next: $(media) | $(title)"
-adb shell input keyevent KEYCODE_MEDIA_PAUSE; sleep 3; log "  pause: $(media)"
-adb shell input keyevent KEYCODE_MEDIA_PLAY; sleep 5; log "  play: $(media)"
-adb shell input keyevent HOME; sleep 12; log "  in the background 12 s: $(media)"
-adb shell input keyevent KEYCODE_MEDIA_STOP; sleep 2
-# 2) the mushaf with a recitation (its voice follows it)
-go "mushafplay/track-mx0vrwsia5f4" 20; log "2 mushaf + recitation: $(media)"; snap f2_mushaf
-# 3) a reciter's page, its first recitation tapped
-go reciter 15; snap f3_reciter
-if tapt 'text="[^"]{6,}" [^>]*clickable="true"' ; then sleep 8; log "3 reciter, first item tapped: $(media)"; snap f3_reciter_tap; fi
-# 4) the adhkar counter: three taps
-go adhkar 15; snap f4_adhkar_before
-dump; c=$(center 'اضغط'); [ -z "$c" ] && c="540 1250"
-for k in 1 2 3; do adb shell input tap $c; sleep 0.6; done; sleep 1; snap f4_adhkar_after; dump; log "4 adhkar tapped at $c: $(grep -oE 'text="[0-9٠-٩]+( */ *[0-9٠-٩]+)?"' /tmp/ui.xml | head -4 | tr '\n' ' ')"
-# 5) the theme picked by tapping it, 6) the language
-go "#theme" 15; tapt 'text="[^"]*فضي[^"]*"' && sleep 3; snap f5_theme; log "5 theme now: $(adb shell cat /data/data/$P/shared_prefs/badr.xml | tr -d '\r' | grep -oE '<string name="theme">[^<]*')"
+adb logcat -c
+go reciter 15; tapt 'text="تشغيل"' && sleep 10; log "3 reciter play: $(media) | $(title)"; snap f3_reciter_tap; alive
+adb shell input keyevent KEYCODE_MEDIA_STOP
+go "#theme" 15; tapt 'text="[^"]*فضي[^"]*"' && sleep 3; snap f5_theme; alive; log "5 theme now: $(adb shell cat /data/data/$P/shared_prefs/badr.xml | tr -d '\r' | grep -oE '<string name="theme">[^<]*')"
 setpref theme ""
-go "#lang" 15; tapt 'text="English"' && sleep 4; snap f6_lang; log "6 language now: $(adb shell cat /data/data/$P/shared_prefs/badr.xml | tr -d '\r' | grep -oE '<string name="lang">[^<]*')"
+go "#lang" 15; tapt 'text="English"' && sleep 4; snap f6_lang; alive; log "6 language now: $(adb shell cat /data/data/$P/shared_prefs/badr.xml | tr -d '\r' | grep -oE '<string name="lang">[^<]*')"
 setpref lang ar
 # 7) the live broadcast, 8) a video recitation
-go live 25; log "7 live: audio=$(playing) $(media)"; snap f7_live
-adb logcat -c; go "watchplay/480:0" 30; log "8 video: $(adb logcat -d -s BZVT:* | tr -d '\r' | grep -vE '^-' | tail -3 | tr '\n' ' ')"; snap f8_watch
+go live 25; log "7 live: audio=$(playing) $(media)"; snap f7_live; alive
+adb logcat -c; go "watchplay/480:0" 30; log "8 video: $(adb logcat -d -s BZVT:* | tr -d '\r' | grep -vE '^-' | tail -3 | tr '\n' ' ')"; snap f8_watch; alive
 # 9) a clip of a video recitation, saved
-adb logcat -c; go clipshort 120; snap f9_clip; log "9 clip: $(adb logcat -d | tr -d '\r' | grep -iE 'BZCLIP|clip (done|saved|failed)' | tail -3 | tr '\n' ' ') | movies: $(adb shell 'ls -lt /sdcard/Movies/*/ /sdcard/Movies 2>/dev/null' | tr -d '\r' | grep -m2 -iE 'mp4' | tr '\n' ' ')"
+adb logcat -c; go clipshort 120; snap f9_clip; alive; log "9 clip: $(adb logcat -d | tr -d '\r' | grep -iE 'BZCLIP|clip (done|saved|failed)' | tail -3 | tr '\n' ' ') | movies: $(adb shell 'ls -lt /sdcard/Movies/*/ /sdcard/Movies 2>/dev/null' | tr -d '\r' | grep -m2 -iE 'mp4' | tr '\n' ' ')"
 # 10) the community: a post opened, a member's page
 go community 18; snap f10_feed
 if tapt 'text="[^"]{25,}"'; then sleep 4; snap f10_post; log "10 post opened"; fi
 go community 15; if tapt 'text="@[a-z0-9_.]+"'; then sleep 5; snap f10_profile; log "  member page opened"; fi
 # 11) searching the Quran, 12) a recitation downloaded for offline
-go quranSearch 15; snap f11_search
+go quranSearch 15; snap f11_search; alive
 go player 15; dump; c=$(center 'content-desc="[^"]*(تحميل|تنزيل)[^"]*"'); log "12 download button: ${c:-none}"
 if [ -n "$c" ]; then adb shell input tap $c; sleep 30; snap f12_download; log "  files: $(adb shell "find /data/data/$P -size +500k -newer /data/data/$P/shared_prefs/badr.xml 2>/dev/null | head -5" | tr -d '\r' | tr '\n' ' ')"; fi
 adb shell input keyevent KEYCODE_MEDIA_STOP
@@ -160,3 +119,5 @@ for k in wird kahf friday fadail widgets about timeline library; do go $k 14; n=
 log "== crash buffer: $(timeout 30 adb logcat -d -b crash | wc -l) lines"
 timeout 60 adb logcat -d '*:E' | grep -i "AndroidRuntime\|FATAL" | tail -20 > shots/errors.txt 2>&1 || true
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
+
+timeout 120 adb logcat -d > shots/logcat_all.txt 2>&1 || true

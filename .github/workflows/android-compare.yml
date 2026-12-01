@@ -1,13 +1,13 @@
 name: android-compare
 on:
   push:
-    branches: [android-compare]
+    branches: [android-compare, android-dedup]
 permissions:
   contents: write
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - name: KVM
@@ -24,11 +24,11 @@ jobs:
           heap-size: 512M
           cores: 4
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 4
-          script: bash run.sh
+          script: bash ${{ github.ref_name == 'android-dedup' && 'run_dedup.sh' || 'run.sh' }}
       - name: Publish (branch android-cmpshots)
         if: always()
         run: |
           rm -rf /tmp/o && mkdir -p /tmp/o && cp -R shots/. /tmp/o/ 2>/dev/null || true
-          cd /tmp/o && git init -q && git checkout -q -b android-cmpshots && git add -A
+          cd /tmp/o && git init -q && git checkout -q -b ${{ github.ref_name == 'android-dedup' && 'android-dedupshots' || 'android-cmpshots' }} && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "shots ${GITHUB_RUN_NUMBER}" || true
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" android-cmpshots
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ${{ github.ref_name == 'android-dedup' && 'android-dedupshots' || 'android-cmpshots' }}
