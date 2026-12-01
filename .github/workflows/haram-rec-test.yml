@@ -3,37 +3,30 @@ on:
   push:
     branches: [haram-rec-test]
 jobs:
-  probe:
+  rec:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@v4
       - name: tools
         run: |
           sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null
-          pip install -q -U yt-dlp faster-whisper
-          yt-dlp --version
-      - name: playlists
+          pip install -q faster-whisper rapidfuzz matplotlib numpy
+      - name: record
         run: |
-          for U in https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku/index.m3u8 https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku/playlist.m3u8 https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls/index.m3u8 https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_mobile/index.m3u8; do echo "== $U"; curl -s --max-time 15 "$U" | head -20; done
-      - name: grab 4 minutes and listen
+          set -a; . rec/run.env; set +a
+          python3 rec/rec.py record --mosque "$MOSQUE" --prayer "$PRAYER" --minutes "$MINUTES" $NOW
+      - name: analyze
         run: |
-          timeout 300 ffmpeg -loglevel error -y -i https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku/index.m3u8 -t 240 -c copy grab.ts; ls -la grab.ts
-          ffmpeg -loglevel error -y -ss 60 -i grab.ts -frames:v 1 f_mk.jpg
-          ffmpeg -loglevel error -y -i grab.ts -ac 1 -ar 16000 -f s16le a.raw
-          python3 - <<'PY'
-          import numpy as np
-          from faster_whisper import WhisperModel
-          a = np.frombuffer(open('a.raw','rb').read(), dtype=np.int16).astype(np.float32) / 32768
-          m = WhisperModel("small", device="cpu", compute_type="int8")
-          segs, info = m.transcribe(a, language="ar", word_timestamps=True, vad_filter=False, beam_size=1)
-          for s in segs: print(f"{s.start:6.1f}-{s.end:6.1f} {s.text}")
-          PY
+          set -a; . rec/run.env; set +a
+          python3 rec/rec.py analyze --mosque "$MOSQUE" --prayer "$PRAYER"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: probe
+          name: rec
           path: |
-            *.txt
-            f_*.jpg
+            out/report.json
+            out/transcript.json
+            out/*.png
+            out/rakah*.mp4
           if-no-files-found: ignore
