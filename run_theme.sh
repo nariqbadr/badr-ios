@@ -76,12 +76,13 @@ for v in new old; do
   log "===== $v $GPU $(adb shell dumpsys package $P | grep -m1 versionName | tr -d '\r')"
   for k in 1 2 3; do
     adb logcat -c
+    go "" 15
     adb shell "am broadcast -n $P/.prayer.AdhanReceiver --es kind adhan --es key maghrib --es name 'المغرب' --el at $(($(date +%s)*1000))" >/dev/null 2>&1; sleep 8
     log "[$k] sounding: $(adb shell dumpsys notification --noredact | tr -d '\r' | grep -E 'NotificationRecord|android.title=' | grep -A1 bawazir | grep -oE 'id=[0-9]+|android.title=String \([^)]*\)' | tr '\n' ' ')"
     log "    audio: $(adb shell dumpsys audio | grep -c 'state:started')"
-    adb shell am startservice -n $P/.prayer.AdhanService -a bz.adhan.stop >> shots/clip.txt 2>&1; sleep 4
+    adb shell am startservice -n $P/.prayer.AdhanService -a bz.adhan.stop >> shots/clip.txt 2>&1; sleep 7
     log "    after stop: $(adb shell dumpsys notification --noredact | tr -d '\r' | grep -E 'NotificationRecord|android.title=' | grep -A1 bawazir | grep -oE 'id=[0-9]+|android.title=String \([^)]*\)' | tr '\n' ' ')"
-    adb logcat -d | tr -d '\r' | grep -iE "AdhanService|bawazir.*(Exception|FATAL)|AndroidRuntime|startService|not allowed" | tail -5 >> shots/clip.txt
+    adb logcat -d | tr -d '\r' | grep -iE "AdhanService|bawazir.*(Exception|FATAL)|AndroidRuntime|not allowed|MediaPlayer.*(error|Error)" | grep -v WifiService | tail -5 >> shots/clip.txt
     adb shell cmd notification cancel_all 2>/dev/null; adb shell service call notification 1 >/dev/null 2>&1
     adb shell am force-stop $P; sleep 2
   done
