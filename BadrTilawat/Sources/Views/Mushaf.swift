@@ -577,6 +577,8 @@ struct ReciterButton: View {
             .frame(maxWidth: big ? .infinity : nil, alignment: .leading)
             .background(Capsule().fill(big ? c.surface2 : c.surface.opacity(0.6))).overlay(Capsule().stroke(c.line))
         }.buttonStyle(.plain)
+        // tests: the designer's list of reciters open
+        .onAppear { if big && ProcessInfo.processInfo.environment["BZ_RECSHEET"] == "1" { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { open = true } } }
         .bzSheet(isPresented: $open) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {

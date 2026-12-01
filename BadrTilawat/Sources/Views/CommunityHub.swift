@@ -10,7 +10,8 @@ struct Avatar: View {
         ZStack {
             Circle().fill(c.goldBrush)
             if let a = m?.avatar, !a.isEmpty { RemoteImage(raw: a).clipShape(Circle()) }
-            else { Text(String(((m?.name.isEmpty == false ? m?.name : m?.handle) ?? "?").trimmingCharacters(in: .whitespaces).prefix(1))).font(F.plex(size * 0.42, .bold)).foregroundStyle(c.onGold) }
+            // the first letter whole: «𝐇𝐚𝐠𝐚𝐫» (styled letters) → «H»
+            else { Text(String(((m?.name.isEmpty == false ? m?.name : m?.handle) ?? "?").precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespaces).prefix(1)).uppercased()).font(F.plex(size * 0.42, .bold)).foregroundStyle(c.onGold) }
         }.frame(width: size, height: size)
     }
 }
@@ -428,7 +429,11 @@ struct FeedView: View {
             }
             Rectangle().fill(c.lineSoft).frame(height: 1)
         }
-        .task { sug = try? await cm.suggest() }
+        .task {
+            sug = try? await cm.suggest()
+            // tests: the box of accounts like the first suggested one, as after following it (nothing followed)
+            if ProcessInfo.processInfo.environment["BZ_CMREL"] == "1", let p = sug?.people.first { related = (p.handle, (try? await cm.suggest(for: p.handle))?.people ?? []) }
+        }
         // not signed in as far as the app knows (a missed check at launch): ask the site again
         .task { if cm.me == nil { await cm.loadMe() } }
     }
@@ -471,7 +476,9 @@ struct SugCards: View {
                                 Button {
                                     if cm.me == nil { ui.go(.community); ui.say(tr("سجّل الدخول لتتابع")); return }
                                     sugFollow[m.handle] = !on
-                                    Task { if let e = await cm.follow(m.handle, !on) { sugFollow[m.handle] = on; ui.say(e) } else if !on { onFollowed(m) } }
+                                    // the accounts like them are asked for at the same moment (they show as the follow is done, not after)
+                                    if !on { onFollowed(m) }
+                                    Task { if let e = await cm.follow(m.handle, !on) { sugFollow[m.handle] = on; ui.say(e) } }
                                 } label: {
                                     Text(on ? tr("تتابعه") : m.followsMe ? tr("رد المتابعة") : tr("متابعة")).font(F.plex(12, .bold)).foregroundStyle(on ? c.text : c.onGold).lineLimit(1)
                                         .padding(.horizontal, 12).padding(.vertical, 5)
@@ -594,10 +601,9 @@ struct UserView: View {
     private func toggle(_ u: Member, _ on: Bool) {
         if cm.me == nil { ui.go(.community); return }
         follow = on
-        Task { if let e = await cm.follow(u.handle, on) { follow = !on; ui.say(e) } else { followers = (followers ?? u.followers) + (on ? 1 : -1)
-            // as on X: the accounts like them open right under their header
-            let l = on ? ((try? await cm.suggest(for: u.handle))?.people ?? []) : []
-            withAnimation(.easeOut(duration: 0.25)) { related = l } } }
+        // as on X: the accounts like them open right under their header (asked for at the same moment)
+        if on { Task { let l = (try? await cm.suggest(for: u.handle))?.people ?? []; withAnimation(.easeOut(duration: 0.25)) { related = l } } } else { related = [] }
+        Task { if let e = await cm.follow(u.handle, on) { follow = !on; related = []; ui.say(e) } else { followers = (followers ?? u.followers) + (on ? 1 : -1) } }
     }
     private func setRel(_ h: String, _ kind: String, _ on: Bool) async {
         do { try await cm.rel(h, kind, on); ui.say(REL_DONE[kind].map { on ? $0.0 : $0.1 } ?? "") } catch { ui.say(Community.msg(error)) }
