@@ -1,0 +1,33 @@
+name: android-gpu
+on:
+  push:
+    branches: [android-gpu]
+permissions:
+  contents: write
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-13]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Emulator on the machine's own graphics
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu host -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 4
+          script: bash gpu.sh
+      - name: publish
+        if: always()
+        run: |
+          mkdir -p /tmp/o && cp -R shots/. /tmp/o/ 2>/dev/null || true
+          cd /tmp/o && git init -q && git checkout -q -b "gpu-out-${{ matrix.os }}" && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm out || true
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "gpu-out-${{ matrix.os }}"
