@@ -23,7 +23,7 @@ jobs:
           ram-size: 4096M
           heap-size: 512M
           cores: 4
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 4
+          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 4
           script: bash ${{ github.ref_name == 'android-dedup' && 'run_dedup.sh' || 'run.sh' }}
       - name: Publish (branch android-cmpshots)
         if: always()

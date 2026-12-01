@@ -69,55 +69,20 @@ PY
 }
 
 kill $GEO 2>/dev/null
-log() { echo "$*" >> shots/features.txt; }
-dump() { timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
-center() { python3 - "$1" <<'PY2'
-import re,sys
-x=open('/tmp/ui.xml',encoding='utf-8').read()
-for m in re.finditer(r'<node [^>]*>', x):
-    n=m.group(0)
-    if re.search(sys.argv[1], n):
-        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-        if b:
-            a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
-PY2
-}
-tapt() { dump; local c=$(center "$1"); if [ -n "$c" ]; then adb shell input tap $c; log "  tap '$1' at $c"; return 0; else log "  NOT FOUND '$1'"; return 1; fi; }
-media() { adb shell dumpsys media_session | tr -d '\r' | grep -m1 -oE "state=PlaybackState \{state=[A-Z_]+\([0-9]+\), position=[0-9]+" | sed 's/PlaybackState {//'; }
-title() { adb shell dumpsys media_session | tr -d '\r' | grep -m1 -oE "description=[^,]{0,80}"; }
-alive() { local t=$(date +%H:%M:%S); if timeout 15 adb shell echo ok >/dev/null 2>&1; then log "   [$t] phone ok, app pid: $(timeout 10 adb shell pidof $P | tr -d '\r')"; else log "   [$t] PHONE NOT ANSWERING"; fi; }
+which ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1)
 setup new.apk new
-log "== $(adb shell dumpsys package $P | grep -m1 versionName | tr -d '\r')"
-adb logcat -c
-go reciter 15; tapt 'text="تشغيل"' && sleep 10; log "3 reciter play: $(media) | $(title)"; snap f3_reciter_tap; alive
-adb shell input keyevent KEYCODE_MEDIA_STOP
-# (the theme picker: its own run, android-theme)
-setpref theme silver; go "" 15; snap f5_silver_home; alive; setpref theme ""
-go "#lang" 15; tapt 'text="English"' && sleep 4; snap f6_lang; alive; log "6 language now: $(adb shell cat /data/data/$P/shared_prefs/badr.xml | tr -d '\r' | grep -oE '<string name="lang">[^<]*')"
-setpref lang ar
-# 7) the live broadcast, 8) a video recitation
-go live 25; log "7 live: audio=$(playing) $(media)"; snap f7_live; alive
-adb logcat -c; go "watchplay/480:0" 30; log "8 video: $(adb logcat -d -s BZVT:* | tr -d '\r' | grep -vE '^-' | tail -3 | tr '\n' ' ')"; snap f8_watch; alive
-# 9) a clip of a video recitation, saved
-adb logcat -c; go clipshort 120; snap f9_clip; alive; log "9 clip: $(adb logcat -d | tr -d '\r' | grep -iE 'BZCLIP|clip (done|saved|failed)' | tail -3 | tr '\n' ' ') | movies: $(adb shell 'ls -lt /sdcard/Movies/*/ /sdcard/Movies 2>/dev/null' | tr -d '\r' | grep -m2 -iE 'mp4' | tr '\n' ' ')"
-# 10) the community: a post opened, a member's page
-go community 18; snap f10_feed
-if tapt 'text="[^"]{25,}"'; then sleep 4; snap f10_post; log "10 post opened"; fi
-go community 15; if tapt 'text="@[a-z0-9_.]+"'; then sleep 5; snap f10_profile; log "  member page opened"; fi
-# 11) searching the Quran, 12) a recitation downloaded for offline
-go quranSearch 15; snap f11_search; alive
-go player 15; dump; c=$(center 'content-desc="[^"]*(تحميل|تنزيل)[^"]*"'); log "12 download button: ${c:-none}"
-if [ -n "$c" ]; then adb shell input tap $c; sleep 30; snap f12_download; log "  files: $(adb shell "find /data/data/$P -size +500k -newer /data/data/$P/shared_prefs/badr.xml 2>/dev/null | head -5" | tr -d '\r' | tr '\n' ' ')"; fi
-adb shell input keyevent KEYCODE_MEDIA_STOP
-# 13) the adhan at its time: its notice
-adb shell "am broadcast -n $P/.prayer.AdhanReceiver --es kind adhan --es key maghrib --es name 'المغرب' --el at $(($(date +%s)*1000))" >/dev/null 2>&1; sleep 8
-log "13 adhan notice: $(adb shell dumpsys notification --noredact | tr -d '\r' | grep -oE 'android.title=String \([^)]*\)' | head -3 | tr '\n' ' ')"
-adb shell am startservice -n $P/.prayer.AdhanService -a bz.adhan.stop >/dev/null 2>&1; sleep 3
-log "  after it stops: $(adb shell dumpsys notification --noredact | tr -d '\r' | grep -oE 'android.title=String \([^)]*\)' | head -3 | tr '\n' ' ')"
-# 14) wird, kahf, friday, fadail, widgets, whats new
-for k in wird kahf friday fadail widgets about timeline library; do go $k 14; n=$(echo $k | tr -c 'a-z' '_'); snap f14_$n; adb shell pidof $P >/dev/null || log "14 $k DIED"; done
-log "== crash buffer: $(timeout 30 adb logcat -d -b crash | wc -l) lines"
-timeout 60 adb logcat -d '*:E' | grep -i "AndroidRuntime\|FATAL" | tail -20 > shots/errors.txt 2>&1 || true
+echo "== $(adb shell dumpsys package $P | grep -m1 versionName | tr -d '\r')" > shots/langs.txt
+lshot() { timeout 30 adb exec-out screencap -p > /tmp/l.png && ffmpeg -v error -y -i /tmp/l.png -vf scale=540:-1 -q:v 5 "shots/$1.jpg"; }
+for lg in ar en ur hi bn id tr fr ms fa ru; do
+  setpref lang $lg
+  for k in home recitations reciter prayer prayerSettings adhkar quran page/1 page/50 ayah/18/1 quranSearch community drawer wird about friday makerimage library; do
+    go "$k" 13; n=$(echo "$k" | tr -c 'a-zA-Z0-9' '_'); lshot "L-$lg-$n"
+    adb shell pidof $P >/dev/null || echo "$lg $k DIED" >> shots/langs.txt
+  done
+  # the page turning by itself while the page is read (a few frames of the slide)
+  [ $lg = ar ] && { go "page/1" 12; adb shell input swipe 300 1200 900 1200 350; for f in 1 2 3 4; do sleep 0.12; lshot "L-turn-$f"; done; }
+done
+# the adhkar: one card, nothing of the next at its sides
+setpref lang ar; go adhkar 13; lshot "L-adhkar-swipe0"; adb shell input swipe 300 1100 800 1100 300; sleep 1.5; lshot "L-adhkar-swipe1"
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
-
-timeout 120 adb logcat -d > shots/logcat_all.txt 2>&1 || true
+echo "crash lines: $(wc -l < shots/crash.txt)" >> shots/langs.txt
