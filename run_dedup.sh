@@ -85,7 +85,7 @@ PY
 notes() { adb shell dumpsys notification --noredact | tr -d '\r' | grep -E "android.title=" | grep -v "null" ; }
 setclock() { adb shell date @$1 >/dev/null 2>&1 || adb shell date -u $(date -u -d @$1 +%m%d%H%M%Y.%S); echo "clock: $(adb shell date)"; }
 lngbits() { python3 -c "import struct,sys;print(struct.unpack('<q',struct.pack('<d',$1))[0])"; }
-dedup() { # $1 apk $2 tag
+dedup() { # $1 apk $2 tag $3 the new longitude
   local O=shots/dedup_$2.txt; : > $O
   setup $1 $2
   adb shell settings put global auto_time 0
@@ -100,7 +100,7 @@ dedup() { # $1 apk $2 tag
   echo "== notifications after it came" >> $O; notes >> $O
   snap "dedup_$2_1"
   # the move: half a degree west (the times about two minutes later), and the app opened
-  adb shell am force-stop $P; setlong lon $(lngbits 30.8016)
+  adb shell am force-stop $P; setlong lon $(lngbits $3)
   echo "== the place now: $(adb shell cat /data/data/$P/shared_prefs/badr.xml | tr -d '\r' | grep -oE '<(long|string) name="(lat|lon|placeBy)"[^/]*/?>[^<]*' | tr '\n' ' ')" >> $O
   go "" 20; adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null; sleep 3
   alarms /tmp/a2.txt; echo "== alarms after the move" >> $O; cat /tmp/a2.txt >> $O
@@ -109,14 +109,14 @@ import sys
 t1=int(sys.argv[1]); a=[int(l.split()[0]) for l in open(sys.argv[2]) if l.strip()]
 b=[int(l.split()[0]) for l in open(sys.argv[3]) if l.strip()]
 print("times moved by (s):", sorted(set(round((x-y)/1000) for x,y in zip(a,b[1:]))))
-near=[w for w in a if t1 < w <= t1+4*60000]
-print("REPEAT within 4 min of the one that came:", len(near), [ (w-t1)//1000 for w in near ], "s later")
+near=[w for w in a if t1 < w <= t1+40*60000]
+print("alerts in the 40 min after the one that came:", [ (w-t1)//1000 for w in near ], "s later")
 PY
   # let the next few minutes pass: what comes
-  setclock $((T1/1000 + 5*60)) >> $O; sleep 50
-  echo "== notifications 5 minutes later" >> $O; notes >> $O
+  setclock $((T1/1000 + ${4:-5}*60)) >> $O; sleep 50
+  echo "== notifications ${4:-5} minutes later" >> $O; notes >> $O
   adb shell cmd statusbar expand-notifications; sleep 3; snap "dedup_$2_shade"; adb shell cmd statusbar collapse
 }
-dedup new.apk new
-dedup old.apk old
+dedup new.apk small 30.8016 5
+dedup new.apk trip 27.3016 18
 echo finished > shots/dedup_done.txt
