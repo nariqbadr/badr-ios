@@ -44,7 +44,7 @@ struct QuranView: View {
                         SurahMedal(n: i + 1, size: 44)
                         VStack(alignment: .leading, spacing: 0) { Text(tr("سورة {0}", n)).font(F.amiri(20, bold: false)).foregroundStyle(c.text); Text(tr("{0} آية · صفحة {1}", Quran.ayahs[i].ar, Quran.surahPage[i].ar)).font(F.plex(12.5)).foregroundStyle(c.muted) }
                         Spacer()
-                        SiteIcon(name: L.rtl ? "chev-l" : "chev-r", size: 20, color: c.faint.mix(c.muted, 0.5))
+                        SiteIcon(name: "chev-l", size: 20, color: c.faint.mix(c.muted, 0.5))
                     }
                     .padding(.horizontal, 18).padding(.vertical, 10).contentShape(Rectangle())
                     .onTapGesture {

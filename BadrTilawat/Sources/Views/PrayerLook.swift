@@ -270,7 +270,7 @@ struct MiniSeg: View {
                         SiteIcon(name: ic, size: 14, color: on ? c.gold2 : c.faint.mix(c.muted, 0.5))
                         Text(label).font(F.plex(12, on ? .semibold : .medium)).foregroundStyle(on ? c.text : c.faint.mix(c.muted, 0.5)).lineLimit(1).minimumScaleFactor(0.8)
                     // each as wide as its word needs (60 at the least): «Notification», «Уведомление» whole (as on Android)
-                    }.padding(.horizontal, 4).frame(minWidth: 60, maxWidth: 116).frame(height: 32).fixedSize(horizontal: true, vertical: false)
+                    }.padding(.horizontal, 4).frame(minWidth: 60).frame(height: 32).fixedSize(horizontal: true, vertical: false)
                     .background(RoundedRectangle(cornerRadius: 9).fill(on ? c.surface3.mix(c.gold, 0.08) : .clear))
                     .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(on ? c.gold.opacity(0.28) : .clear))
                 }.buttonStyle(.plain).disabled(!enabled)
@@ -289,9 +289,9 @@ struct PrayerAlertRow: View {
         HStack(spacing: 14) {
             RoundedRectangle(cornerRadius: 8).fill(PrayerSky.swatch(p.key)).frame(width: 24, height: 24).overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.12)))
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 6) { Text(p.name).font(F.plex(15, .semibold)).foregroundStyle(c.text).lineLimit(1); if new { NewBadge(k: "alert-\(p.key)") } }
-                Text(sub ?? Fmt.time(p.time)).font(F.plex(12.5)).foregroundStyle(c.faint.mix(c.muted, 0.5)).lineLimit(1)
-            }
+                HStack(spacing: 6) { Text(p.name).font(F.plex(15, .semibold)).foregroundStyle(c.text).lineLimit(1).minimumScaleFactor(0.85); if new { NewBadge(k: "alert-\(p.key)") } }
+                Text(sub ?? Fmt.time(p.time)).font(F.plex(12.5)).foregroundStyle(c.faint.mix(c.muted, 0.5)).lineLimit(1).minimumScaleFactor(0.85)
+            }.layoutPriority(1)
             Spacer(minLength: 4)
             MiniSeg(items: items, selected: prayers.mode(p.key), enabled: prayers.alertsOn) { if new { NewMarks.shared.used("alert-\(p.key)") }; prayers.setMode(p.key, $0) }
         }.frame(minHeight: 60)

@@ -69,7 +69,7 @@ struct FridayView: View {
                         HStack(spacing: 12) {
                             SiteIcon(name: "star", size: 17, color: c.gold2).frame(width: 34, height: 34).background(RoundedRectangle(cornerRadius: 11).fill(c.gold.opacity(0.12)))
                             Text(tr("فضائل يوم الجمعة")).font(F.plex(15, .semibold)).foregroundStyle(c.text).frame(maxWidth: .infinity, alignment: .leading)
-                            SiteIcon(name: L.rtl ? "chev-l" : "chev-r", size: 18, color: c.faint.mix(c.muted, 0.5))
+                            SiteIcon(name: "chev-l", size: 18, color: c.faint.mix(c.muted, 0.5))
                         }.padding(.horizontal, 16).frame(minHeight: 58)
                             .background(RoundedRectangle(cornerRadius: 18).fill(c.surface)).overlay(RoundedRectangle(cornerRadius: 18).stroke(c.text.opacity(0.06)))
                     }.buttonStyle(Press(scale: 0.98))
