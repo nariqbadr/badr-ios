@@ -393,9 +393,10 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
             }
         }
         // «يرنّ حتى في الصامت»: the next two days' adhans as system alarms (their notifications then come without a second sound)
-        // a prayer whose alert already came (the times moved a little with a new place: opened after a move) does not come twice
+        // a prayer whose alert already came does not come twice when a new place moved its time a little (under 10 minutes);
+        // a journey (10 minutes or more) is a new time, and it comes again there
         let fired = Prayers.firedLog()
-        func done(_ cls: String, _ p: PrayerTime) -> Bool { fired.contains { $0.cls == cls && $0.key == p.key && abs($0.at - p.time.timeIntervalSince1970) < 45 * 60 } }
+        func done(_ cls: String, _ p: PrayerTime) -> Bool { fired.contains { $0.cls == cls && $0.key == p.key && abs($0.at - p.time.timeIntervalSince1970) < 10 * 60 } }
         let alarmDays = ringSilent && alertsOn ? 2 : 0
         SilentAlarms.sync(alarmDays == 0 ? [] : (0..<alarmDays).flatMap { d -> [PrayerTime] in
             guard let day = Calendar.current.date(byAdding: .day, value: d, to: Date()) else { return [] }
@@ -484,13 +485,13 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
     }
     /// tests only: as if this prayer's adhan (and its reminder) had come at a place a minute and a half earlier
-    static func testFired(_ p: PrayerTime) {
-        let at = Int(p.time.timeIntervalSince1970) - 90, t = Int(Date().timeIntervalSince1970) - 30
+    static func testFired(_ p: PrayerTime, minutesBefore: Int = 0) {
+        let at = Int(p.time.timeIntervalSince1970) - (minutesBefore > 0 ? minutesBefore * 60 : 90), t = Int(Date().timeIntervalSince1970) - 30
         let l = (UserDefaults.standard.stringArray(forKey: planKey) ?? []) + ["p|\(p.key)|\(at)|\(t)", "pre|\(p.key)|\(at)|\(t)"]
         UserDefaults.standard.set(l, forKey: planKey)
         let f = DateFormatter(); f.dateFormat = "MM-dd HH:mm"
         let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        try? "came: \(p.key) \(f.string(from: p.time))\n".write(to: dir.appendingPathComponent("moved.txt"), atomically: true, encoding: .utf8)
+        try? "came: \(p.key) \(f.string(from: p.time)) (\(minutesBefore > 0 ? minutesBefore * 60 : 90) s earlier)\n".write(to: dir.appendingPathComponent("moved.txt"), atomically: true, encoding: .utf8)
     }
     static func logPlan(_ reqs: [UNNotificationRequest]) {
         let t = Date().timeIntervalSince1970

@@ -197,7 +197,7 @@ struct RootView: View {
         // tests: the next prayer's adhan «already came» a minute and a half earlier (at the old place), then the schedule again:
         // it must not be there twice (pending.txt shows the schedule after)
         case "pendingMoved":
-            if let nx = Prayers.shared.next() { Prayers.testFired(nx) }
+            if let nx = Prayers.shared.next() { Prayers.testFired(nx, minutesBefore: Int(ProcessInfo.processInfo.environment["BZ_MOVEDMIN"] ?? "") ?? 0) }
             fallthrough
         case "pending":
             Prayers.shared.schedule(); if let t = Route.tab("prayer") { ui.go(t) }
