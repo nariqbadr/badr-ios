@@ -92,7 +92,7 @@ mk() { # $1 name $2 "surah|from|to|tpl|anim|reciter" $3 open (makervideo/makerim
   echo "===== $1 ($2) after ${t}s" >> shots/maker.txt
   adb logcat -d -s BZMK:* AndroidRuntime:E | tr -d '\r' | grep -vE "^-----" | tail -40 >> shots/maker.txt
   echo "-- app log" >> shots/maker.txt
-  PID=$(adb shell pidof $P | tr -d '\r'); [ -n "$PID" ] && adb logcat -d --pid=$PID | tr -d '\r' | grep -E " [EW] " | tail -25 | cut -c1-240 >> shots/maker.txt
+  PID=$(adb shell pidof $P | tr -d '\r'); [ -n "$PID" ] && adb logcat -d --pid=$PID | tr -d '\r' | grep -E " [EW] " | grep -v cr_VideoCapture | tail -15 | cut -c1-240 >> shots/maker.txt
 }
 which ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1)
 setup new.apk new
