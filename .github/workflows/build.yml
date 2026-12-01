@@ -81,7 +81,10 @@ jobs:
             xcrun simctl location "$UDID" set "$2" || true; sleep 3
             SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ROUTE=locate T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
             sleep 25; T 20 xcrun simctl io "$UDID" screenshot "shots/loc-$1.png" >/dev/null 2>&1 || true
-            echo "== $1 (set $2)" >> shots/loc.txt
+            # still running? and a later look (a slow start shows the home page first)
+            alive=$(T 20 xcrun simctl spawn "$UDID" launchctl list | grep -c UIKitApplication:com.bawazirquran.app)
+            sleep 12; T 20 xcrun simctl io "$UDID" screenshot "shots/loc-$1-b.png" >/dev/null 2>&1 || true
+            echo "== $1 (set $2) running=$alive" >> shots/loc.txt
             T 20 xcrun simctl spawn "$UDID" defaults read com.bawazirquran.app 2>/dev/null | grep -E '^ *"?(lat|lon|place|placeBy|placeCity|placeCountry|placeArea|placeStreet|cc)"? =' >> shots/loc.txt || true
           done
           xcrun simctl location "$UDID" set 30.0784,31.3016 || true
