@@ -386,16 +386,20 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
         /// replaces this app's prayer and wird alerts, and leaves the imams' alerts (Haram.schedule) alone
         func replace(_ reqs: [UNNotificationRequest]) {
             Prayers.lastPlan = reqs
+            Prayers.logPlan(reqs)
             c.getPendingNotificationRequests { old in
                 c.removePendingNotificationRequests(withIdentifiers: old.map(\.identifier).filter { !$0.hasPrefix("imam-") && !$0.hasSuffix("-test") })
                 for r in reqs { c.add(r) }
             }
         }
         // «يرنّ حتى في الصامت»: the next two days' adhans as system alarms (their notifications then come without a second sound)
+        // a prayer whose alert already came (the times moved a little with a new place: opened after a move) does not come twice
+        let fired = Prayers.firedLog()
+        func done(_ cls: String, _ p: PrayerTime) -> Bool { fired.contains { $0.cls == cls && $0.key == p.key && abs($0.at - p.time.timeIntervalSince1970) < 45 * 60 } }
         let alarmDays = ringSilent && alertsOn ? 2 : 0
         SilentAlarms.sync(alarmDays == 0 ? [] : (0..<alarmDays).flatMap { d -> [PrayerTime] in
             guard let day = Calendar.current.date(byAdding: .day, value: d, to: Date()) else { return [] }
-            return forDay(day).filter { $0.key != "sunrise" && mode($0.key) == "adhan" && $0.time > Date() }
+            return forDay(day).filter { $0.key != "sunrise" && mode($0.key) == "adhan" && $0.time > Date() && !done("p", $0) }
         })
         let alarmUntil = Calendar.current.date(byAdding: .day, value: alarmDays, to: Calendar.current.startOfDay(for: Date())) ?? Date()
         guard alertsOn else { replace(wird); return }
@@ -406,7 +410,7 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
             guard let day = Calendar.current.date(byAdding: .day, value: d, to: now) else { continue }
             for p in forDay(day) {
                 let m = mode(p.key); if m == "off" { continue }
-                if p.time > now {
+                if p.time > now && !done("p", p) {
                     let n = UNMutableNotificationContent()
                     n.title = p.key == "sunrise" ? tr("حان وقت الشروق") : tr("حان الآن موعد صلاة {0}", p.name)
                     // the adhan's voice, and that a tap plays it whole (the notification itself plays 30 s)
@@ -418,7 +422,7 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
                     if #available(iOS 15.0, *) { n.interruptionLevel = .timeSensitive }
                     reqs.append(UNNotificationRequest(identifier: "p-\(p.key)-\(Int(p.time.timeIntervalSince1970))", content: n, trigger: trigger(p.time)))
                 }
-                if let iq = iqamaAt(p), iq > now {
+                if let iq = iqamaAt(p), iq > now, !done("iq", p) {
                     let n = UNMutableNotificationContent(); n.title = tr("حان وقت إقامة صلاة {0}", p.name)
                     n.body = tr("قال رسول الله صلى الله عليه وسلم: «إذا أُقيمَت الصلاةُ فلا تأتوها تَسْعَوْن، وأْتوها تمشون، وعليكم السَّكينة، فما أدركتم فصلُّوا، وما فاتكم فأتِمُّوا»")
                     // the chosen iqama voice (its first 30 s), else the usual alert sound
@@ -426,7 +430,7 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
                     if #available(iOS 15.0, *) { n.interruptionLevel = .timeSensitive }
                     reqs.append(UNNotificationRequest(identifier: "iq-\(p.key)-\(Int(p.time.timeIntervalSince1970))", content: n, trigger: trigger(iq)))
                 }
-                if pre > 0, p.key != "sunrise", p.time.addingTimeInterval(Double(-pre * 60)) > now {
+                if pre > 0, p.key != "sunrise", p.time.addingTimeInterval(Double(-pre * 60)) > now, !done("pre", p) {
                     let n = UNMutableNotificationContent(); n.title = tr("اقتربت صلاة {0}", p.name); n.body = tr("بعد {0} دقيقة", pre.ar); n.sound = .default
                     if #available(iOS 15.0, *) { n.interruptionLevel = .timeSensitive }
                     reqs.append(UNNotificationRequest(identifier: "pre-\(p.key)-\(Int(p.time.timeIntervalSince1970))", content: n, trigger: trigger(p.time.addingTimeInterval(Double(-pre * 60)))))
@@ -437,7 +441,7 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
         // (yesterday's night), and a schedule made after midnight dropped tonight's «قيام الليل» without it
         for d in -1..<10 {
             guard let day = Calendar.current.date(byAdding: .day, value: d, to: now) else { continue }
-            for p in extras(day) where mode(p.key) != "off" && p.time > now {
+            for p in extras(day) where mode(p.key) != "off" && p.time > now && !done("x", p) {
                 let n = p.key == "qiyam" ? qiyamContent() : UNMutableNotificationContent()
                 if p.key == "duha" { n.title = tr("دخل وقت صلاة الضحى"); n.body = tr("صلاة الأوّابين حين ترمض الفصال"); n.sound = .default; if #available(iOS 15.0, *) { n.interruptionLevel = .timeSensitive } }
                 reqs.append(UNNotificationRequest(identifier: "x-\(p.key)-\(Int(p.time.timeIntervalSince1970))", content: n, trigger: trigger(p.time)))
@@ -466,6 +470,31 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
         let mustIds = Set(must.map(\.identifier))
         let rest = all.filter { !mustIds.contains($0.identifier) }.sorted { when($0) < when($1) }
         replace(must + Array(rest.prefix(max(0, 48 - must.count))))
+    }
+    /// The prayers' alerts handed to iOS («p-asr-<prayer's time>», «pre-…», «iq-…», «x-…») and when each comes: those already come
+    /// (their time passed) are kept a day and a half, so a schedule made after a move does not repeat them at the new place's time.
+    private static let planKey = "prayerPlanLog"
+    struct Fired { let cls: String, key: String, at: Double }
+    static func firedLog(_ now: Date = Date()) -> [Fired] {
+        let t = now.timeIntervalSince1970
+        return (UserDefaults.standard.stringArray(forKey: planKey) ?? []).compactMap { e in
+            let f = e.split(separator: "|").map(String.init)
+            guard f.count == 4, let at = Double(f[2]), let fire = Double(f[3]), fire <= t, fire > t - 36 * 3600 else { return nil }
+            return Fired(cls: f[0], key: f[1], at: at)
+        }
+    }
+    static func logPlan(_ reqs: [UNNotificationRequest]) {
+        let t = Date().timeIntervalSince1970
+        let kept = (UserDefaults.standard.stringArray(forKey: planKey) ?? []).filter { e in
+            let f = e.split(separator: "|"); guard f.count == 4, let fire = Double(f[3]) else { return false }
+            return fire <= t && fire > t - 36 * 3600
+        }
+        let fresh = reqs.compactMap { r -> String? in
+            let f = r.identifier.split(separator: "-").map(String.init)
+            guard f.count == 3, ["p", "pre", "iq", "x"].contains(f[0]), let fire = (r.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() else { return nil }
+            return "\(f[0])|\(f[1])|\(f[2])|\(Int(fire.timeIntervalSince1970))"
+        }
+        UserDefaults.standard.set(kept + fresh, forKey: planKey)
     }
     private func trigger(_ d: Date) -> UNCalendarNotificationTrigger {
         UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: d), repeats: false)
