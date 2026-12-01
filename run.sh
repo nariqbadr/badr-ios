@@ -97,26 +97,17 @@ mk() { # $1 name $2 "surah|from|to|tpl|anim|reciter" $3 open (makervideo/makerim
 which ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1)
 setup new.apk new
 echo "== $(adb shell dumpsys package $P | grep -m1 versionName | tr -d '\r')" >> shots/maker.txt
-adb logcat -c
-(adb logcat -v time > shots/live.log 2>&1 &)
-sweep() { # $1 prefix $2.. keys
-  local pre=$1; shift
-  for k in "$@"; do
-    go "$k" 15; n=$(echo "$k" | tr -c 'a-zA-Z0-9' '_'); snap "${pre}_$n"
-    if ! adb shell pidof $P >/dev/null; then echo "$pre $k DIED" >> shots/runs.txt; else echo "$pre $k ok audio=$(playing)" >> shots/runs.txt; fi
-  done
-}
-sweep s "#prayer" "#qibla" "#wird" "#lang" "#name" "#notices" "#ambient" wird makerimage "mushafplay/track-mx0vrwsia5f4" "watchplay/480:0" "voice/salawat" "voice/qiyam"
+# how the screen name reaches the app: three ways of sending it
+graw() { adb shell am force-stop $P; timeout 40 adb shell am start -W -n $P/.MainActivity --ez shot true --es open "$1" > /dev/null; sleep 15; }
+gesc() { adb shell am force-stop $P; timeout 40 adb shell am start -W -n $P/.MainActivity --ez shot true --es open "\\$1" > /dev/null; sleep 15; }
+graw recitations; snap t_raw_recitations
+go recitations 15; snap t_quoted_recitations
+graw community; snap t_raw_community
+go "#prayer" 15; snap t_quoted_prayer
+gesc "#prayer"; snap t_esc_prayer
+gesc "#theme"; snap t_esc_theme
 setpref theme silver
-sweep silver home recitations prayer community mushaf adhkar drawer
-setpref theme ""
-setpref lang en
-sweep en home recitations prayer adhkar community drawer
-setpref lang ""
-timeout 60 adb logcat -d '*:E' | grep -i "bawazir\|AndroidRuntime\|FATAL" | grep -v "chromium\|cr_" | tail -60 > shots/errors.txt 2>&1 || true
-# the theme picker last: the emulator itself stopped there last time (its log streamed to live.log up to that moment)
-echo "== memory before the theme picker: $(adb shell cat /proc/meminfo | head -3 | tr -s ' ' | tr '\n' ' ')" >> shots/runs.txt
-sweep s theme "#theme"
-sleep 5; echo "== after: $(adb shell echo alive 2>&1)" >> shots/runs.txt
-adb shell dumpsys meminfo $P 2>/dev/null | head -30 > shots/meminfo.txt
+adb shell cat /data/data/$P/shared_prefs/badr.xml | tr -d '\r' | grep -oE '<string name="(theme|lang|onboarded)">[^<]*' > shots/prefs.txt
+graw home; snap t_silver_home
+adb shell cat /data/data/$P/shared_prefs/badr.xml | tr -d '\r' | grep -oE '<string name="(theme|lang|onboarded)">[^<]*' >> shots/prefs.txt
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
