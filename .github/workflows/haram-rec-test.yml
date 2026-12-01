@@ -15,7 +15,7 @@ jobs:
           yt-dlp --version
       - name: grab the Makkah live stream from mp3quran's live TV list (90 s)
         run: |
-          curl -s "https://mp3quran.net/api/v3/live-tv?language=ar" | tee live.txt | head -c 1500; echo
+          curl -sL "https://mp3quran.net/api/v3/live-tv?language=ar" | tee live.txt | head -c 1500; echo
           U=$(python3 -c "import json;d=json.load(open('live.txt'));l=d.get('livetv',d.get('live-tv',[]));print([x for x in l if 'مك' in x.get('name','') or 'قرآن' in x.get('name','')][0]['url'])" 2>/dev/null || true)
           echo "URL=$U"
           [ -n "$U" ] && timeout 150 ffmpeg -loglevel error -y -i "$U" -t 90 -c copy grab.ts; ls -la grab.ts || true
