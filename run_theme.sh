@@ -74,15 +74,15 @@ alive() { local t=$(date +%H:%M:%S); if timeout 15 adb shell echo ok >/dev/null 
 for v in new old; do
   setup $v.apk $v
   log "===== $v $GPU $(adb shell dumpsys package $P | grep -m1 versionName | tr -d '\r')"
-  # the adhan at its time, then stopped: its notice must stay (every notification listed)
-  adb shell "am broadcast -n $P/.prayer.AdhanReceiver --es kind adhan --es key maghrib --es name 'المغرب' --el at $(($(date +%s)*1000))" >/dev/null 2>&1; sleep 8
-  log "adhan sounding: $(adb shell dumpsys notification --noredact | tr -d '\r' | grep -oE 'android.title=String \([^)]*\)' | grep -v 'Serial\|Configure' | tr '\n' ' ')"
-  adb shell am startservice -n $P/.prayer.AdhanService -a bz.adhan.stop >/dev/null 2>&1; sleep 4
-  log "after stopping it: $(adb shell dumpsys notification --noredact | tr -d '\r' | grep -oE 'android.title=String \([^)]*\)' | grep -v 'Serial\|Configure' | tr '\n' ' ')"
-  # «اصنع مقطعًا»: two seconds, up to six minutes
-  adb logcat -c; go clipshort 10
-  for i in $(seq 1 36); do sleep 10; adb logcat -d -s BadrClip | grep -qE "export (done|failed)" && break; done
-  log "clip after $((i*10+10))s: $(adb logcat -d -s BadrClip:* TransformerInternal:* | tr -d '\r' | grep -vE '^-' | tail -4 | tr '\n' ' ')"
-  adb logcat -d | tr -d '\r' | grep -iE "transformer|ExportException|codec.*(error|fail)" | grep -v CCodecConfig | tail -12 >> shots/clip.txt
-  snap "clip_$v"; alive "after the clip"
+  for k in 1 2 3; do
+    adb logcat -c
+    adb shell "am broadcast -n $P/.prayer.AdhanReceiver --es kind adhan --es key maghrib --es name 'المغرب' --el at $(($(date +%s)*1000))" >/dev/null 2>&1; sleep 8
+    log "[$k] sounding: $(adb shell dumpsys notification --noredact | tr -d '\r' | grep -E 'NotificationRecord|android.title=' | grep -A1 bawazir | grep -oE 'id=[0-9]+|android.title=String \([^)]*\)' | tr '\n' ' ')"
+    log "    audio: $(adb shell dumpsys audio | grep -c 'state:started')"
+    adb shell am startservice -n $P/.prayer.AdhanService -a bz.adhan.stop >> shots/clip.txt 2>&1; sleep 4
+    log "    after stop: $(adb shell dumpsys notification --noredact | tr -d '\r' | grep -E 'NotificationRecord|android.title=' | grep -A1 bawazir | grep -oE 'id=[0-9]+|android.title=String \([^)]*\)' | tr '\n' ' ')"
+    adb logcat -d | tr -d '\r' | grep -iE "AdhanService|bawazir.*(Exception|FATAL)|AndroidRuntime|startService|not allowed" | tail -5 >> shots/clip.txt
+    adb shell cmd notification cancel_all 2>/dev/null; adb shell service call notification 1 >/dev/null 2>&1
+    adb shell am force-stop $P; sleep 2
+  done
 done
