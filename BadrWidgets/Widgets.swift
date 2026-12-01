@@ -37,7 +37,8 @@ enum WL {
     static var code: String { Shared.d.string(forKey: "w_lang") ?? "ar" }
     static var table: [String: String] { (Shared.d.dictionary(forKey: "w_tr") as? [String: String]) ?? [:] }
     static var rtl: Bool { ["ar", "ur", "fa"].contains(code) }
-    static var dir: LayoutDirection { rtl ? .rightToLeft : .leftToRight }
+    /// the widgets keep their right-to-left arrangement in every language (as Android's, which are drawn as pictures); only the words change
+    static var dir: LayoutDirection { .rightToLeft }
     static var locale: Locale { Locale(identifier: code) }
     static var ar: Bool { code == "ar" }
     /// digits as the language writes them (as the app's L.digits)
