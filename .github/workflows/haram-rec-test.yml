@@ -13,15 +13,14 @@ jobs:
           sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null
           pip install -q -U yt-dlp faster-whisper
           yt-dlp --version
-      - name: grab the Makkah live stream (90 s)
+      - name: grab the Makkah live stream from mp3quran's live TV list (90 s)
         run: |
-          set -x
-          URL="https://www.youtube.com/live/eC4LfEVxvKg"
-          yt-dlp -g -f "best[height<=480]/best" "$URL" > url.txt 2> err.txt || true
-          cat err.txt | tail -5; head -c 300 url.txt; echo
-          if [ -s url.txt ]; then timeout 150 ffmpeg -loglevel error -y -i "$(head -1 url.txt)" -t 90 -c copy grab.ts; ls -la grab.ts || true; fi
-          # also the channel's /live page
-          yt-dlp -g -f "best[height<=480]/best" "https://www.youtube.com/@SaudiQuranTv/live" > url2.txt 2> err2.txt || true; tail -3 err2.txt; head -c 200 url2.txt; echo
+          curl -s "https://mp3quran.net/api/v3/live-tv?language=ar" | tee live.txt | head -c 1500; echo
+          U=$(python3 -c "import json;d=json.load(open('live.txt'));l=d.get('livetv',d.get('live-tv',[]));print([x for x in l if 'مك' in x.get('name','') or 'قرآن' in x.get('name','')][0]['url'])" 2>/dev/null || true)
+          echo "URL=$U"
+          [ -n "$U" ] && timeout 150 ffmpeg -loglevel error -y -i "$U" -t 90 -c copy grab.ts; ls -la grab.ts || true
+          [ -f grab.ts ] && ffprobe -v error -show_entries stream=codec_type,codec_name,width,height -of compact grab.ts || true
+          [ -f grab.ts ] && ffmpeg -loglevel error -y -ss 30 -i grab.ts -frames:v 1 frame.jpg || true
       - name: listen (whisper)
         run: |
           if [ -f grab.ts ]; then ffmpeg -loglevel error -y -i grab.ts -ac 1 -ar 16000 a.wav; python3 - <<'PY'
@@ -33,4 +32,9 @@ jobs:
           fi
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: probe, path: "*.txt", if-no-files-found: ignore }
+        with:
+          name: probe
+          path: |
+            *.txt
+            frame.jpg
+          if-no-files-found: ignore
