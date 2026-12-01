@@ -580,7 +580,29 @@ async function onPostAction(btn, e) {
 }
 async function follow(handle, on, btn) {
   if (needLogin('سجّل الدخول لتتابع')) return;
-  try { const j = await api('c_follow', { form: { handle, on: on ? 1 : 0 } }); toast(on ? `تتابع @${handle} الآن` : `ألغيت متابعة @${handle}`); if (btn) { btn.dataset.on = on ? '1' : '0'; btn.className = on ? 'btn ghost cm-following' : 'btn gold'; btn.textContent = on ? 'تتابعه' : btn.dataset.back === '1' ? 'رد المتابعة' : 'متابعة'; } return j; } catch (e) { toast(msg(e)); }
+  try { const j = await api('c_follow', { form: { handle, on: on ? 1 : 0 } }); toast(on ? `تتابع @${handle} الآن` : `ألغيت متابعة @${handle}`); if (btn) { btn.dataset.on = on ? '1' : '0'; btn.className = on ? 'btn ghost cm-following' : 'btn gold'; btn.textContent = on ? 'تتابعه' : btn.dataset.back === '1' ? 'رد المتابعة' : 'متابعة'; } if (on && btn) showRelated(handle, btn); return j; } catch (e) { toast(msg(e)); }
+}
+/* «حسابات مقترحة» as on X: «×» closes one for good (a member: on the site; a visitor: on this device), and following
+   someone opens a few accounts like them right under them */
+const NOSUG = 'bz_nosug';
+const nosug = () => { try { return JSON.parse(localStorage.getItem(NOSUG) || '[]'); } catch { return []; } };
+const sugQuery = (q = {}) => (C.me ? q : { ...q, skip: nosug().join(',') });
+async function sugHide(handle) {
+  $$('[data-sugrow]').forEach(el => { if (el.dataset.sugrow === handle) el.remove(); });
+  $$('.cm-related, .cm-sugstrip').forEach(box => { if (!box.querySelector('[data-sugrow]')) box.remove(); });
+  if (C.me) { try { await api('c_suggest_hide', { form: { handle, on: 1 } }); } catch {} }
+  else { try { localStorage.setItem(NOSUG, JSON.stringify([...new Set([...nosug(), handle])].slice(-200))); } catch {} }
+}
+async function showRelated(handle, btn) {
+  let j; try { j = await api('c_suggest', { query: sugQuery({ for: handle }) }); } catch { return; }
+  $$('.cm-related').forEach(el => el.remove());
+  if (!j.people || !j.people.length) return;
+  const box = document.createElement('div');
+  box.className = 'cm-card cm-related'; box.dataset.related = handle;
+  box.innerHTML = `<h3><span>حسابات مقترحة</span><button class="icon-btn cm-sug-x" data-relclose aria-label="إغلاق">${icon('close')}</button></h3>${j.people.map(u => personRow(u, true)).join('')}`;
+  const prof = btn.closest('.cm-prof'), row = btn.closest('.cm-person, .cm-sugcard');
+  if (prof) prof.after(box); else if (row && row.closest('.cm-sugstrip')) row.closest('.cm-sugstrip').after(box); else if (row) row.after(box); else return;
+  box.querySelector('[data-relclose]').onclick = () => box.remove();
 }
 
 /* ------------------------------------------------------------------ the shell */
@@ -609,18 +631,25 @@ function shell(mainHtml, { title = '', back = false } = {}) {
 }
 async function fillAside() {
   const el = $('#cmAside'); if (!el) return;
-  let j; try { j = await api('c_suggest'); } catch { return; }
+  let j; try { j = await api('c_suggest', { query: sugQuery() }); } catch { return; }
   el.innerHTML = `<form class="cm-search-box" data-cm="searchform"><span>${icon('search')}</span><input name="q" placeholder="ابحث في المجتمع" aria-label="بحث"></form>
     ${j.tags.length ? `<div class="cm-card"><h3>الأكثر تداولًا هذا الأسبوع</h3>${j.tags.map(t => `<a class="cm-trend" href="${link('search/' + encodeURIComponent('#' + t.tag))}"><b>#${esc(t.tag)}</b><small>${AR(t.n)} منشور</small></a>`).join('')}</div>` : ''}
-    ${j.people.length ? `<div class="cm-card"><h3>حسابات قد تهمك</h3>${j.people.map(personRow).join('')}</div>` : ''}`;
+    ${j.people.length ? `<div class="cm-card"><h3>حسابات قد تهمك</h3>${j.people.map(u => personRow(u, true)).join('')}</div>` : ''}`;
+  fillStrip(j.people);
 }
-const personRow = u => `<div class="cm-person"><a href="${link('u/' + u.handle)}">${avatar(u, 'sm')}<span><b>${esc(u.name)}${badge(u)}</b><small><bdi dir="ltr">@${esc(u.handle)}</bdi>${u.followsMe ? ' <span class="cm-chip">يتابعك</span>' : ''}</small>${u.bio ? `<em>${esc(u.bio)}</em>` : ''}</span></a>${C.me && C.me.handle !== u.handle ? `<button class="${u.iFollow ? 'btn ghost cm-following' : 'btn gold'} sm" data-follow="${esc(u.handle)}" data-on="${u.iFollow ? 1 : 0}" data-back="${u.followsMe ? 1 : 0}">${u.iFollow ? 'تتابعه' : u.followsMe ? 'رد المتابعة' : 'متابعة'}</button>` : ''}</div>`;
+/** on a phone (the side column hidden): the suggested accounts as cards across the top of «لك», as on X */
+function fillStrip(people) {
+  const at = $('#cmSugStrip'); if (!at) return;
+  const list = (people || []).filter(u => !C.me || u.handle !== C.me.handle);
+  at.innerHTML = list.length ? `<div class="cm-sugstrip"><h3>حسابات مقترحة</h3><div class="cm-sugrow">${list.map(u => `<div class="cm-sugcard" data-sugrow="${esc(u.handle)}"><button class="icon-btn cm-sug-x" data-sughide="${esc(u.handle)}" aria-label="إخفاء هذا الاقتراح">${icon('close')}</button><a href="${link('u/' + u.handle)}">${avatar(u, 'lg')}<b>${esc(u.name)}${badge(u)}</b><small dir="ltr">@${esc(u.handle)}</small></a>${!C.me || C.me.handle !== u.handle ? `<button class="btn gold sm" data-follow="${esc(u.handle)}" data-on="0" data-back="${u.followsMe ? 1 : 0}">${u.followsMe ? 'رد المتابعة' : 'متابعة'}</button>` : ''}</div>`).join('')}</div></div>` : '';
+}
+const personRow = (u, sug = false) => `<div class="cm-person"${sug ? ` data-sugrow="${esc(u.handle)}"` : ''}><a href="${link('u/' + u.handle)}">${avatar(u, 'sm')}<span><b>${esc(u.name)}${badge(u)}</b><small><bdi dir="ltr">@${esc(u.handle)}</bdi>${u.followsMe ? ' <span class="cm-chip">يتابعك</span>' : ''}</small>${u.bio ? `<em>${esc(u.bio)}</em>` : ''}</span></a>${C.me && C.me.handle !== u.handle ? `<button class="${u.iFollow ? 'btn ghost cm-following' : 'btn gold'} sm" data-follow="${esc(u.handle)}" data-on="${u.iFollow ? 1 : 0}" data-back="${u.followsMe ? 1 : 0}">${u.iFollow ? 'تتابعه' : u.followsMe ? 'رد المتابعة' : 'متابعة'}</button>` : ''}${sug ? `<button class="icon-btn cm-sug-x" data-sughide="${esc(u.handle)}" aria-label="إخفاء هذا الاقتراح">${icon('close')}</button>` : ''}</div>`;
 
 /* ------------------------------------------------------------------ views */
 async function viewFeed(root) {
   C.view = 'feed'; C.root = root;
   const tabs = C.me ? `<div class="cm-tabs" role="tablist"><button role="tab" data-tab="all" aria-selected="${C.feedTab === 'all'}">لك</button><button role="tab" data-tab="following" aria-selected="${C.feedTab === 'following'}">المتابَعون</button></div>` : '';
-  root.innerHTML = shell(`${tabs}${C.me ? composerHtml({ id: 'cmTopC' }) : ''}<div id="cmFeedList" class="cm-list"></div><div class="cm-more-load" id="cmMoreLoad"></div>`, { title: 'المجتمع' });
+  root.innerHTML = shell(`${tabs}${C.me ? composerHtml({ id: 'cmTopC' }) : ''}${C.feedTab === 'all' || !C.me ? '<div id="cmSugStrip" class="cm-sugstrip-at"></div>' : ''}<div id="cmFeedList" class="cm-list"></div><div class="cm-more-load" id="cmMoreLoad"></div>`, { title: 'المجتمع' });
   if (C.me) bindComposer($('#cmTopC'), p => { prependToFeed(p); toast('تم النشر'); });
   $$('.cm-tabs [data-tab]', root).forEach(b => b.onclick = () => { C.feedTab = b.dataset.tab; viewFeed(root); });
   fillAside();
@@ -843,6 +872,8 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]');
   if (a && (a.dataset.act === 'ayahplay' || a.dataset.act === 'trackplay')) { onPostAction(a, e); return; }   // also in the composer preview
   if (a && a.closest('.cm-post') && !a.closest('.cm-c-att')) { onPostAction(a, e); return; }
+  const sx = e.target.closest('[data-sughide]');
+  if (sx) { e.preventDefault(); e.stopPropagation(); sugHide(sx.dataset.sughide); return; }
   const f = e.target.closest('[data-follow]');
   if (f) { e.preventDefault(); const on = f.dataset.on !== '1'; follow(f.dataset.follow, on, f); return; }
   const c = e.target.closest('[data-cm]');

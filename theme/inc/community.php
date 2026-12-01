@@ -301,7 +301,7 @@ function bzc_require_free(array $m): void { if ($u = bzc_limited($m)) bz_err('c_
 /** The viewer's relations, read once per request: whom they block / mute / restrict, and who blocks them. */
 function bzc_rel(?array $v): array {
     static $cache = [];
-    $o = ['block' => [], 'blockedBy' => [], 'mute' => [], 'restrict' => [], 'hide' => [], 'wall' => []];
+    $o = ['block' => [], 'blockedBy' => [], 'mute' => [], 'restrict' => [], 'nosug' => [], 'hide' => [], 'wall' => []];
     if (!$v) return $o;
     $id = (int)$v['id'];
     if (isset($cache[$id])) return $cache[$id];
@@ -1136,7 +1136,10 @@ function bz_api_c_suggest(): void {
     $vid = $v ? (int)$v['id'] : 0;
     $owners = bzc_owner_ids();
     $mine = $v ? array_map('intval', $wpdb->get_col($wpdb->prepare("SELECT followee FROM $f WHERE follower = %d", $vid)) ?: []) : [];
-    $skip = array_merge($mine, $vid ? [$vid] : [], $v ? bzc_rel($v)['hide'] : []);
+    // never: yourself, people you follow, hidden accounts, and those you closed with «×» (a visitor's own list comes with the ask)
+    $skip = array_merge($mine, $vid ? [$vid] : [], $v ? bzc_rel($v)['hide'] : [], $v ? bzc_rel($v)['nosug'] : [], bzc_skip_handles((string)bz_in('skip', '')));
+    $for = trim((string)bz_in('for', ''));
+    if ($for !== '') { bzc_suggest_related($v, $for, $skip, $mine); return; }
     $not = ' AND id NOT IN (' . bzc_ids_sql($skip) . ')';
     if (bzc_cfg()['suggest'] === 'classic') { bzc_suggest_out(bzc_suggest_classic($v, $owners, $mine, $skip)); }
     $score = []; $rows = [];
@@ -1168,6 +1171,61 @@ function bz_api_c_suggest(): void {
     $ids = array_slice(array_values(array_filter($ids, fn($i) => isset($rows[$i]))), 0, 10);
     $backSet = array_fill_keys($back, 1);
     bzc_suggest_out(array_map(fn($i) => bzc_pub_member($rows[$i], true) + ['iFollow' => false, 'followsMe' => isset($backSet[$i])], $ids));
+}
+/** a visitor's closed suggestions (handles, kept on the device): their ids */
+function bzc_skip_handles(string $csv): array {
+    global $wpdb;
+    $hs = array_slice(array_values(array_filter(array_map(fn($h) => strtolower(preg_replace('/[^A-Za-z0-9_.]/', '', ltrim(trim($h), '@'))), explode(',', $csv)))), 0, 200);
+    if (!$hs) return [];
+    return array_map('intval', $wpdb->get_col('SELECT id FROM ' . bzc_t('members') . " WHERE handle IN ('" . implode("','", array_map('esc_sql', $hs)) . "')") ?: []);
+}
+/**
+ * After following someone (as on X): accounts like them — followed by the people who follow them, the ones they follow,
+ * the ones who follow them — weighed with the usual signs (followers, posts, here lately). Up to six, never the same
+ * ones as above; topped up with the usual suggestions when they have too few around them.
+ */
+function bzc_suggest_related(?array $v, string $for, array $skip, array $mine): void {
+    global $wpdb;
+    $mt = bzc_t('members'); $f = bzc_t('follows');
+    $t = bzc_member_by_handle(ltrim($for, '@'));
+    if (!$t) bz_out(['ok' => true, 'people' => [], 'tags' => []]);
+    $tid = (int)$t['id']; $skip[] = $tid;
+    $score = []; $rows = [];
+    $take = function (array $rs, callable $pts) use (&$score, &$rows, $skip) {
+        foreach ($rs as $r) { $id = (int)$r['id']; if (in_array($id, $skip, true) || ($r['status'] ?? 'active') !== 'active') continue; $rows[$id] = $r; $score[$id] = ($score[$id] ?? 0) + $pts($r); }
+    };
+    $not = ' AND m.id NOT IN (' . bzc_ids_sql($skip) . ')';
+    // who follows them also follows…
+    $take($wpdb->get_results($wpdb->prepare("SELECT m.*, COUNT(*) n FROM $f a JOIN $f b ON b.follower = a.follower JOIN $mt m ON m.id = b.followee WHERE a.followee = %d AND m.status = 'active'$not GROUP BY m.id ORDER BY n DESC LIMIT 40", $tid), ARRAY_A) ?: [], fn($r) => 10 * min(6, (int)$r['n']));
+    // the ones they follow, and the ones who follow them
+    $take($wpdb->get_results($wpdb->prepare("SELECT m.* FROM $f x JOIN $mt m ON m.id = x.followee WHERE x.follower = %d AND m.status = 'active'$not LIMIT 60", $tid), ARRAY_A) ?: [], fn($r) => 16);
+    $take($wpdb->get_results($wpdb->prepare("SELECT m.* FROM $f x JOIN $mt m ON m.id = x.follower WHERE x.followee = %d AND m.status = 'active'$not ORDER BY m.followers DESC LIMIT 60", $tid), ARRAY_A) ?: [], fn($r) => 6);
+    $now = time();
+    foreach ($rows as $id => $r) {
+        $days = max(0, ($now - (int)$r['last_seen']) / DAY_IN_SECONDS);
+        $score[$id] += 5 * log(1 + (int)$r['followers']) + ((int)$r['posts'] > 0 ? 5 : 0) + max(0, 8 - $days / 4) + ((int)$r['verified'] > 0 || (string)$r['badges'] !== '' ? 6 : 0);
+    }
+    arsort($score);
+    $ids = array_slice(array_keys($score), 0, 6);
+    // too few around them: the usual ones (badged and active members), the most followed first
+    if (count($ids) < 3) {
+        $more = $wpdb->get_results("SELECT * FROM $mt m WHERE m.status = 'active' AND (m.posts > 0 OR m.verified > 0 OR m.badges <> '')$not AND m.id NOT IN (" . bzc_ids_sql(array_merge($ids, [0])) . ") ORDER BY m.verified DESC, m.followers DESC, m.last_seen DESC LIMIT " . (6 - count($ids)), ARRAY_A) ?: [];
+        foreach ($more as $r) { $rows[(int)$r['id']] = $r; $ids[] = (int)$r['id']; }
+    }
+    $back = $v ? array_fill_keys(array_map('intval', $wpdb->get_col($wpdb->prepare("SELECT follower FROM $f WHERE followee = %d", (int)$v['id'])) ?: []), 1) : [];
+    bz_out(['ok' => true, 'for' => $t['handle'], 'people' => array_map(fn($i) => bzc_pub_member($rows[$i], true) + ['iFollow' => false, 'followsMe' => isset($back[$i])], $ids), 'tags' => []]);
+}
+/** «×» on a suggested account: not suggested to this member again (undone with on=0) */
+function bz_api_c_suggest_hide(): void {
+    global $wpdb;
+    $m = bzc_require();
+    bzc_rate('sughide|' . $m['id'], 300, HOUR_IN_SECONDS);
+    $o = bzc_member_by_handle(ltrim((string)bz_in('handle', ''), '@'));
+    if (!$o || (int)$o['id'] === (int)$m['id']) bz_err('not_found', 404);
+    $R = bzc_t('rel');
+    if (bz_in('on', '1') === '1') $wpdb->query($wpdb->prepare("INSERT IGNORE INTO $R (member_id, target_id, kind, created) VALUES (%d, %d, 'nosug', %d)", $m['id'], $o['id'], time()));
+    else $wpdb->delete($R, ['member_id' => $m['id'], 'target_id' => $o['id'], 'kind' => 'nosug']);
+    bz_out(['ok' => true]);
 }
 /**
  * The earlier «حسابات مقترحة» (chosen in the dashboard: المجتمع ← ترتيب الحسابات المقترحة ← الترتيب السابق): first the owner;
