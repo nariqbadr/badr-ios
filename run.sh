@@ -52,7 +52,7 @@ setup() {
   setpref onboarded 1; setpref lang ar; setlong lat 4629159534621622691; setlong lng 4629503834813135166
   U=$(adb shell stat -c %u /data/data/$P | tr -d "\r"); adb shell "mkdir -p /data/data/$P/no_backup && touch /data/data/$P/no_backup/onboarded && chown -R $U:$U /data/data/$P/no_backup && restorecon -R /data/data/$P/no_backup"
 }
-go() { adb shell am force-stop $P; timeout 40 adb shell am start -W -n $P/.MainActivity --ez shot true --es open "$1" > /dev/null; sleep ${2:-14}; }
+go() { adb shell am force-stop $P; timeout 40 adb shell "am start -W -n $P/.MainActivity --ez shot true --es open '$1'" > /dev/null; sleep ${2:-14}; }
 setjson() { # $1 key $2 json
   adb shell am force-stop $P
   adb pull /data/data/$P/shared_prefs/badr.xml /tmp/b.xml >/dev/null 2>&1
@@ -99,25 +99,22 @@ setup new.apk new
 echo "== $(adb shell dumpsys package $P | grep -m1 versionName | tr -d '\r')" >> shots/maker.txt
 mk nisa82_yasser "4|82|82|night|fade|ياسر" makervideo 300
 mk nur_emerald_img "24|35|36|emerald|fade|بدر التركي" makerimage 60
-dump() { timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb pull /sdcard/ui.xml shots/$1.xml >/dev/null 2>&1; cp shots/$1.xml /tmp/ui.xml 2>/dev/null; }
-center() { python3 - "$1" "$2" <<'PY2'
-import re,sys
-x=open(sys.argv[1],encoding='utf-8').read()
-for m in re.finditer(r'<node [^>]*>', x):
-    n=m.group(0)
-    if re.search(sys.argv[2], n):
-        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-        if b:
-            a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
-PY2
+adb logcat -c
+sweep() { # $1 prefix $2.. keys
+  local pre=$1; shift
+  for k in "$@"; do
+    go "$k" 15; n=$(echo "$k" | tr -c 'a-zA-Z0-9' '_'); snap "${pre}_$n"
+    if ! adb shell pidof $P >/dev/null; then echo "$pre $k DIED" >> shots/runs.txt; else echo "$pre $k ok audio=$(playing)" >> shots/runs.txt; fi
+  done
 }
-go home 25; snap home
-for k in recitations watch player kahf readtrack prayer adhkar community heldsheet drawer widgets whatsnew friday fadail quranSearch search reciter "#theme" "#prayer" "#qibla" wird makerimage clip "mushafplay/track-mx0vrwsia5f4" "watchplay/480:0"; do
-  go "$k" 16; n=$(echo "$k" | tr -c 'a-zA-Z0-9' '_'); snap "s_$n"
-  if ! adb shell pidof $P >/dev/null; then echo "$k DIED" >> shots/runs.txt; else echo "$k ok" >> shots/runs.txt; fi
-done
+sweep s home recitations reciter watch player play kahf readtrack quran mushaf mushafPage quranSearch search prayer prayerSettings adhkar fadail friday fiqh \
+  community heldsheet drawer widgets whatsnew library live timeline about imams intro fonts clipfonts clip theme "#theme" "#prayer" "#qibla" "#wird" "#lang" \
+  "#name" "#notices" "#ambient" wird makerimage "mushafplay/track-mx0vrwsia5f4" "watchplay/480:0" "voice/salawat" "voice/qiyam"
 setpref theme silver
-go community 16; snap s_community_silver
-go recitations 16; snap s_recs_silver
-timeout 60 adb logcat -d '*:E' | grep -i "bawazir\|AndroidRuntime\|FATAL" | tail -60 > shots/errors.txt 2>&1 || true
+sweep silver home recitations prayer community mushaf adhkar drawer "#theme"
+setpref theme ""
+setpref lang en
+sweep en home recitations prayer adhkar community drawer
+setpref lang ""
+timeout 60 adb logcat -d '*:E' | grep -i "bawazir\|AndroidRuntime\|FATAL" | grep -v "chromium\|cr_" | tail -60 > shots/errors.txt 2>&1 || true
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
