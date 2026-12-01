@@ -48,7 +48,12 @@ final class AutoTr: ObservableObject {
 struct AutoTrHost: ViewModifier {
     func body(content: Content) -> some View {
         #if canImport(Translation)
+        #if targetEnvironment(simulator)
+        // the simulator has no translator (it puts up a sheet saying so over every screen)
+        content
+        #else
         if #available(iOS 18.0, *) { content.modifier(AutoTrRunner()) } else { content }
+        #endif
         #else
         content
         #endif

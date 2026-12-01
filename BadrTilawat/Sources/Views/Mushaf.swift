@@ -171,7 +171,7 @@ struct MushafView: View {
             }.padding(.horizontal, 12).padding(.vertical, 2)
             if ma.current > 0 {
                 let (ps, pa) = MushafData.sa(ma.current)
-                HStack { Text("\(Quran.surahs[ps - 1]) · \(pa.ar)").font(F.amiri(17)).foregroundStyle(c.gold); Spacer(); Chip(text: nil, icon: "close") { ma.stop() } }.padding(.horizontal, 14).padding(.vertical, 2)
+                HStack { Text("\(Wird.surahName(Quran.surahs[ps - 1])) · \(pa.ar)").font(F.amiri(17)).foregroundStyle(c.gold); Spacer(); Chip(text: nil, icon: "close") { ma.stop() } }.padding(.horizontal, 14).padding(.vertical, 2)
             }
             if !marks.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -286,7 +286,7 @@ struct MushafPage: View {
         let open = pg <= 2
         VStack(spacing: 0) {
             HStack {
-                Text(Quran.surahs[fs - 1]).font(F.amiri(15)).foregroundStyle(c.gold)
+                Text(Wird.surahName(Quran.surahs[fs - 1])).font(F.amiri(15)).foregroundStyle(c.gold)
                 Spacer()
                 Text(tr("الجزء {0} · الحزب {1}", MushafData.juzOf(fg).ar, MushafData.hizbOf(fg).ar)).font(F.plex(11)).foregroundStyle(c.muted)
             }.padding(.bottom, 4)
@@ -514,7 +514,7 @@ struct PageTafsirSheet: View {
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
                         Panel(pad: 14, lattice: false) {
                             Text(orn(r.2)).font(.custom(MushafData.font, size: 19)).foregroundStyle(c.text).lineSpacing(12)
-                            Text("\(Quran.surahs[r.0 - 1]) \(r.1.ar)").font(F.plex(12.5, .medium)).foregroundStyle(c.gold)
+                            Text("\(Wird.surahName(Quran.surahs[r.0 - 1])) \(r.1.ar)").font(F.plex(12.5, .medium)).foregroundStyle(c.gold)
                             Text(r.3).font(!ed.hasPrefix("ar.") ? F.plex(16) : F.amiri(17, bold: false)).foregroundStyle(c.text).lineSpacing(8).padding(.top, 6)
                                 .environment(\.layoutDirection, !ed.hasPrefix("ar.") ? (["ur.jalandhry", "fa.khorramdel"].contains(ed) ? .rightToLeft : .leftToRight) : .rightToLeft).frame(maxWidth: .infinity, alignment: .leading)
                         }.padding(.horizontal, 20).padding(.vertical, 5)

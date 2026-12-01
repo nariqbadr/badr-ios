@@ -85,7 +85,8 @@ struct Ico: View {
     var body: some View {
         // left-to-right languages: the back arrow points the other way
         // drawn for Arabic (right to left): the left-to-right languages see the arrows and the chevrons turned
-        let flip = ["arrow.right": "arrow.left", "arrow.left": "arrow.right", "chevron.right": "chevron.left", "chevron.left": "chevron.right"]
+        // (the chevrons are the site's own, and SiteIcon turns those itself: turned here too, they came back pointing the Arabic way)
+        let flip = ["arrow.right": "arrow.left", "arrow.left": "arrow.right"]
         let name = L.rtl ? self.name : (flip[self.name] ?? self.name)
         let n = SiteIcons.data[name] != nil ? name : (Ico.alias[name] ?? name)
         if SiteIcons.data[n] != nil { SiteIcon(name: n, size: size, color: color) }
@@ -242,7 +243,7 @@ struct GoldButton: View {
     @Environment(\.pal) private var c
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) { if let icon { Ico(name: icon, size: 20, color: c.onGold) }; Text(title).font(F.plex(15, .bold)).foregroundStyle(c.onGold).lineLimit(1) }
+            HStack(spacing: 8) { if let icon { Ico(name: icon, size: 20, color: c.onGold) }; Text(title).font(F.plex(15, .bold)).foregroundStyle(c.onGold).lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.center) }
                 .padding(.horizontal, 20).padding(.vertical, 12).frame(minHeight: 48)
                 .background(Capsule().fill(c.goldBrush)).shadow(color: c.gold.opacity(0.45), radius: 8, y: 3)
         }.buttonStyle(Press())
@@ -253,7 +254,7 @@ struct GhostButton: View {
     @Environment(\.pal) private var c
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) { if let icon { Ico(name: icon, size: 20, color: c.gold) }; Text(title).font(F.plex(15, .semibold)).foregroundStyle(c.text).lineLimit(1) }
+            HStack(spacing: 8) { if let icon { Ico(name: icon, size: 20, color: c.gold) }; Text(title).font(F.plex(15, .semibold)).foregroundStyle(c.text).lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.center) }
                 .padding(.horizontal, 18).padding(.vertical, 12).frame(minHeight: 48)
                 .background(Capsule().fill(c.surface.opacity(0.55))).overlay(Capsule().stroke(c.line, lineWidth: 1))
         }.buttonStyle(Press())

@@ -22,7 +22,9 @@ enum Wird {
     static var range: (Int, Int) { (next, min(604, next + pages - 1)) }
     static func juzOf(_ p: Int) -> Int { p < 22 ? 1 : min(30, (p - 2) / 20 + 1) }
     static func surahOfPage(_ p: Int) -> Int { (Quran.surahPage.lastIndex { $0 <= p } ?? 0) + 1 }
-    static var text: String { let (f, t) = range; return (f == t ? tr("صفحة {0}", f.ar) : tr("من صفحة {0} إلى {1}", f.ar, t.ar)) + " — \(Quran.surahs[surahOfPage(f) - 1])" }
+    static var text: String { let (f, t) = range; return (f == t ? tr("صفحة {0}", f.ar) : tr("من صفحة {0} إلى {1}", f.ar, t.ar)) + " — " + surahName(Quran.surahs[surahOfPage(f) - 1]) }
+    /// a surah's own name in the app's language (Al-Fajr, not the prayer «Fajr»)
+    static func surahName(_ n: String) -> String { L.ar ? n : (L.table["surah:" + n] ?? L.t(n)) }
     static var percent: Int { (next - 1) * 100 / 604 }
 
     private static func put(_ kv: [(String, String)]) { kv.forEach { s.set($0.0, $0.1) }; s.objectWillChange.send(); Prayers.shared.schedule(); WidgetBridge.wird() }
@@ -90,7 +92,7 @@ struct WirdSheet: View {
                 }
                 Text(tr("مقدار الورد كل يوم")).font(F.plex(15, .bold)).padding(.top, 8)
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) { ForEach(Wird.amounts, id: \.0) { n, l in Pill(title: n == 1 ? l : tr("{0} · {1} ص", l, n.ar), on: Wird.pages == n) { Wird.setPages(n) } } }
+                    HStack(spacing: 6) { ForEach(Wird.amounts, id: \.0) { n, l in Pill(title: n == 1 ? tr(l) : tr("{0} · {1} ص", l, n.ar), on: Wird.pages == n) { Wird.setPages(n) } } }
                 }
                 Text(tr("التذكير")).font(F.plex(15, .bold)).padding(.top, 8)
                 Toggle(isOn: Binding(get: { Wird.on && Wird.remind }, set: { v in

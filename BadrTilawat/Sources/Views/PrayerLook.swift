@@ -268,8 +268,9 @@ struct MiniSeg: View {
                 Button { pick(k) } label: {
                     HStack(spacing: 4) {
                         SiteIcon(name: ic, size: 14, color: on ? c.gold2 : c.faint.mix(c.muted, 0.5))
-                        Text(label).font(F.plex(12, on ? .semibold : .medium)).foregroundStyle(on ? c.text : c.faint.mix(c.muted, 0.5)).lineLimit(1)
-                    }.frame(width: 60, height: 32)
+                        Text(label).font(F.plex(12, on ? .semibold : .medium)).foregroundStyle(on ? c.text : c.faint.mix(c.muted, 0.5)).lineLimit(1).minimumScaleFactor(0.8)
+                    // each as wide as its word needs (60 at the least): «Notification», «Уведомление» whole (as on Android)
+                    }.padding(.horizontal, 4).frame(minWidth: 60, maxWidth: 116).frame(height: 32).fixedSize(horizontal: true, vertical: false)
                     .background(RoundedRectangle(cornerRadius: 9).fill(on ? c.surface3.mix(c.gold, 0.08) : .clear))
                     .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(on ? c.gold.opacity(0.28) : .clear))
                 }.buttonStyle(.plain).disabled(!enabled)

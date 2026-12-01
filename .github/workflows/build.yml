@@ -92,6 +92,13 @@ jobs:
               SIMCTL_CHILD_BZ_LANG=$lg SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_ROUTE=wird T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
               shot "$lg-wird" 12
             done
+            # the screens that were cut or turned in the longer languages
+            for lg in en fr ru ur; do
+              for r in home recitations reciter prayerSettings drawer about quran surah adhkar; do
+                SIMCTL_CHILD_BZ_LANG=$lg SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_ROUTE=$r T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+                shot "V-$lg-$r" 12
+              done
+            done
             exit 0
           fi
           # [langs]: every language, the same screens (the ayah numbers in the mushaf at pages 1 and 50 among them), then stop
