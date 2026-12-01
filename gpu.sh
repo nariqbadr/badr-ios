@@ -9,7 +9,7 @@ run() { # $1 label $2 extra extras $3 max seconds
   t=0; while [ $t -lt $3 ]; do sleep 15; t=$((t+15)); adb logcat -d -s BZMK | grep -qE "video done|video failed" && break; done
   adb exec-out screencap -p > "shots/$1.png"
   echo "===== $1 after ${t}s" >> shots/gpu.txt
-  adb logcat -d -s BZMK:* | grep -E "start|audio|frame [0-9]+/|done|failed|unavailable|W BZMK" | grep -vE "frame [0-9]*[1-9]0/" | tail -30 >> shots/gpu.txt
+  adb logcat -d -s BZMK:* | grep -E "start|audio|frame [0-9]+/|done|failed|unavailable|W BZMK" | tail -8 >> shots/gpu.txt
 }
 run gpu "" 1500
 run cpu "--ez mkcpu true" 300
