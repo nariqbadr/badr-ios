@@ -424,7 +424,7 @@ struct FeedView: View {
             // following one of them: the accounts like it, right under (as on X), «×» on each and on the whole box
             if let l = related?.1.filter({ !hidden.contains($0.handle) }), !l.isEmpty {
                 RelatedPanel(people: l, onClose: { withAnimation { related = nil } }, onHide: { m in hidden.insert(m.handle); Task { await cm.hideSuggestion(m.handle) } }) { m in
-                    Task { let x = (try? await cm.suggest(for: m.handle))?.people ?? []; withAnimation(.easeOut(duration: 0.25)) { related = (m.handle, x) } }
+                    Task { let x = (try? await cm.suggest(for: m.handle, shown: (sug?.people ?? []).map(\.handle)))?.people ?? []; withAnimation(.easeOut(duration: 0.25)) { related = (m.handle, x) } }
                 }.padding(.horizontal, 12).padding(.vertical, 6).transition(.opacity.combined(with: .move(edge: .top)))
             }
             Rectangle().fill(c.lineSoft).frame(height: 1)
@@ -432,7 +432,7 @@ struct FeedView: View {
         .task {
             sug = try? await cm.suggest()
             // tests: the box of accounts like the first suggested one, as after following it (nothing followed)
-            if ProcessInfo.processInfo.environment["BZ_CMREL"] == "1", let p = sug?.people.first { related = (p.handle, (try? await cm.suggest(for: p.handle))?.people ?? []) }
+            if ProcessInfo.processInfo.environment["BZ_CMREL"] == "1", let p = sug?.people.first { related = (p.handle, (try? await cm.suggest(for: p.handle, shown: (sug?.people ?? []).map(\.handle)))?.people ?? []) }
         }
         // not signed in as far as the app knows (a missed check at launch): ask the site again
         .task { if cm.me == nil { await cm.loadMe() } }
@@ -447,7 +447,7 @@ struct FeedView: View {
             if !shown.isEmpty {
                 Text(tr("حسابات مقترحة")).font(F.plex(14, .semibold)).foregroundStyle(c.gold)
                 SugCards(people: shown, onHide: { m in hidden.insert(m.handle); Task { await cm.hideSuggestion(m.handle) } }) { m in
-                    Task { let l = (try? await cm.suggest(for: m.handle))?.people ?? []; withAnimation(.easeOut(duration: 0.25)) { related = (m.handle, l) } }
+                    Task { let l = (try? await cm.suggest(for: m.handle, shown: shown.map(\.handle)))?.people ?? []; withAnimation(.easeOut(duration: 0.25)) { related = (m.handle, l) } }
                 }.padding(.top, 8)
             }
         }.padding(.horizontal, 12).padding(.vertical, 6)

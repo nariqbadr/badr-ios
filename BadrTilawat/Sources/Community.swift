@@ -217,10 +217,13 @@ final class Community: ObservableObject {
     func search(_ q: String, before: Int) async throws -> Page { page(try await api("c_search", query: ["q": q, "before": "\(before)"])) }
     func notifs() async throws -> [Notif] { let l = try await api("c_notifs", query: ["mark": "1"])["items"].array.map(Notif.init); unread = 0; return l }
     /// «حسابات مقترحة» (as on X); forHandle: the accounts like the one just followed. A visitor's «×» are kept on the phone and sent along.
-    func suggest(for forHandle: String? = nil) async throws -> (people: [Member], tags: [(String, Int)]) {
+    func suggest(for forHandle: String? = nil, shown: [String] = []) async throws -> (people: [Member], tags: [(String, Int)]) {
         var q: [String: String] = [:]
         if let forHandle { q["for"] = forHandle }
-        if me == nil, !nosugLocal.isEmpty { q["skip"] = nosugLocal.joined(separator: ",") }
+        // a visitor's closed ones, and the ones already on screen (not shown twice)
+        var sk = (me == nil ? nosugLocal : []) + shown.filter { $0 != forHandle }
+        sk = sk.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        if !sk.isEmpty { q["skip"] = sk.joined(separator: ",") }
         let j = try await api("c_suggest", query: q); return (j["people"].array.map(Member.init), j["tags"].array.map { ($0["tag"].str, $0["n"].int) })
     }
     private var nosugLocal: [String] { (UserDefaults.standard.string(forKey: "nosug") ?? "").split(separator: ",").map(String.init) }
