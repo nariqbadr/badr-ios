@@ -42,6 +42,8 @@ final class Lang: ObservableObject {
         UserDefaults.standard.set(c, forKey: "lang")
         table = Lang.load(c); L.code = c; L.table = table
         code = c
+        // the widgets follow (their words, their direction, the names of the prayers and the surahs)
+        Task { @MainActor in WidgetBridge.refreshAll() }
     }
     var rtl: Bool { L.rtl }
     var direction: LayoutDirection { rtl ? .rightToLeft : .leftToRight }
@@ -57,6 +59,11 @@ enum L {
     static var ar: Bool { code == "ar" }
     static var locale: Locale { Locale(identifier: code == "ar" ? "ar" : code) }
     static func t(_ s: String) -> String { table[s] ?? s }
+    /// «ص» / «م» in Arabic; the language's own AM / PM otherwise (not tr: «ص» is also the name of a surah, «Sad»)
+    static func ampm(_ am: Bool) -> String {
+        if code == "ar" { return am ? "ص" : "م" }
+        let f = DateFormatter(); f.locale = locale; return am ? f.amSymbol : f.pmSymbol
+    }
     /// Digits as this language writes them.
     static func digits(_ s: String) -> String {
         let to: [Character]

@@ -5,8 +5,8 @@ import AppIntents
 // MARK: - the day: hijri date, the weekday drawn long, Ramadan
 
 enum Hj {
-    static let ar = Locale(identifier: "ar")
-    static let cal: Calendar = { var c = Calendar(identifier: .islamicUmmAlQura); c.locale = Locale(identifier: "ar"); return c }()
+    static var ar: Locale { WL.locale }
+    static var cal: Calendar { var c = Calendar(identifier: .islamicUmmAlQura); c.locale = WL.locale; return c }
     static func day(_ d: Date) -> Int { cal.component(.day, from: d) }
     /// the year as plain digits («1448»: inside Text("…") an Int was written «1,448»)
     static func year(_ d: Date) -> String { String(cal.component(.year, from: d)) }
@@ -16,12 +16,15 @@ enum Hj {
     /// «الثلاثـــــاء»: the weekday with a long kashida, as calligraphers write it
     static func long(_ d: Date) -> String {
         let w = weekday(d)
+        guard WL.ar else { return w }
         let m = ["الأحد": "الأحـــــد", "الاثنين": "الاثنيـــــن", "الثلاثاء": "الثلاثـــــاء", "الأربعاء": "الأربعـــــاء", "الخميس": "الخميـــــس", "الجمعة": "الجمعـــــة", "السبت": "السبـــــت"]
         return m[w] ?? w
     }
     static func latin(_ s: String) -> String { String(s.unicodeScalars.map { u -> Character in (0x660...0x669).contains(u.value) ? Character(UnicodeScalar(u.value - 0x660 + 48)!) : Character(u) }) }
     /// «٧ جمادى الآخرة ١٤٤٨»
     static func full(_ d: Date) -> String { "\(day(d)) \(month(d)) \(year(d))" }
+    /// «١٤٤٨ هـ» / «1448 AH»
+    static func ah(_ s: String) -> String { T("{0} هـ", s) }
 
     enum Season { case before(days: Int, frac: Double), ramadan(day: Int), eid(day: Int) }
     /// days left to 1 Ramadan; the day of Ramadan; the days of Eid al-Fitr
@@ -44,12 +47,12 @@ enum Hj {
     static func ramadanStart(_ now: Date) -> Date { cal.nextDate(after: now, matching: DateComponents(month: 9, day: 1), matchingPolicy: .nextTime) ?? now }
     /// «8 فبراير 2027»
     static func gregFull(_ d: Date) -> String { let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = ar; f.dateFormat = "d MMMM y"; return latin(f.string(from: d)) }
-    static func daysText(_ n: Int) -> String { n == 1 ? "يوم واحد" : n == 2 ? "يومان" : (3...10).contains(n) ? "\(n) أيام" : "\(n) يومًا" }
+    static func daysText(_ n: Int) -> String { n == 1 ? T("يوم واحد") : n == 2 ? T("يومان") : (3...10).contains(n) ? T("{0} أيام", n) : T("{0} يومًا", n) }
 }
 
 /// Arabic with numbers set right to left: on the lock screen the widget's own direction did not reach the text, and
 /// «السبت · 18 جمادى الآخرة» came out «جمادى الآخرة 18 · السبت», «رمضان بعد 72 يومًا» as «72 يومًا رمضان بعد»
-func rtl(_ s: String) -> String { "\u{202B}\(s)\u{202C}" }
+func rtl(_ s: String) -> String { WL.rtl ? "\u{202B}\(s)\u{202C}" : "\u{202A}\(s)\u{202C}" }
 
 /// The prayer times the app shared, seen from one moment.
 struct PDay {
@@ -68,7 +71,7 @@ struct PDay {
     }
     var empty: Bool { all.isEmpty }
     static func hm(_ t: Double) -> String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "h:mm"; return f.string(from: Date(timeIntervalSince1970: t)) }
-    static func ampm(_ t: Double) -> String { Calendar.current.component(.hour, from: Date(timeIntervalSince1970: t)) < 12 ? "ص" : "م" }
+    static func ampm(_ t: Double) -> String { WL.ampm(Calendar.current.component(.hour, from: Date(timeIntervalSince1970: t)) < 12) }
     /// entries: now, each prayer ahead (the next one moves on), and midnight (the date changes)
     static func dates(_ now: Date, extra: [Date] = []) -> [Date] {
         let all = Shared.read("w_prayers", [Shared.Prayer].self) ?? []
@@ -134,7 +137,7 @@ struct DayWidgetView: View {
             case .systemSmall: DaySmall(e: e)
             case .systemLarge: DayLarge(e: e)
             case .accessoryRectangular: DayRect(e: e)
-            case .accessoryInline: Text(rtl("\(Hj.full(e.date)) هـ"))
+            case .accessoryInline: Text(rtl(Hj.ah(Hj.full(e.date))))
             default:
                 switch e.style {
                 case .row: PrayerRow(at: e.date, p: e.pal, hijri: true)
@@ -144,7 +147,7 @@ struct DayWidgetView: View {
             }
         }
         .modifier(DayBg(p: e.pal, acc: [.accessoryRectangular, .accessoryInline, .accessoryCircular].contains(fam)))
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, WL.dir)
         .widgetURL(URL(string: "badr://prayer"))
     }
 }
@@ -164,12 +167,12 @@ struct PrayerRow: View {
         VStack(spacing: 0) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("الصلاة القادمة" + (d.place.isEmpty ? "" : " · \(d.place)")).font(plex(11)).foregroundStyle(p.muted).lineLimit(1)
+                    Text(T("الصلاة القادمة") + (d.place.isEmpty ? "" : " · \(d.place)")).font(plex(11)).foregroundStyle(p.muted).lineLimit(1)
                     Text(d.next?.name ?? "—").font(plex(24, .bold)).foregroundStyle(p.text)
                 }
                 Spacer(minLength: 6)
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(hijri ? Hj.full(at) : "متبقٍ").font(plex(11, .semibold)).foregroundStyle(p.gold).lineLimit(1)
+                    Text(hijri ? Hj.full(at) : T("متبقٍ")).font(plex(11, .semibold)).foregroundStyle(p.gold).lineLimit(1)
                     if let n = d.next { Countdown(to: n.at, font: plex(24, .bold), color: p.text).multilineTextAlignment(.trailing) }
                 }
             }
@@ -185,7 +188,7 @@ struct PrayerRow: View {
                     .background(RoundedRectangle(cornerRadius: 12).fill(on ? p.surface : .clear))
                 }
             }
-            if d.empty { Text("افتح التطبيق مرة لتظهر المواقيت").font(plex(11)).foregroundStyle(p.muted) }
+            if d.empty { Text(T("افتح التطبيق مرة لتظهر المواقيت")).font(plex(11)).foregroundStyle(p.muted) }
         }
     }
 }
@@ -199,7 +202,7 @@ struct DayCallig: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Hj.long(e.date)).font(amiri(30)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.6)
                 Text("\(Hj.day(e.date)) \(Hj.month(e.date))").font(plex(13, .semibold)).foregroundStyle(p.gold)
-                Text("\(Hj.year(e.date)) هـ · \(Hj.greg(e.date))").font(plex(10.5)).foregroundStyle(p.muted)
+                Text(Hj.ah(Hj.year(e.date)) + " · " + Hj.greg(e.date)).font(plex(10.5)).foregroundStyle(p.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Rectangle().fill(p.muted.opacity(0.3)).frame(width: 0.5)
@@ -321,8 +324,8 @@ struct DayLarge: View {
             Rectangle().fill(p.muted.opacity(0.3)).frame(height: 0.5)
             HStack {
                 if let n = d.night {
-                    Stat(t: "منتصف الليل", v: PDay.hm(n.mid), p: p); Spacer()
-                    Stat(t: "الثلث الأخير", v: PDay.hm(n.third), p: p); Spacer()
+                    Stat(t: T("منتصف الليل"), v: PDay.hm(n.mid), p: p); Spacer()
+                    Stat(t: T("الثلث الأخير"), v: PDay.hm(n.third), p: p); Spacer()
                 }
                 Stat(t: seasonTitle(e.date), v: seasonValue(e.date), p: p)
             }
@@ -333,8 +336,8 @@ private struct Stat: View {
     let t: String, v: String, p: WPal
     var body: some View { VStack(spacing: 1) { Text(t).font(plex(10.5)).foregroundStyle(p.muted); Text(v).font(plex(14, .bold)).foregroundStyle(p.text) } }
 }
-func seasonTitle(_ d: Date) -> String { switch Hj.season(d) { case .before: return "رمضان بعد"; case .ramadan: return "رمضان"; case .eid: return "عيد الفطر" } }
-func seasonValue(_ d: Date) -> String { switch Hj.season(d) { case .before(let n, _): return Hj.daysText(n); case .ramadan(let n): return "اليوم \(n)"; case .eid: return "مبارك" } }
+func seasonTitle(_ d: Date) -> String { switch Hj.season(d) { case .before: return T("رمضان بعد"); case .ramadan: return T("رمضان"); case .eid: return T("عيد الفطر") } }
+func seasonValue(_ d: Date) -> String { switch Hj.season(d) { case .before(let n, _): return Hj.daysText(n); case .ramadan(let n): return T("اليوم {0}", n); case .eid: return T("مبارك") } }
 
 /// lock screen: the weekday and the hijri date, then Ramadan
 struct DayRect: View {
@@ -342,7 +345,7 @@ struct DayRect: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(rtl("\(Hj.weekday(e.date)) · \(Hj.day(e.date)) \(Hj.month(e.date))")).font(amiri(17)).lineLimit(1).minimumScaleFactor(0.7)
-            Text(rtl("\(Hj.year(e.date)) هـ · \(Hj.greg(e.date))")).font(plex(12)).opacity(0.75)
+            Text(rtl(Hj.ah(Hj.year(e.date)) + " · " + Hj.greg(e.date))).font(plex(12)).opacity(0.75)
             Text(rtl("\(seasonTitle(e.date)) \(seasonValue(e.date))")).font(plex(12, .semibold)).lineLimit(1)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -351,7 +354,7 @@ struct DayRect: View {
 struct DayWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "day", intent: DayIntent.self, provider: DayProvider()) { DayWidgetView(e: $0) }
-            .configurationDisplayName("التاريخ ومواقيت الصلاة").description("التاريخ الهجري ومواقيت الصلاة والعدّ التنازلي — صغير ومتوسط وكبير، وعلى شاشة القفل")
+            .configurationDisplayName(T("التاريخ ومواقيت الصلاة")).description(T("التاريخ الهجري ومواقيت الصلاة والعدّ التنازلي — صغير ومتوسط وكبير، وعلى شاشة القفل"))
             .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -369,14 +372,14 @@ struct DayStyleProvider: AppIntentTimelineProvider {
 struct DayCalligWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "dayCallig", intent: ColorIntent.self, provider: DayStyleProvider(style: .callig)) { DayWidgetView(e: $0) }
-            .configurationDisplayName("اليوم بالخط ومواقيت الصلاة").description("اسم اليوم بالخط مع التاريخ الهجري، ومواقيت الصلاة")
+            .configurationDisplayName(T("اليوم بالخط ومواقيت الصلاة")).description(T("اسم اليوم بالخط مع التاريخ الهجري، ومواقيت الصلاة"))
             .supportedFamilies([.systemMedium])
     }
 }
 struct DayFrameWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "dayFrame", intent: ColorIntent.self, provider: DayStyleProvider(style: .frame)) { DayWidgetView(e: $0) }
-            .configurationDisplayName("إطار المصحف").description("التاريخ الهجري في إطار مزدوج، ومواقيت الصلاة والعدّ التنازلي")
+            .configurationDisplayName(T("إطار المصحف")).description(T("التاريخ الهجري في إطار مزدوج، ومواقيت الصلاة والعدّ التنازلي"))
             .supportedFamilies([.systemMedium])
     }
 }
@@ -406,7 +409,7 @@ struct PrayerWidgetView: View {
                     if let n = d.next {
                         Text(rtl("\(n.name) \(PDay.hm(n.at)) \(PDay.ampm(n.at))")).font(plex(17, .bold)).lineLimit(1).minimumScaleFactor(0.7)
                         Countdown(to: n.at, font: plex(16, .semibold), color: .primary).opacity(0.75)
-                    } else { Text("مواقيت الصلاة").font(plex(15, .bold)) }
+                    } else { Text(T("مواقيت الصلاة")).font(plex(15, .bold)) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             case .accessoryCircular:
                 if let n = d.next, let pr = d.prev {
@@ -415,12 +418,12 @@ struct PrayerWidgetView: View {
                     }.progressViewStyle(.circular)
                 } else { Image(systemName: "moon.stars") }
             case .accessoryInline:
-                if let n = d.next { Text(rtl("\(n.name) \(PDay.hm(n.at)) \(PDay.ampm(n.at))")) } else { Text("مواقيت الصلاة") }
+                if let n = d.next { Text(rtl("\(n.name) \(PDay.hm(n.at)) \(PDay.ampm(n.at))")) } else { Text(T("مواقيت الصلاة")) }
             default: PrayerRow(at: e.date, p: p, hijri: true)
             }
         }
         .modifier(DayBg(p: p, acc: [.accessoryRectangular, .accessoryInline, .accessoryCircular].contains(fam)))
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, WL.dir)
         .widgetURL(URL(string: "badr://prayer"))
     }
 }
@@ -429,13 +432,13 @@ struct NextSmall: View {
     let d: PDay; let p: WPal
     var body: some View {
         VStack(spacing: 2) {
-            Text("الصلاة القادمة").font(plex(11)).foregroundStyle(p.muted)
+            Text(T("الصلاة القادمة")).font(plex(11)).foregroundStyle(p.muted)
             Spacer(minLength: 0)
             Text(d.next?.name ?? "—").font(amiri(28)).foregroundStyle(p.text)
             if let n = d.next { Countdown(to: n.at, font: plex(22, .bold), color: p.gold).multilineTextAlignment(.center) }
             Spacer(minLength: 0)
             if let n = d.next {
-                Text(n.iq.map { "الإقامة \(PDay.hm($0))" } ?? "\(PDay.hm(n.at)) \(PDay.ampm(n.at))").font(plex(11)).foregroundStyle(p.muted)
+                Text(n.iq.map { T("الإقامة {0}", PDay.hm($0)) } ?? "\(PDay.hm(n.at)) \(PDay.ampm(n.at))").font(plex(11)).foregroundStyle(p.muted)
             }
         }.frame(maxWidth: .infinity)
     }
@@ -443,7 +446,7 @@ struct NextSmall: View {
 struct PrayerWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "prayer", intent: ColorIntent.self, provider: PrayerProvider()) { PrayerWidgetView(e: $0) }
-            .configurationDisplayName("الصلاة القادمة").description("الصلاة القادمة والعدّ التنازلي — وعلى شاشة القفل")
+            .configurationDisplayName(T("الصلاة القادمة")).description(T("الصلاة القادمة والعدّ التنازلي — وعلى شاشة القفل"))
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular, .accessoryInline])
     }
 }
@@ -470,34 +473,34 @@ struct RamadanView: View {
             case .accessoryCircular:
                 switch s {
                 case .before(let n, let f): Gauge(value: f) { Image(systemName: "moon.stars.fill") } currentValueLabel: { Text(String(n)).font(plex(15, .bold)) }.gaugeStyle(.accessoryCircular)
-                case .ramadan(let n): Gauge(value: Double(n) / 30) { Text("رمضان") } currentValueLabel: { Text(String(n)).font(plex(15, .bold)) }.gaugeStyle(.accessoryCircular)
-                case .eid: ZStack { AccessoryWidgetBackground(); Text("عيد").font(ruqaa(18)) }
+                case .ramadan(let n): Gauge(value: Double(n) / 30) { Text(T("رمضان")) } currentValueLabel: { Text(String(n)).font(plex(15, .bold)) }.gaugeStyle(.accessoryCircular)
+                case .eid: ZStack { AccessoryWidgetBackground(); Text(T("عيد")).font(WL.ar ? ruqaa(18) : plex(13, .bold)) }
                 }
             case .accessoryRectangular:
                 HStack(spacing: 10) {
-                    Text("رمضان").font(ruqaa(26)).lineLimit(1).fixedSize()
+                    Text(T("رمضان")).font(WL.ar ? ruqaa(26) : plex(18, .bold)).lineLimit(1).fixedSize()
                     VStack(alignment: .leading, spacing: 0) {
                         switch s {
-                        case .before(let n, _): Text(rtl("بعد \(Hj.daysText(n))")).font(plex(14, .bold)); Text(rtl(Hj.gregFull(Hj.ramadanStart(e.date)))).font(plex(11)).opacity(0.75)
+                        case .before(let n, _): Text(rtl(T("بعد {0}", Hj.daysText(n)))).font(plex(14, .bold)); Text(rtl(Hj.gregFull(Hj.ramadanStart(e.date)))).font(plex(11)).opacity(0.75)
                         case .ramadan(let n):
-                            Text(rtl("اليوم \(n)")).font(plex(14, .bold))
-                            if let m = maghrib { HStack(spacing: 4) { Text("الإفطار").font(plex(11)); Countdown(to: m.at, font: plex(12, .bold), color: .primary) } }
-                        case .eid: Text("عيد مبارك").font(plex(14, .bold)); Text("تقبّل الله منا ومنكم").font(plex(11))
+                            Text(rtl(T("اليوم {0}", n))).font(plex(14, .bold))
+                            if let m = maghrib { HStack(spacing: 4) { Text(T("الإفطار")).font(plex(11)); Countdown(to: m.at, font: plex(12, .bold), color: .primary) } }
+                        case .eid: Text(T("عيد مبارك")).font(plex(14, .bold)); Text(T("تقبّل الله منا ومنكم")).font(plex(11))
                         }
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             case .accessoryInline:
                 switch s {
-                case .before(let n, _): Text(rtl("رمضان بعد \(Hj.daysText(n))"))
-                case .ramadan(let n): Text(rtl("اليوم \(n) من رمضان"))
-                case .eid: Text("عيد مبارك")
+                case .before(let n, _): Text(rtl(T("رمضان بعد {0}", Hj.daysText(n))))
+                case .ramadan(let n): Text(rtl(T("اليوم {0} من رمضان", n)))
+                case .eid: Text(T("عيد مبارك"))
                 }
             case .systemMedium: RamadanMedium(s: s, p: p, maghrib: maghrib, at: e.date)
             default: RamadanSmall(s: s, p: p, maghrib: maghrib, at: e.date)
             }
         }
         .modifier(RamadanBg(p: p, acc: [.accessoryRectangular, .accessoryInline, .accessoryCircular].contains(fam)))
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, WL.dir)
         .widgetURL(URL(string: "badr://prayer"))
     }
 }
@@ -537,7 +540,11 @@ private struct RamadanBar: View {
 }
 private func ramFrac(_ s: Hj.Season) -> Double { switch s { case .before(_, let f): return f; case .ramadan(let n): return Double(n) / 30; case .eid: return 1 } }
 /// «يومًا» after a number (the number is drawn on its own)
-private func dayWord(_ n: Int) -> String { n == 1 ? "يوم" : n == 2 ? "يومان" : (3...10).contains(n) ? "أيام" : "يومًا" }
+/// the word after the number of days (the number is drawn large above it): Arabic's forms, or the language's «day» / «days»
+private func dayWord(_ n: Int) -> String {
+    if WL.ar { return n == 1 ? "يوم" : n == 2 ? "يومان" : (3...10).contains(n) ? "أيام" : "يومًا" }
+    return T(n == 1 ? "(يوم)" : "(أيام)")
+}
 
 /// small: «رمضان» in Ruqaa, the days left large, the bar, and the date it begins
 struct RamadanSmall: View {
@@ -551,27 +558,27 @@ struct RamadanSmall: View {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text(String(n)).font(plex(34, .bold)).foregroundStyle(p.text)
                     Text(dayWord(n)).font(plex(13, .semibold)).foregroundStyle(p.muted)
-                }.environment(\.layoutDirection, .rightToLeft)
+                }.environment(\.layoutDirection, WL.dir)
             case .ramadan(let n):
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text("اليوم").font(plex(13, .semibold)).foregroundStyle(p.muted)
+                    Text(T("اليوم")).font(plex(13, .semibold)).foregroundStyle(p.muted)
                     Text(String(n)).font(plex(34, .bold)).foregroundStyle(p.text)
                 }
-            case .eid: Text("عيد مبارك").font(plex(18, .bold)).foregroundStyle(p.text)
+            case .eid: Text(T("عيد مبارك")).font(plex(18, .bold)).foregroundStyle(p.text)
             }
             Spacer(minLength: 0)
             RamadanBar(frac: ramFrac(s), p: p).padding(.bottom, 7)
             footer.font(plex(10)).foregroundStyle(p.muted).lineLimit(1).minimumScaleFactor(0.7)
         }
     }
-    private var caseTitle: String { if case .eid = s { return "عيد الفطر" }; return "رمضان" }
+    private var caseTitle: String { if case .eid = s { return T("عيد الفطر") }; return T("رمضان") }
     @ViewBuilder private var footer: some View {
         switch s {
         case .before: Text(rtl(Hj.gregFull(Hj.ramadanStart(at))))
         case .ramadan:
-            if let m = maghrib { HStack(spacing: 4) { Text("الإفطار"); Countdown(to: m.at, font: plex(10.5, .bold), color: p.gold) } }
-            else { Text("رمضان كريم") }
-        case .eid: Text("تقبّل الله منا ومنكم")
+            if let m = maghrib { HStack(spacing: 4) { Text(T("الإفطار")); Countdown(to: m.at, font: plex(10.5, .bold), color: p.gold) } }
+            else { Text(T("رمضان كريم")) }
+        case .eid: Text(T("تقبّل الله منا ومنكم"))
         }
     }
 }
@@ -581,29 +588,29 @@ struct RamadanMedium: View {
     var body: some View {
         HStack(spacing: 14) {
             VStack(spacing: 2) {
-                Text(isEid ? "عيد الفطر" : "رمضان").font(ruqaa(48)).foregroundStyle(p.gold).lineLimit(1).minimumScaleFactor(0.6)
-                Text(isEid ? "تقبّل الله منا ومنكم" : "شهر القرآن").font(plex(11)).foregroundStyle(p.muted)
+                Text(isEid ? T("عيد الفطر") : T("رمضان")).font(WL.ar ? ruqaa(48) : plex(30, .bold)).foregroundStyle(p.gold).lineLimit(1).minimumScaleFactor(0.6)
+                Text(isEid ? T("تقبّل الله منا ومنكم") : T("شهر القرآن")).font(plex(11)).foregroundStyle(p.muted)
             }.frame(maxWidth: .infinity)
             Rectangle().fill(p.gold.opacity(0.25)).frame(width: 1).padding(.vertical, 8)
             VStack(alignment: .leading, spacing: 4) {
                 switch s {
                 case .before(let n, _):
-                    Text("المتبقي").font(plex(11)).foregroundStyle(p.muted)
+                    Text(T("المتبقي")).font(plex(11)).foregroundStyle(p.muted)
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
                         Text(String(n)).font(plex(36, .bold)).foregroundStyle(p.text)
                         Text(dayWord(n)).font(plex(14, .semibold)).foregroundStyle(p.muted)
                     }
-                    Text(rtl("1 رمضان \(Hj.year(Hj.ramadanStart(at))) هـ · \(Hj.gregFull(Hj.ramadanStart(at)))")).font(plex(10.5)).foregroundStyle(p.muted).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(rtl(T("١ رمضان {0}", Hj.ah(Hj.year(Hj.ramadanStart(at)))) + " · " + Hj.gregFull(Hj.ramadanStart(at)))).font(plex(10.5)).foregroundStyle(p.muted).lineLimit(1).minimumScaleFactor(0.7)
                 case .ramadan(let n):
-                    Text("رمضان كريم").font(plex(11)).foregroundStyle(p.muted)
+                    Text(T("رمضان كريم")).font(plex(11)).foregroundStyle(p.muted)
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Text("اليوم").font(plex(14, .semibold)).foregroundStyle(p.muted)
+                        Text(T("اليوم")).font(plex(14, .semibold)).foregroundStyle(p.muted)
                         Text(String(n)).font(plex(36, .bold)).foregroundStyle(p.text)
                     }
-                    if let m = maghrib { HStack(spacing: 4) { Text("الإفطار").font(plex(11)).foregroundStyle(p.muted); Countdown(to: m.at, font: plex(12, .bold), color: p.gold) } }
+                    if let m = maghrib { HStack(spacing: 4) { Text(T("الإفطار")).font(plex(11)).foregroundStyle(p.muted); Countdown(to: m.at, font: plex(12, .bold), color: p.gold) } }
                 case .eid(let n):
-                    Text("عيد مبارك").font(plex(20, .bold)).foregroundStyle(p.text)
-                    Text(rtl("اليوم \(n) من شوال")).font(plex(11)).foregroundStyle(p.muted)
+                    Text(T("عيد مبارك")).font(plex(20, .bold)).foregroundStyle(p.text)
+                    Text(rtl(T("اليوم {0} من شوال", n))).font(plex(11)).foregroundStyle(p.muted)
                 }
                 RamadanBar(frac: ramFrac(s), p: p).padding(.top, 4)
             }.frame(maxWidth: .infinity, alignment: .leading)
@@ -614,7 +621,7 @@ struct RamadanMedium: View {
 struct RamadanWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "ramadan", intent: ColorIntent.self, provider: RamadanProvider()) { RamadanView(e: $0) }
-            .configurationDisplayName("رمضان").description("كم يومًا بقي على رمضان، وفي رمضان: اليوم والوقت المتبقي للإفطار")
+            .configurationDisplayName(T("رمضان")).description(T("كم يومًا بقي على رمضان، وفي رمضان: اليوم والوقت المتبقي للإفطار"))
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -662,19 +669,19 @@ struct TasbihView: View {
                         Circle().trim(from: 0, to: Double(n) / Double(of)).stroke(p.gold, style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90))
                         Text("\(n)").font(plex(30, .bold)).foregroundStyle(p.text).contentTransition(.numericText())
                     }.padding(.horizontal, 22)
-                    Text("من \(of) · اليوم \(Tasbih.total)").font(plex(10.5)).foregroundStyle(p.muted)
+                    Text(T("من {0} · اليوم {1}", of, Tasbih.total)).font(plex(10.5)).foregroundStyle(p.muted)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             }.buttonStyle(.plain)
             Button(intent: TasbihReset()) { Image(systemName: "arrow.counterclockwise").font(.system(size: 12, weight: .semibold)).foregroundStyle(p.muted).frame(width: 26, height: 26).background(Circle().fill(p.surface)) }.buttonStyle(.plain)
         }
         .containerBackground(for: .widget) { p.bg }
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, WL.dir)
     }
 }
 struct TasbihWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "tasbih", intent: ColorIntent.self, provider: TasbihProvider()) { TasbihView(e: $0) }
-            .configurationDisplayName("عدّاد التسبيح").description("المس الأداة لتسبّح: سبحان الله، الحمد لله، الله أكبر")
+            .configurationDisplayName(T("عدّاد التسبيح")).description(T("المس الأداة لتسبّح: سبحان الله، الحمد لله، الله أكبر"))
             .supportedFamilies([.systemSmall])
     }
 }
@@ -713,7 +720,7 @@ struct IbadaView: View {
         let items = Ibada.five + Ibada.more + (fam == .systemLarge ? Ibada.large : [])
         VStack(spacing: 8) {
             HStack {
-                Text("عبادات اليوم").font(plex(13, .bold)).foregroundStyle(p.text)
+                Text(T("عبادات اليوم")).font(plex(13, .bold)).foregroundStyle(p.text)
                 Spacer()
                 Text("\(items.filter { done.contains($0.0) }.count) / \(items.count)").font(plex(12, .bold)).foregroundStyle(p.gold)
             }
@@ -723,7 +730,7 @@ struct IbadaView: View {
                     Button(intent: IbadaToggle(it.0)) {
                         VStack(spacing: 3) {
                             Image(systemName: on ? "checkmark" : it.2).font(.system(size: 13, weight: .semibold)).foregroundStyle(on ? p.onGold : p.gold)
-                            Text(it.1).font(plex(9.5, .semibold)).foregroundStyle(on ? p.onGold : p.text).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(T(it.1)).font(plex(9.5, .semibold)).foregroundStyle(on ? p.onGold : p.text).lineLimit(1).minimumScaleFactor(0.7)
                         }
                         .frame(maxWidth: .infinity, minHeight: fam == .systemLarge ? 62 : 44)
                         .background(RoundedRectangle(cornerRadius: 11).fill(on ? p.gold : p.surface))
@@ -733,13 +740,13 @@ struct IbadaView: View {
             if fam == .systemLarge { Spacer(minLength: 0) }
         }
         .containerBackground(for: .widget) { p.bg }
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, WL.dir)
     }
 }
 struct IbadaWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "ibadat", intent: ColorIntent.self, provider: IbadaProvider()) { IbadaView(e: $0) }
-            .configurationDisplayName("عبادات اليوم").description("علّم على صلواتك وأذكارك ووردك من الأداة نفسها — تبدأ من جديد كل يوم")
+            .configurationDisplayName(T("عبادات اليوم")).description(T("علّم على صلواتك وأذكارك ووردك من الأداة نفسها — تبدأ من جديد كل يوم"))
             .supportedFamilies([.systemMedium, .systemLarge])
     }
 }
@@ -759,15 +766,15 @@ struct WuduView: View {
         Button(intent: WuduToggle()) {
             VStack(spacing: 5) {
                 Image(systemName: since > 0 ? "drop.fill" : "hand.raised").font(.system(size: 24)).foregroundStyle(p.gold)
-                Text(since > 0 ? "على وضوء" : "لستَ على وضوء").font(plex(15, .bold)).foregroundStyle(p.text)
-                if since > 0 { Text("منذ \(PDay.hm(since)) \(PDay.ampm(since))").font(plex(11)).foregroundStyle(p.muted) }
+                Text(since > 0 ? T("على وضوء") : T("لستَ على وضوء")).font(plex(15, .bold)).foregroundStyle(p.text)
+                if since > 0 { Text(T("منذ {0}", "\(PDay.hm(since)) \(PDay.ampm(since))")).font(plex(11)).foregroundStyle(p.muted) }
                 else { Text("\(Hj.weekday(e.date)) · \(PDay.hm(e.date.timeIntervalSince1970))").font(plex(11)).foregroundStyle(p.muted) }
                 Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 13, weight: .semibold)).foregroundStyle(p.text).frame(width: 30, height: 30).background(Circle().fill(p.surface)).padding(.top, 2)
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .buttonStyle(.plain)
         .containerBackground(for: .widget) { p.bg }
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, WL.dir)
     }
 }
 struct WuduProvider: AppIntentTimelineProvider {
@@ -778,7 +785,7 @@ struct WuduProvider: AppIntentTimelineProvider {
 struct WuduWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "wudu", intent: ColorIntent.self, provider: WuduProvider()) { WuduView(e: $0) }
-            .configurationDisplayName("متابعة الوضوء").description("المس الأداة عند الوضوء، ومرة أخرى إذا انتقض")
+            .configurationDisplayName(T("متابعة الوضوء")).description(T("المس الأداة عند الوضوء، ومرة أخرى إذا انتقض"))
             .supportedFamilies([.systemSmall])
     }
 }
@@ -792,37 +799,37 @@ struct WirdView: View {
         let p = e.pal, w = Shared.read("w_wird", Shared.Wird.self)
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("وردك اليوم").font(plex(12, .bold)).foregroundStyle(p.gold)
+                Text(T("وردك اليوم")).font(plex(12, .bold)).foregroundStyle(p.gold)
                 Spacer()
                 if w?.done == true { Image(systemName: "checkmark.circle.fill").foregroundStyle(p.gold) }
             }
             if let w, w.on {
                 Spacer(minLength: 0)
-                Text(w.from == w.to ? "صفحة \(w.from)" : "صفحة \(w.from) – \(w.to)").font(plex(fam == .systemSmall ? 19 : 22, .bold)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.7)
-                Text("سورة \(w.surah)").font(amiri(16)).foregroundStyle(p.text.opacity(0.85))
+                Text(w.from == w.to ? T("صفحة {0}", w.from.ar) : T("صفحة {0} – {1}", w.from.ar, w.to.ar)).font(plex(fam == .systemSmall ? 19 : 22, .bold)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.7)
+                Text(w.surah).font(amiri(16)).foregroundStyle(p.text.opacity(0.85))
                 Spacer(minLength: 0)
                 ProgressView(value: Double(w.percent), total: 100).tint(p.gold)
                 HStack {
-                    Text("الختمة \(w.percent)٪").font(plex(10.5)).foregroundStyle(p.muted)
+                    Text(T("الختمة {0}٪", w.percent.ar)).font(plex(10.5)).foregroundStyle(p.muted)
                     Spacer()
-                    if w.khatmas > 0 { Text("الختمات \(w.khatmas)").font(plex(10.5)).foregroundStyle(p.muted) }
+                    if w.khatmas > 0 { Text(T("الختمات {0}", w.khatmas.ar)).font(plex(10.5)).foregroundStyle(p.muted) }
                 }
             } else {
                 Spacer(minLength: 0)
-                Text("ابدأ وردك اليومي").font(amiri(19)).foregroundStyle(p.text)
-                Text("المس لتختار مقدار الورد وموعد التذكير").font(plex(10.5)).foregroundStyle(p.muted)
+                Text(T("ابدأ وردك اليومي")).font(amiri(19)).foregroundStyle(p.text)
+                Text(T("المس لتختار مقدار الورد وموعد التذكير")).font(plex(10.5)).foregroundStyle(p.muted)
                 Spacer(minLength: 0)
             }
         }
         .containerBackground(for: .widget) { p.bg }
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, WL.dir)
         .widgetURL(URL(string: "badr://wird"))
     }
 }
 struct WirdWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "wird", intent: ColorIntent.self, provider: WuduProvider()) { WirdView(e: $0) }
-            .configurationDisplayName("الورد اليومي").description("ورد اليوم من المصحف ونسبة الختمة")
+            .configurationDisplayName(T("الورد اليومي")).description(T("ورد اليوم من المصحف ونسبة الختمة"))
             .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

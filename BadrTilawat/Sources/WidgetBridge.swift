@@ -21,11 +21,111 @@ enum WidgetBridge {
     /// the daily wird, for its widget
     static func wird() {
         let (f, t) = Wird.range
-        put("w_wird", WirdW(on: Wird.on, from: f, to: t, surah: Quran.surahs[Wird.surahOfPage(f) - 1], percent: Wird.percent, khatmas: Wird.khatmas, done: Wird.doneToday))
+        put("w_wird", WirdW(on: Wird.on, from: f, to: t, surah: tr("سورة {0}", Quran.surahs[Wird.surahOfPage(f) - 1]), percent: Wird.percent, khatmas: Wird.khatmas, done: Wird.doneToday))
         WidgetCenter.shared.reloadTimelines(ofKind: "wird")
     }
+    /// the widgets' words in the app's language (the widgets ask with T("…"); a word missing here stays in Arabic):
+    /// the language's code and each word's translation, shared through the App Group
+    static let words: [String] = [
+        "(أيام)",
+        "(يوم)",
+        "{0} أيام",
+        "{0} مرات",
+        "{0} هـ",
+        "{0} يومًا",
+        "آية اليوم",
+        "آية تتغير كل يوم، والمس لتسمعها في التطبيق",
+        "أذكار الصباح",
+        "أذكار الصباح والمساء والنوم حسب الوقت",
+        "أذكار المساء",
+        "أذكار النوم",
+        "إطار المصحف",
+        "ابدأ وردك اليومي",
+        "اسم اليوم بالخط مع التاريخ الهجري، ومواقيت الصلاة",
+        "افتح التطبيق مرة لتظهر آية اليوم",
+        "افتح التطبيق مرة لتظهر المواقيت",
+        "الأذكار",
+        "الإفطار",
+        "الإقامة {0}",
+        "التاريخ الهجري في إطار مزدوج، ومواقيت الصلاة والعدّ التنازلي",
+        "التاريخ الهجري ومواقيت الصلاة والعدّ التنازلي — صغير ومتوسط وكبير، وعلى شاشة القفل",
+        "التاريخ ومواقيت الصلاة",
+        "التلاوة الحالية",
+        "التلاوة الحالية أو التي تختارها — المس لتشغيلها",
+        "الثلث الأخير",
+        "الختمات {0}",
+        "الختمة {0}٪",
+        "السنن",
+        "الشرح",
+        "الشيخ خالد بن سالم باوزير",
+        "الصلاة القادمة",
+        "الصلاة القادمة والعدّ التنازلي — وعلى شاشة القفل",
+        "الضحى",
+        "الظهر",
+        "العشاء",
+        "العصر",
+        "الفجر",
+        "المتبقي",
+        "المس الأداة عند الوضوء، ومرة أخرى إذا انتقض",
+        "المس الأداة لتسبّح: سبحان الله، الحمد لله، الله أكبر",
+        "المس لتختار مقدار الورد وموعد التذكير",
+        "المس لفتح التلاوات",
+        "المشغّل",
+        "المغرب",
+        "الوتر",
+        "الورد",
+        "الورد اليومي",
+        "اليوم",
+        "اليوم {0}",
+        "اليوم {0} من رمضان",
+        "اليوم {0} من شوال",
+        "اليوم بالخط ومواقيت الصلاة",
+        "بعد {0}",
+        "تقبّل الله منا ومنكم",
+        "تلاوة من سورة الكهف",
+        "رمضان",
+        "رمضان بعد",
+        "رمضان بعد {0}",
+        "رمضان كريم",
+        "سورة {0}",
+        "شهر القرآن",
+        "صفحة {0}",
+        "صفحة {0} – {1}",
+        "عبادات اليوم",
+        "عدّاد التسبيح",
+        "على وضوء",
+        "علّم على صلواتك وأذكارك ووردك من الأداة نفسها — تبدأ من جديد كل يوم",
+        "عيد",
+        "عيد الفطر",
+        "عيد مبارك",
+        "قيام الليل",
+        "كم يومًا بقي على رمضان، وفي رمضان: اليوم والوقت المتبقي للإفطار",
+        "لا يوجد تشغيل الآن",
+        "لستَ على وضوء",
+        "لون التطبيق",
+        "ما يعمل الآن في التطبيق",
+        "مبارك",
+        "متابعة الوضوء",
+        "متبقٍ",
+        "مرة واحدة",
+        "من {0} · اليوم {1}",
+        "منتصف الليل",
+        "منذ {0}",
+        "مواقيت الصلاة",
+        "ورد اليوم من المصحف ونسبة الختمة",
+        "وردك اليوم",
+        "يوم واحد",
+        "١ رمضان {0}"
+    ]
+    static func lang() {
+        var t: [String: String] = [:]
+        for k in words { t[k] = L.t(k) }
+        // a surah's own name (Al-Fajr, Al-Asr — not the prayers of the same names)
+        t["الشرح"] = L.table["surah:الشرح"] ?? L.t("الشرح")
+        d?.set(L.code, forKey: "w_lang"); d?.set(t, forKey: "w_tr")
+    }
     static func refreshAll() {
-        prayers(); theme(); now(); tracks(); wird()
+        lang(); prayers(); theme(); now(); tracks(); wird()
         Task.detached(priority: .utility) {
             MushafData.load()
             await MainActor.run { ayahs(); WidgetCenter.shared.reloadAllTimelines() }
@@ -47,7 +147,7 @@ enum WidgetBridge {
         let out: [Ayah] = (0..<7).compactMap { k in
             guard let day = cal.date(byAdding: .day, value: k, to: Date()) else { return nil }
             let (s, a) = cal.component(.weekday, from: day) == 6 ? (33, 56) : Quran.daily(Int64(cal.ordinality(of: .day, in: .era, for: day) ?? 1))
-            return Ayah(day: f.string(from: day), s: s, a: a, surah: Quran.surahs[s - 1], text: MushafData.text(MushafData.gid(s, a)))
+            return Ayah(day: f.string(from: day), s: s, a: a, surah: tr("سورة {0}", Quran.surahs[s - 1]), text: MushafData.text(MushafData.gid(s, a)))
         }
         put("w_ayahs", out)
         // short ones for the lock screen (a few words between the ornate brackets)

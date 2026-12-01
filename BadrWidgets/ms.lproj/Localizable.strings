@@ -1,0 +1,18 @@
+/* the widgets' settings, in the phone's language */
+"اللون" = "Warna";
+"التلاوة" = "Bacaan";
+"لون الأداة" = "Warna widget";
+"اختر لون الأداة، أو اتركها بلون التطبيق" = "Pilih warna widget, atau kekalkan warna aplikasi";
+"المشغّل" = "Pemain";
+"اختر التلاوة التي تظهر في الأداة ولونها" = "Pilih bacaan yang dipaparkan dalam widget dan warnanya";
+"الشكل" = "Gaya";
+"صف المواقيت" = "Baris waktu";
+"اليوم بالخط" = "Hari dalam khat";
+"إطار المصحف" = "Bingkai mushaf";
+"التاريخ ومواقيت الصلاة" = "Tarikh dan waktu solat";
+"اختر شكل الأداة ولونها" = "Pilih gaya dan warna widget";
+"تسبيحة" = "Tasbih";
+"من البداية" = "Dari awal";
+"عبادة" = "Ibadah";
+"العبادة" = "Ibadah";
+"الوضوء" = "Wuduk";

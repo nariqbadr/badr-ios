@@ -1,0 +1,18 @@
+/* the widgets' settings, in the phone's language */
+"اللون" = "Couleur";
+"التلاوة" = "Récitation";
+"لون الأداة" = "Couleur du widget";
+"اختر لون الأداة، أو اتركها بلون التطبيق" = "Choisissez la couleur du widget, ou gardez celle de l'app";
+"المشغّل" = "Lecteur";
+"اختر التلاوة التي تظهر في الأداة ولونها" = "Choisissez la récitation affichée dans le widget et sa couleur";
+"الشكل" = "Style";
+"صف المواقيت" = "Ligne des horaires";
+"اليوم بالخط" = "Le jour en calligraphie";
+"إطار المصحف" = "Cadre du mushaf";
+"التاريخ ومواقيت الصلاة" = "Date et horaires de prière";
+"اختر شكل الأداة ولونها" = "Choisissez le style et la couleur du widget";
+"تسبيحة" = "Tasbih";
+"من البداية" = "Depuis le début";
+"عبادة" = "Adoration";
+"العبادة" = "Adoration";
+"الوضوء" = "Ablutions";

@@ -89,6 +89,7 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleDevelopmentRegion: ar
+        CFBundleLocalizations: [ar, en, ur, hi, bn, id, tr, fr, ms, fa, ru]
         UIAppFonts: [amiri_quran.ttf, amiri_bold.ttf, plex_regular.ttf, plex_semibold.ttf, plex_bold.ttf, aref_ruqaa_bold.ttf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

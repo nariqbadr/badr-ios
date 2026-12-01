@@ -10,7 +10,9 @@ targets:
     sources:
       - path: WPrev
       - path: BadrWidgets
-        excludes: ["Bundle.swift", "Info.plist", "*.entitlements"]
+        excludes: ["Bundle.swift", "Info.plist", "*.entitlements", "*.lproj"]
+      - path: BadrTilawat/Resources/i18n
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.bawazirquran.wprev

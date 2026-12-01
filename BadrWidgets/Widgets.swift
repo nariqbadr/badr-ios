@@ -32,7 +32,29 @@ struct WPal {
 extension Color {
     init(hex: UInt32) { self.init(.sRGB, red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255, opacity: Double((hex >> 24) & 0xFF) / 255) }
 }
-extension Int { var ar: String { String(String(self).map { c -> Character in if let d = c.wholeNumberValue { return Character(UnicodeScalar(0x0660 + d)!) }; return c }) } }
+/// The app's language in the widgets: its code and its words, shared by the app (WidgetBridge.lang) — Arabic until it has opened once
+enum WL {
+    static var code: String { Shared.d.string(forKey: "w_lang") ?? "ar" }
+    static var table: [String: String] { (Shared.d.dictionary(forKey: "w_tr") as? [String: String]) ?? [:] }
+    static var rtl: Bool { ["ar", "ur", "fa"].contains(code) }
+    static var dir: LayoutDirection { rtl ? .rightToLeft : .leftToRight }
+    static var locale: Locale { Locale(identifier: code) }
+    static var ar: Bool { code == "ar" }
+    /// digits as the language writes them (as the app's L.digits)
+    static func digits(_ s: String) -> String {
+        let to: [Character]
+        switch code { case "ar": to = Array("٠١٢٣٤٥٦٧٨٩"); case "fa", "ur": to = Array("۰۱۲۳۴۵۶۷۸۹"); default: return s }
+        return String(s.map { c in if let v = c.wholeNumberValue, c.isASCII { return to[v] }; return c })
+    }
+    static func ampm(_ am: Bool) -> String { if ar { return am ? "ص" : "م" }; let f = DateFormatter(); f.locale = locale; return am ? f.amSymbol : f.pmSymbol }
+}
+/// a widget's words in the app's language: «الإقامة {0}» with what goes in its place
+func T(_ s: String, _ a: Any...) -> String {
+    var r = WL.table[s] ?? s
+    for (i, v) in a.enumerated() { r = r.replacingOccurrences(of: "{\(i)}", with: "\(v)") }
+    return r
+}
+extension Int { var ar: String { WL.digits(String(self)) } }
 func plex(_ s: CGFloat, _ w: Font.Weight = .regular) -> Font { .custom(w == .bold ? "IBMPlexSansArabic-Bold" : w == .semibold ? "IBMPlexSansArabic-SemiBold" : "IBMPlexSansArabic-Regular", size: s) }
 
 /// The card behind every widget: the theme's ink with a soft gold glow in the corner.
@@ -56,7 +78,7 @@ struct ColorEntity: AppEntity {
     static var defaultQuery: ColorQuery { ColorQuery() }
 }
 struct ColorQuery: EntityQuery {
-    static func all() -> [ColorEntity] { [ColorEntity(id: "app", name: "لون التطبيق")] + (Shared.read("w_pals", [Shared.PalOpt].self) ?? []).map { ColorEntity(id: $0.key, name: $0.name) } }
+    static func all() -> [ColorEntity] { [ColorEntity(id: "app", name: T("لون التطبيق"))] + (Shared.read("w_pals", [Shared.PalOpt].self) ?? []).map { ColorEntity(id: $0.key, name: $0.name) } }
     func entities(for identifiers: [String]) async throws -> [ColorEntity] { Self.all().filter { identifiers.contains($0.id) } }
     func suggestedEntities() async throws -> [ColorEntity] { Self.all() }
     func defaultResult() async -> ColorEntity? { Self.all().first }
@@ -68,7 +90,7 @@ struct TrackEntity: AppEntity {
     static var defaultQuery: TrackQuery { TrackQuery() }
 }
 struct TrackQuery: EntityStringQuery {
-    static let now = TrackEntity(id: "now", title: "التلاوة الحالية", sub: "ما يعمل الآن في التطبيق")
+    static let now = TrackEntity(id: "now", title: T("التلاوة الحالية"), sub: T("ما يعمل الآن في التطبيق"))
     static func all() -> [TrackEntity] { [now] + (Shared.read("w_tracks", [Shared.TrackOpt].self) ?? []).map { TrackEntity(id: $0.id, title: $0.title, sub: $0.sub) } }
     func entities(for identifiers: [String]) async throws -> [TrackEntity] { Self.all().filter { identifiers.contains($0.id) } }
     func entities(matching string: String) async throws -> [TrackEntity] {
@@ -96,7 +118,7 @@ struct PlayerIntent: WidgetConfigurationIntent {
 
 struct AyahEntry: TimelineEntry { let date: Date; let ayah: Shared.Ayah?; var pal = WPal.current; var short: Shared.Ayah? = nil }
 struct AyahProvider: AppIntentTimelineProvider {
-    func placeholder(in context: Context) -> AyahEntry { AyahEntry(date: Date(), ayah: Shared.Ayah(day: "", s: 94, a: 5, surah: "الشرح", text: "فَإِنَّ مَعَ ٱلۡعُسۡرِ يُسۡرًا")) }
+    func placeholder(in context: Context) -> AyahEntry { AyahEntry(date: Date(), ayah: Shared.Ayah(day: "", s: 94, a: 5, surah: T("سورة {0}", "الشرح"), text: "فَإِنَّ مَعَ ٱلۡعُسۡرِ يُسۡرًا")) }
     func snapshot(for c: ColorIntent, in context: Context) async -> AyahEntry { entry(Date(), .of(c.color?.id)) }
     func timeline(for c: ColorIntent, in context: Context) async -> Timeline<AyahEntry> {
         let cal = Calendar.current, now = Date(), pal = WPal.of(c.color?.id)
@@ -123,38 +145,38 @@ struct AyahWidgetView: View {
     private var lock: some View {
         let a = e.short ?? e.ayah
         return Group {
-            if fam == .accessoryInline { Text(a.map { ayahLine($0.text) } ?? "آية اليوم") }
+            if fam == .accessoryInline { Text(a.map { ayahLine($0.text) } ?? T("آية اليوم")) }
             else {
                 Text(ayahLine(a?.text ?? "فَإِنَّ مَعَ ٱلۡعُسۡرِ يُسۡرًا")).font(.custom("AmiriQuran-Regular", size: 17)).multilineTextAlignment(.center)
                     .lineLimit(3).minimumScaleFactor(0.5).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .containerBackground(for: .widget) { Color.clear }
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, WL.dir)
         .widgetURL(URL(string: a.map { "badr://ayah/\($0.s)/\($0.a)" } ?? "badr://home"))
     }
     private var home: some View {
         let p = e.pal
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("آية اليوم").font(plex(11.5, .semibold)).foregroundStyle(p.gold)
+                Text(T("آية اليوم")).font(plex(11.5, .semibold)).foregroundStyle(p.gold)
                 Spacer()
                 if let a = e.ayah { Text("\(a.surah) · \(a.a.ar)").font(plex(11)).foregroundStyle(p.muted) }
             }
             Spacer(minLength: 0)
-            Text(e.ayah.map { ayahLine($0.text) } ?? "افتح التطبيق مرة لتظهر آية اليوم").font(.custom("AmiriQuran-Regular", size: 22)).foregroundStyle(p.text)
+            Text(e.ayah.map { ayahLine($0.text) } ?? T("افتح التطبيق مرة لتظهر آية اليوم")).font(.custom("AmiriQuran-Regular", size: 22)).foregroundStyle(p.text)
                 .multilineTextAlignment(.center).lineSpacing(6).minimumScaleFactor(0.45).frame(maxWidth: .infinity)
             Spacer(minLength: 0)
         }
         .modifier(WCard(p: p))
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, WL.dir)
         .widgetURL(URL(string: e.ayah.map { "badr://ayah/\($0.s)/\($0.a)" } ?? "badr://home"))
     }
 }
 struct AyahWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "ayah", intent: ColorIntent.self, provider: AyahProvider()) { AyahWidgetView(e: $0) }
-            .configurationDisplayName("آية اليوم").description("آية تتغير كل يوم، والمس لتسمعها في التطبيق")
+            .configurationDisplayName(T("آية اليوم")).description(T("آية تتغير كل يوم، والمس لتسمعها في التطبيق"))
             .supportedFamilies([.systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -163,7 +185,7 @@ struct AyahWidget: Widget {
 
 struct NowEntry: TimelineEntry { let date: Date; let now: Shared.Now?; var pal = WPal.current; var id: String? = nil }
 struct NowProvider: AppIntentTimelineProvider {
-    func placeholder(in context: Context) -> NowEntry { NowEntry(date: Date(), now: Shared.Now(title: "تلاوة من سورة الكهف", sub: "الشيخ خالد بن سالم باوزير", playing: true, art: "")) }
+    func placeholder(in context: Context) -> NowEntry { NowEntry(date: Date(), now: Shared.Now(title: T("تلاوة من سورة الكهف"), sub: T("الشيخ خالد بن سالم باوزير"), playing: true, art: "")) }
     func snapshot(for c: PlayerIntent, in context: Context) async -> NowEntry { entry(c) }
     func timeline(for c: PlayerIntent, in context: Context) async -> Timeline<NowEntry> { Timeline(entries: [entry(c)], policy: .never) }
     /// the recitation chosen for this widget, or what is playing in the app (the default)
@@ -184,14 +206,14 @@ struct NowWidgetView: View {
                 else { Image("Logo").resizable().scaledToFit().padding(6) }
             }.frame(width: 50, height: 50)
             VStack(alignment: .leading, spacing: 2) {
-                Text(e.now?.title ?? "لا يوجد تشغيل الآن").font(plex(14, .bold)).foregroundStyle(p.text).lineLimit(2)
-                Text(e.now?.sub ?? "المس لفتح التلاوات").font(plex(11.5)).foregroundStyle(p.muted).lineLimit(1)
+                Text(e.now?.title ?? T("لا يوجد تشغيل الآن")).font(plex(14, .bold)).foregroundStyle(p.text).lineLimit(2)
+                Text(e.now?.sub ?? T("المس لفتح التلاوات")).font(plex(11.5)).foregroundStyle(p.muted).lineLimit(1)
             }
             Spacer(minLength: 4)
             Image(systemName: e.now?.playing == true ? "pause.fill" : "play.fill").font(.system(size: 17)).foregroundStyle(p.onGold).frame(width: 40, height: 40).background(Circle().fill(p.gold))
         }
         .modifier(WCard(p: p))
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, WL.dir)
         // a chosen recitation plays at once; otherwise the player opens
         .widgetURL(URL(string: e.id.map { "badr://play/\($0.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? $0)" } ?? "badr://player"))
     }
@@ -199,7 +221,7 @@ struct NowWidgetView: View {
 struct NowWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "player", intent: PlayerIntent.self, provider: NowProvider()) { NowWidgetView(e: $0) }
-            .configurationDisplayName("المشغّل").description("التلاوة الحالية أو التي تختارها — المس لتشغيلها")
+            .configurationDisplayName(T("المشغّل")).description(T("التلاوة الحالية أو التي تختارها — المس لتشغيلها"))
             .supportedFamilies([.systemMedium])
     }
 }
@@ -213,7 +235,7 @@ struct DhikrProvider: AppIntentTimelineProvider {
               let o = try? JSONSerialization.jsonObject(with: d) as? [String: [[String: Any]]] else { return [:] }
         return o.mapValues { $0.compactMap { x in (x["text"] as? String).map { ($0, (x["count"] as? Int) ?? 1) } }.filter { (12...140).contains($0.0.count) } }
     }()
-    func placeholder(in context: Context) -> DhikrEntry { DhikrEntry(date: Date(), label: "أذكار الصباح", text: "سبحان الله وبحمده", count: 100) }
+    func placeholder(in context: Context) -> DhikrEntry { DhikrEntry(date: Date(), label: T("أذكار الصباح"), text: "سبحان الله وبحمده", count: 100) }
     func snapshot(for c: ColorIntent, in context: Context) async -> DhikrEntry { var e = entry(Date()); e.pal = .of(c.color?.id); return e }
     func timeline(for c: ColorIntent, in context: Context) async -> Timeline<DhikrEntry> {
         // a new dhikr every hour (morning / evening / sleep by the time)
@@ -224,7 +246,7 @@ struct DhikrProvider: AppIntentTimelineProvider {
     }
     private func entry(_ at: Date) -> DhikrEntry {
         let cal = Calendar.current, h = cal.component(.hour, from: at)
-        let (k, label) = (3...12).contains(h) ? ("morning", "أذكار الصباح") : (13...20).contains(h) ? ("evening", "أذكار المساء") : ("sleep", "أذكار النوم")
+        let (k, label) = (3...12).contains(h) ? ("morning", T("أذكار الصباح")) : (13...20).contains(h) ? ("evening", T("أذكار المساء")) : ("sleep", T("أذكار النوم"))
         let l = DhikrProvider.data[k] ?? []
         let d = l.isEmpty ? ("سبحان الله وبحمده", 100) : l[(h + (cal.ordinality(of: .day, in: .year, for: at) ?? 0)) % l.count]
         return DhikrEntry(date: at, label: label, text: d.0.replacingOccurrences(of: "\\s*\\(\\d+\\)", with: "", options: .regularExpression), count: d.1)
@@ -236,22 +258,22 @@ struct DhikrWidgetView: View {
         let p = e.pal
         VStack(alignment: .leading, spacing: 6) {
             Text(e.label).font(plex(11, .semibold)).foregroundStyle(p.gold)
-            Text(e.text).font(.custom("Amiri-Bold", size: 16)).foregroundStyle(p.text).minimumScaleFactor(0.55).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            Text(e.text).font(.custom("Amiri-Bold", size: 16)).foregroundStyle(p.text).minimumScaleFactor(0.55).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).environment(\.layoutDirection, WL.dir)
             HStack {
-                Text(e.count == 1 ? "مرة واحدة" : "\(e.count.ar) مرات").font(plex(10.5)).foregroundStyle(p.muted)
+                Text(e.count == 1 ? T("مرة واحدة") : T("{0} مرات", e.count.ar)).font(plex(10.5)).foregroundStyle(p.muted)
                 Spacer()
                 Text(e.count.ar).font(plex(11.5, .semibold)).foregroundStyle(p.gold).frame(width: 26, height: 26).overlay(Circle().stroke(p.gold, lineWidth: 1.4))
             }
         }
         .modifier(WCard(p: p))
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, WL.dir)
         .widgetURL(URL(string: "badr://adhkar"))
     }
 }
 struct DhikrWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "dhikr", intent: ColorIntent.self, provider: DhikrProvider()) { DhikrWidgetView(e: $0) }
-            .configurationDisplayName("الأذكار").description("أذكار الصباح والمساء والنوم حسب الوقت")
+            .configurationDisplayName(T("الأذكار")).description(T("أذكار الصباح والمساء والنوم حسب الوقت"))
             .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

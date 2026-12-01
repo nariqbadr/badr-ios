@@ -110,7 +110,7 @@ struct WirdSheet: View {
     }
     private func timeText(_ t: String) -> String {
         let hm = t.split(separator: ":").compactMap { Int($0) }; guard hm.count == 2 else { return t }
-        return "\(((hm[0] + 11) % 12 + 1).ar):\(String(format: "%02d", hm[1]).map { c in c.isNumber ? Character(UnicodeScalar(0x660 + Int(String(c))!)!) : c }.map(String.init).joined()) \(hm[0] < 12 ? "ص" : "م")"
+        return L.digits("\((hm[0] + 11) % 12 + 1):\(String(format: "%02d", hm[1]))") + " " + L.ampm(hm[0] < 12)
     }
 }
 

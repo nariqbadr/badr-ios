@@ -11,7 +11,7 @@ private struct Frame<V: View>: View {
     let w: CGFloat, h: CGFloat, bg: Color, radius: CGFloat; let v: V
     var body: some View {
         v.padding(radius > 20 ? 16 : 6).frame(width: w, height: h).background(bg).clipShape(RoundedRectangle(cornerRadius: radius))
-            .environment(\.layoutDirection, .rightToLeft)
+            .environment(\.layoutDirection, WL.dir)
     }
 }
 
@@ -41,6 +41,42 @@ struct Shots: View {
         save("ram-lock", Frame(w: 170, h: 76, bg: accBg, radius: 12, v: RamadanView(e: RamadanEntry(date: now)).foregroundStyle(.white)))
         save("day-small", Frame(w: 170, h: 170, bg: p.bg, radius: 22, v: DaySmall(e: DayEntry(date: now))))
         save("day-large", Frame(w: 364, h: 382, bg: p.bg, radius: 22, v: DayLarge(e: DayEntry(date: now))))
+        // every widget in four languages (the app's words for them, as WidgetBridge.lang shares them), with sample times
+        let ws: [String] = (try? JSONSerialization.jsonObject(with: Data(contentsOf: Bundle.main.url(forResource: "wkeys", withExtension: "json")!))) as? [String] ?? []
+        for lg in ["ar", "en", "fr", "ur"] {
+            var tb: [String: String] = [:]
+            if lg != "ar", let u = Bundle.main.url(forResource: lg, withExtension: "json"), let d = try? Data(contentsOf: u), let j = try? JSONSerialization.jsonObject(with: d) as? [String: String] {
+                for k in ws { tb[k] = j[k] ?? k }; tb["الشرح"] = j["surah:الشرح"] ?? tb["الشرح"]
+            }
+            func n(_ k: String) -> String { tb[k] ?? (lg == "ar" ? k : (try? JSONSerialization.jsonObject(with: Data(contentsOf: Bundle.main.url(forResource: lg, withExtension: "json")!)) as? [String: String])?[k] ?? k) }
+            Shared.d.set(lg, forKey: "w_lang"); Shared.d.set(tb, forKey: "w_tr")
+            // the day's times: the next prayer an hour ahead
+            let base = Calendar.current.startOfDay(for: now)
+            let times: [(String, Double)] = [("fajr", 4.5), ("sunrise", 6), ("dhuhr", 12), ("asr", 15.2), ("maghrib", 17.6), ("isha", 19)]
+            var pr: [Shared.Prayer] = []
+            for dd in 0..<2 { for (k, h) in times { pr.append(Shared.Prayer(key: k, name: n(["fajr": "الفجر", "sunrise": "الشروق", "dhuhr": "الظهر", "asr": "العصر", "maghrib": "المغرب", "isha": "العشاء"][k]!), at: base.addingTimeInterval(Double(dd) * 86400 + h * 3600).timeIntervalSince1970, iq: base.addingTimeInterval(Double(dd) * 86400 + h * 3600 + 1200).timeIntervalSince1970)) } }
+            if let x = try? JSONEncoder().encode(pr) { Shared.d.set(x, forKey: "w_prayers") }
+            Shared.d.set(lg == "ar" ? "القاهرة، مصر" : "Cairo", forKey: "w_place")
+            if let x = try? JSONEncoder().encode(Shared.Wird(on: true, from: 1, to: 5, surah: lg == "ar" ? "سورة الفاتحة" : (lg == "en" ? "Surah Al-Fatihah" : n("سورة الفاتحة")), percent: 12, khatmas: 1, done: false)) { Shared.d.set(x, forKey: "w_wird") }
+            let ay = Shared.Ayah(day: "", s: 94, a: 5, surah: T("سورة {0}", T("الشرح")), text: "فَإِنَّ مَعَ ٱلۡعُسۡرِ يُسۡرًا")
+            let ie = IbadaEntry(date: now)
+            save("L-\(lg)-day-small", Frame(w: 170, h: 170, bg: p.bg, radius: 22, v: DaySmall(e: DayEntry(date: now))))
+            save("L-\(lg)-day-row", Frame(w: 364, h: 170, bg: p.bg, radius: 22, v: PrayerRow(at: now, p: p, hijri: true)))
+            save("L-\(lg)-day-callig", Frame(w: 364, h: 170, bg: p.bg, radius: 22, v: DayCallig(e: DayEntry(date: now))))
+            save("L-\(lg)-day-frame", Frame(w: 364, h: 170, bg: p.bg, radius: 22, v: DayFrame(e: DayEntry(date: now))))
+            save("L-\(lg)-day-large", Frame(w: 364, h: 382, bg: p.bg, radius: 22, v: DayLarge(e: DayEntry(date: now))))
+            save("L-\(lg)-day-lock", Frame(w: 170, h: 76, bg: accBg, radius: 12, v: DayRect(e: DayEntry(date: now)).foregroundStyle(.white)))
+            save("L-\(lg)-next", Frame(w: 170, h: 170, bg: p.bg, radius: 22, v: NextSmall(d: PDay(now), p: p)))
+            save("L-\(lg)-ram-medium", Frame(w: 364, h: 170, bg: p.bg, radius: 22, v: RamadanMedium(s: Hj.season(now), p: p, maghrib: nil, at: now)))
+            save("L-\(lg)-ram-small-in", Frame(w: 170, h: 170, bg: p.bg, radius: 22, v: RamadanSmall(s: Hj.season(inRam), p: p, maghrib: nil, at: inRam)))
+            save("L-\(lg)-ayah", Frame(w: 364, h: 170, bg: p.bg, radius: 22, v: AyahWidgetView(e: AyahEntry(date: now, ayah: ay))))
+            save("L-\(lg)-dhikr", Frame(w: 170, h: 170, bg: p.bg, radius: 22, v: DhikrWidgetView(e: DhikrEntry(date: now, label: T("أذكار الصباح"), text: "سبحان الله وبحمده", count: 100))))
+            save("L-\(lg)-wird", Frame(w: 170, h: 170, bg: p.bg, radius: 22, v: WirdView(e: ie)))
+            save("L-\(lg)-ibada", Frame(w: 364, h: 170, bg: p.bg, radius: 22, v: IbadaView(e: ie)))
+            save("L-\(lg)-wudu", Frame(w: 170, h: 170, bg: p.bg, radius: 22, v: WuduView(e: ie)))
+            save("L-\(lg)-tasbih", Frame(w: 170, h: 170, bg: p.bg, radius: 22, v: TasbihView(e: TasbihEntry(date: now))))
+            save("L-\(lg)-player", Frame(w: 364, h: 170, bg: p.bg, radius: 22, v: NowWidgetView(e: NowEntry(date: now, now: nil))))
+        }
         try? "ok".write(to: dir.appendingPathComponent("done.txt"), atomically: true, encoding: .utf8)
     }
 }
