@@ -487,7 +487,8 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
     /// tests only: as if this prayer's adhan (and its reminder) had come at a place a minute and a half earlier
     static func testFired(_ p: PrayerTime, minutesBefore: Int = 0) {
         let at = Int(p.time.timeIntervalSince1970) - (minutesBefore > 0 ? minutesBefore * 60 : 90), t = Int(Date().timeIntervalSince1970) - 30
-        let l = (UserDefaults.standard.stringArray(forKey: planKey) ?? []) + ["p|\(p.key)|\(at)|\(t)", "pre|\(p.key)|\(at)|\(t)"]
+        // (only this one: an earlier test's entries would answer for it)
+        let l = ["p|\(p.key)|\(at)|\(t)", "pre|\(p.key)|\(at)|\(t)"]
         UserDefaults.standard.set(l, forKey: planKey)
         let f = DateFormatter(); f.dateFormat = "MM-dd HH:mm"
         let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
