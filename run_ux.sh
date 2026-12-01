@@ -77,32 +77,13 @@ lshot() { timeout 30 adb exec-out screencap -p > /tmp/l.png && ffmpeg -v error -
 gox() { adb shell am force-stop $P; timeout 40 adb shell "am start -W -n $P/.MainActivity --ez shot true --es open '$1' $3" > /dev/null; sleep ${2:-14}; }
 dump() { timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
 has() { dump; grep -c "$1" /tmp/ui.xml; }
-for lg in ar en; do
+# the widgets in four languages (drawn as the home screen draws them), and the wird's time, the designer's ayah numbers and reciters
+for lg in ar en fr ur; do
   setpref lang $lg
-  # the mushaf small, middle and large
-  for sz in 1.0 1.8 2.6; do for pg in 1 2 50 604; do setpref mushafSize $sz; gox "page/$pg" 12; lshot "U-$lg-mushaf-$pg-$sz"; adb shell pidof $P >/dev/null || log "$lg mushaf $pg $sz DIED"; done; done
-  setpref mushafSize 1.0
-  # the designer: its reciters (every row full) and the ayah numbers grid
-  gox makerimage 16 "--ez recsheet true"; lshot "U-$lg-maker-reciters"
-  gox makerimage 14; dump; c=$(python3 - <<'PY'
-import re
-x=open('/tmp/ui.xml',encoding='utf-8').read()
-for m in re.finditer(r'<node [^>]*>', x):
-    n=m.group(0)
-    if re.search(r'text="(من|From)"', n):
-        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n); a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
-PY
-); log "$lg maker «من» at: $c"; [ -n "$c" ] && { adb shell input tap $c; sleep 3; lshot "U-$lg-maker-ayahgrid"; }
-  # the suggested accounts and the box of accounts like the first one (as after following it)
-  gox community 18 "--ez cmrel true"; lshot "U-$lg-community-related"
-  adb shell input swipe 540 1500 540 900 500; sleep 2; lshot "U-$lg-community-related2"
-  # the daily wird: open all the way, its lower part in reach
-  gox "#wird" 12; lshot "U-$lg-wird"; log "$lg wird «ابدأ من موضع آخر» on screen: $(has 'ابدأ من موضع آخر\|Start from another')"
-  adb shell input swipe 540 1700 540 700 500; sleep 2; lshot "U-$lg-wird-scrolled"
-  # the adhkar: one card, nothing of the next at its sides
-  gox adhkar 13; lshot "U-$lg-adhkar"
+  gox wshots 25; for i in $(seq 0 16); do adb pull /sdcard/Android/data/$P/files/wshot_$i.png shots/W-$lg-$i.png >/dev/null 2>&1; done
+  gox "#wird" 12; lshot "U-$lg-wird"
+  gox makerimage 3 "--ez recsheet true"; sleep 14; lshot "U-$lg-maker-reciters"
 done
-# the page turning by itself while read: frames of the slide
-setpref lang ar; gox "page/1" 12; adb shell input swipe 250 1200 950 1200 300; for f in 1 2 3 4 5; do sleep 0.1; lshot "U-turn-$f"; done
+setpref lang ar
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 log "crash lines: $(wc -l < shots/crash.txt)"
