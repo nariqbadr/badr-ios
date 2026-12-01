@@ -80,9 +80,19 @@ mk() { # $1 name $2 "surah|from|to|tpl|anim|reciter" $3 open (makervideo/makerim
     [ "$3" = makerimage ] && [ $t -ge 40 ] && break
   done
   snap "mk_$1_end"
+  # the video itself: frames at 3 s and 10 s, its length and size (ffmpeg on the runner)
+  if [ "$3" = makervideo ]; then
+    V=$(adb shell "ls -t /data/data/$P/cache/maker-out/*.mp4 2>/dev/null | head -1" | tr -d '\r')
+    if [ -n "$V" ]; then adb pull "$V" /tmp/mk.mp4 >/dev/null 2>&1
+      ffprobe -v error -show_entries format=duration:stream=codec_name,width,height,nb_frames,r_frame_rate -of compact /tmp/mk.mp4 >> shots/maker.txt 2>&1
+      ffmpeg -v error -y -ss 3 -i /tmp/mk.mp4 -frames:v 1 -vf scale=540:-1 "shots/b_mkv_$1_3s.png" 2>> shots/maker.txt
+      ffmpeg -v error -y -ss 10 -i /tmp/mk.mp4 -frames:v 1 -vf scale=540:-1 "shots/b_mkv_$1_10s.png" 2>> shots/maker.txt
+      rm -f /tmp/mk.mp4; fi
+  fi
   echo "===== $1 ($2) after ${t}s" >> shots/maker.txt
   adb logcat -d -s BZMK:* AndroidRuntime:E | tr -d '\r' | grep -vE "^-----" | tail -40 >> shots/maker.txt
 }
+which ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1)
 setup new.apk new
 echo "== $(adb shell dumpsys package $P | grep -m1 versionName | tr -d '\r')" >> shots/maker.txt
 mk nisa82_yasser "4|82|82|night|fade|ياسر" makervideo 420
