@@ -1,0 +1,77 @@
+exact alarms: SCHEDULE_EXACT_ALARM: allow
+== alarms at the first place (ms, index)
+1796180940955 0
+1796182140955 1
+1796186940955 2
+1796204700955 3
+1796205600955 4
+1796214900955 5
+1796215800955 6
+1796223240955 7
+1796223840955 8
+1796228040955 9
+1796228940955 10
+1796252700955 11
+1796267400956 12
+1796268600956 13
+1796273400956 14
+1796291160956 15
+1796292060956 16
+1796301300956 17
+1796302200956 18
+1796309640956 19
+1796310240956 20
+1796314440956 21
+1796315340956 22
+1796339100956 23
+first alert at Wed Dec  2 03:09:00 UTC 2026
+clock: Wed Dec  2 03:08:45 UTC 2026
+== notifications after it came
+                android.title=String (حان الآن موعد صلاة الفجر)
+                android.title=String (Serial console enabled)
+                android.title=String (Configure AT Translated Set 2 keyboard)
+== the place now: <long name="lat" value="4629159534621622691" /> <string name="placeBy">manual <long name="lon" value="4628377934906292542" /> 
+== alarms after the move
+1796181900201 0
+1796183100201 1
+1796187900201 2
+1796205660201 3
+1796206560201 4
+1796215860201 5
+1796216760201 6
+1796224200201 7
+1796224800201 8
+1796229000201 9
+1796229900201 10
+1796253660201 11
+1796268360201 12
+1796269560201 13
+1796274360201 14
+1796292120201 15
+1796293020201 16
+1796302260201 17
+1796303160201 18
+1796310600201 19
+1796311200201 20
+1796315400201 21
+1796316300201 22
+1796340060201 23
+1796354820201 24
+1796356020201 25
+1796360760201 26
+1796378520201 27
+1796388660201 28
+1796389560201 29
+1796397000201 30
+1796397600201 31
+1796401800201 32
+1796402700201 33
+1796426460202 34
+times moved by (s): [-22801, -16801, -13741, -8341, -8281, -6481, -3841, -3241, -241, 59, 359]
+alerts in the 40 min after the one that came: [959, 2159] s later
+clock: Wed Dec  2 03:27:00 UTC 2026
+12-02 03:27:00.138   550  2584 I ActivityManager: Background started FGS: Allowed [callingPackage: com.bawazirquran.app; callingUid: 10193; uidState: SVC ; uidBFSL: n/a; intent: Intent { cmp=com.bawazirquran.app/.prayer.AdhanService (has extras) }; code:ACTIVITY_STARTER; tempAllowListReason:<e3c262b android.intent.action.TIME_SET/u-1,reasonCode:TIME_CHANGED,duration:20000,callingUid:1000>; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+== notifications 18 minutes later
+                android.title=String (حان الآن موعد صلاة الفجر)
+                android.title=String (Serial console enabled)
+                android.title=String (Configure AT Translated Set 2 keyboard)

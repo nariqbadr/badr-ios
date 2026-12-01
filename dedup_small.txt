@@ -1,0 +1,67 @@
+exact alarms: SCHEDULE_EXACT_ALARM: allow
+== alarms at the first place (ms, index)
+1796166240372 0
+1796180940385 1
+1796182140385 2
+1796186940385 3
+1796204700385 4
+1796205600385 5
+1796214900385 6
+1796215800385 7
+1796223240385 8
+1796223840385 9
+1796228040385 10
+1796228940385 11
+1796252700385 12
+1796267400384 13
+1796268600384 14
+1796273400384 15
+1796291160384 16
+1796292060384 17
+1796301300384 18
+1796302200384 19
+1796309640384 20
+1796310240384 21
+1796314440384 22
+1796315340384 23
+1796339100384 24
+first alert at Tue Dec  1 23:04:00 UTC 2026
+clock: Tue Dec  1 23:03:45 UTC 2026
+== notifications after it came
+                android.title=String (الثلث الأخير من الليل)
+                android.title=String (Serial console enabled)
+                android.title=String (Configure AT Translated Set 2 keyboard)
+== the place now: <long name="lat" value="4629159534621622691" /> <string name="placeBy">manual <long name="lon" value="4629363097324779838" /> 
+== alarms after the move
+1796181060280 0
+1796182260280 1
+1796187060280 2
+1796204820280 3
+1796205720280 4
+1796215020280 5
+1796215920280 6
+1796223360280 7
+1796223960280 8
+1796228160280 9
+1796229060280 10
+1796252820280 11
+1796267520281 12
+1796268720281 13
+1796273520281 14
+1796291280281 15
+1796292180281 16
+1796301420281 17
+1796302320281 18
+1796309760281 19
+1796310360281 20
+1796314560281 21
+1796315460281 22
+1796339220281 23
+times moved by (s): [120]
+alerts in the 40 min after the one that came: [] s later
+clock: Tue Dec  1 23:09:00 UTC 2026
+12-01 23:09:00.156  6576  7127 I GMS_MM_Logger: Memory Metric Logging not allowed. Stopping.
+12-01 23:09:17.636  6356  7474 I GMS_MM_Logger: Memory Metric Logging not allowed. Stopping.
+== notifications 5 minutes later
+                android.title=String (Serial console enabled)
+                android.title=String (Configure AT Translated Set 2 keyboard)
