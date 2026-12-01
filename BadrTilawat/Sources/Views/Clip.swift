@@ -533,7 +533,7 @@ final class ClipExporter {
                             .transformed(by: CGAffineTransform(translationX: g.minX, y: CGFloat(H) - g.maxY))
                         var comp = o.layout == "fill" ? fg.cropped(to: full) : fg.composited(over: bg).cropped(to: full)
                         // the overlay, drawn with the same code as the preview
-                        let r = UIGraphicsImageRendererFormat(); r.scale = 1; r.opaque = false
+                        let r = UIGraphicsImageRendererFormat(); r.scale = 1; r.preferredRange = .standard; r.opaque = false
                         let ov = UIGraphicsImageRenderer(size: CGSize(width: W, height: H), format: r).image { c in
                             ClipEngine.drawOverlay(c.cgContext, o, W: Double(W), H: Double(H), vw: vw > 0 ? vw : srcW, vh: vh > 0 ? vh : srcH, t: t, segs: segs, info: info, t0: t0, t1: t1)
                         }
@@ -1179,7 +1179,7 @@ struct ClipFontsShot: View {
                 keys.append("uthmani")
                 guard let tx = await repo.surahText(21), tx.count >= 104 else { return }
                 let W = 1080.0, rowH = 330.0
-                let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1
+                let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1; fmt.preferredRange = .standard
                 var rows: [(String, UIImage, CGRect)] = []
                 for k in keys {
                     let text = k == "uthmani" ? ClipEngine.qpc(tx[103]) : tx[103]

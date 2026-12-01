@@ -77,7 +77,12 @@ func archPath(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGPath 
     p.addLine(to: CGPoint(x: x + w, y: y + h))
     return p
 }
-func strokePath(_ c: CGContext, _ p: CGPath, _ col: UIColor, _ w: CGFloat) { c.saveGState(); c.addPath(p); c.setStrokeColor(col.cgColor); c.setLineWidth(w); c.setLineCap(.round); c.setLineJoin(.round); c.strokePath(); c.restoreGState() }
+/// a line as a filled outline: some iPhones drew long vertical strokes of the designs (the frames' and the arch's sides)
+/// almost invisible while the horizontal ones were fine; the outline is filled the same in every direction
+func strokePath(_ c: CGContext, _ p: CGPath, _ col: UIColor, _ w: CGFloat) {
+    let o = p.copy(strokingWithWidth: w, lineCap: .round, lineJoin: .round, miterLimit: 10)
+    c.saveGState(); c.addPath(o); c.setFillColor(col.cgColor); c.fillPath(); c.restoreGState()
+}
 func fillPath(_ c: CGContext, _ p: CGPath, _ col: UIColor) { c.saveGState(); c.addPath(p); c.setFillColor(col.cgColor); c.fillPath(); c.restoreGState() }
 func rr(_ r: CGRect, _ rad: CGFloat) -> CGPath { CGPath(roundedRect: r, cornerWidth: rad, cornerHeight: rad, transform: nil) }
 func rectP(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) -> CGRect { CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0) }
@@ -98,7 +103,7 @@ enum MakerBackgrounds {
     static func get(_ tpl: String, _ W: Int, _ H: Int) -> UIImage {
         let key = "\(tpl)|\(W)x\(H)|\(photo.map { "\(ObjectIdentifier($0).hashValue)" } ?? "")"
         lock.lock(); if let b = cache[key] { lock.unlock(); return b }; lock.unlock()
-        let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.preferredRange = .standard; f.opaque = true
         let img = UIGraphicsImageRenderer(size: CGSize(width: W, height: H), format: f).image { r in draw(r.cgContext, tpl, CGFloat(W), CGFloat(H)) }
         lock.lock(); if cache.count > 12 { cache.removeAll() }; cache[key] = img; lock.unlock()
         return img
@@ -321,7 +326,7 @@ enum MakerAnimated {
     nonisolated(unsafe) private static var cloudU: CGFloat = 0
     private static func cloudSprite(_ u: CGFloat) -> UIImage {
         if let cloud, cloudU == u { return cloud }
-        let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = false
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.preferredRange = .standard; f.opaque = false
         var R = Rnd(11)
         let img = UIGraphicsImageRenderer(size: CGSize(width: max(1, 700 * u), height: max(1, 300 * u)), format: f).image { r in
             let c = r.cgContext

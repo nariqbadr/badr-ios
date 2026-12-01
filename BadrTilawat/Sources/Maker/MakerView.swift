@@ -205,7 +205,7 @@ struct MakerView: View {
         guard RootView.shot != nil, ProcessInfo.processInfo.environment["BZ_MKSAVE"] == "1", !ayahs.isEmpty else { return }
         let (W, H) = size, oo = o, a = ayahs
         Task.detached(priority: .userInitiated) {
-            let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
+            let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.preferredRange = .standard; f.opaque = true
             let d = UIGraphicsImageRenderer(size: CGSize(width: W, height: H), format: f).pngData { r in MakerContext.shared.drawFrame(r.cgContext, CGFloat(W), CGFloat(H), MakerEngine.staticFrame(a), oo) }
             let bg = MakerBackgrounds.get(oo.tpl, W, H).pngData()
             let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -218,7 +218,7 @@ struct MakerView: View {
         guard mode != "play", mode != "video", !ayahs.isEmpty else { return }
         let (W, H) = size, oo = o, a = ayahs
         Task.detached(priority: .userInitiated) {
-            let f = UIGraphicsImageRendererFormat(); f.scale = 1
+            let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.preferredRange = .standard
             let img = UIGraphicsImageRenderer(size: CGSize(width: W / 2, height: H / 2), format: f).image { r in
                 r.cgContext.scaleBy(x: 0.5, y: 0.5); MakerContext.shared.drawFrame(r.cgContext, CGFloat(W), CGFloat(H), MakerEngine.staticFrame(a), oo)
             }
@@ -252,7 +252,7 @@ struct MakerView: View {
                     let t = CGFloat(au.time ?? Date().timeIntervalSince(start))
                     if t >= tl.total { break }
                     let img = await Task.detached(priority: .userInitiated) { () -> UIImage in
-                        let f = UIGraphicsImageRendererFormat(); f.scale = 1
+                        let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.preferredRange = .standard
                         return UIGraphicsImageRenderer(size: CGSize(width: W / 2, height: H / 2), format: f).image { r in
                             r.cgContext.scaleBy(x: 0.5, y: 0.5)
                             MakerContext.shared.drawFrame(r.cgContext, CGFloat(W), CGFloat(H), MakerEngine.frameAt(tl, t), oo)
@@ -292,7 +292,7 @@ struct MakerView: View {
         let (W, H) = size, oo = o, a = ayahs, base = fileBase()
         Task {
             let data = await Task.detached(priority: .userInitiated) { () -> Data? in
-                let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
+                let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.preferredRange = .standard; f.opaque = true
                 return UIGraphicsImageRenderer(size: CGSize(width: W, height: H), format: f).pngData { r in MakerContext.shared.drawFrame(r.cgContext, CGFloat(W), CGFloat(H), MakerEngine.staticFrame(a), oo) }
             }.value
             mode = ""; status = nil
@@ -448,7 +448,7 @@ struct MakerView: View {
         .task {
             if thumbs[id] != nil { return }
             let img = await Task.detached(priority: .utility) { () -> UIImage in
-                let f = UIGraphicsImageRendererFormat(); f.scale = 1
+                let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.preferredRange = .standard
                 return UIGraphicsImageRenderer(size: CGSize(width: 270, height: 390), format: f).image { r in
                     r.cgContext.scaleBy(x: 0.25, y: 0.25)
                     var oo = MakerOpts(); oo.tpl = id; oo.videos = ["scene:sky"]; oo.surah = 24
