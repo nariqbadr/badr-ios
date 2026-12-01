@@ -91,8 +91,8 @@ log "== $(adb shell dumpsys package $P | grep -m1 versionName | tr -d '\r')"
 adb logcat -c
 go reciter 15; tapt 'text="تشغيل"' && sleep 10; log "3 reciter play: $(media) | $(title)"; snap f3_reciter_tap; alive
 adb shell input keyevent KEYCODE_MEDIA_STOP
-go "#theme" 15; tapt 'text="[^"]*فضي[^"]*"' && sleep 3; snap f5_theme; alive; log "5 theme now: $(adb shell cat /data/data/$P/shared_prefs/badr.xml | tr -d '\r' | grep -oE '<string name="theme">[^<]*')"
-setpref theme ""
+# (the theme picker: its own run, android-theme)
+setpref theme silver; go "" 15; snap f5_silver_home; alive; setpref theme ""
 go "#lang" 15; tapt 'text="English"' && sleep 4; snap f6_lang; alive; log "6 language now: $(adb shell cat /data/data/$P/shared_prefs/badr.xml | tr -d '\r' | grep -oE '<string name="lang">[^<]*')"
 setpref lang ar
 # 7) the live broadcast, 8) a video recitation
