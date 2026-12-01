@@ -70,7 +70,8 @@ const badge = (m, max = 3) => { const l = badgeList(m); return l.length ? `<span
 /** Labelled badges on the profile. */
 const badgeChips = m => { const l = badgeList(m); return l.length ? `<div class="cm-chips">${l.map(k => `<span class="cm-bchip ${BADGES[k][2]}">${badge1(k)}${BADGES[k][0]}</span>`).join('')}</div>` : ''; };
 const avatar = (m, size = '') => {
-  const a = m && m.avatar, letter = esc(((m && (m.name || m.handle)) || '?').trim().charAt(0));
+  // the first letter whole: «𝐇𝐚𝐠𝐚𝐫» (styled letters) → «H», an emoji stays whole (half of one showed «?»)
+  const a = m && m.avatar, letter = esc(([...((m && (m.name || m.handle)) || '?').normalize('NFKC').trim()][0] || '?').toUpperCase());
   return `<span class="cm-av ${size}">${a ? `<img src="${esc(a)}" alt="" loading="lazy">` : `<b>${letter}</b>`}</span>`;
 };
 /** Escape, then turn @mentions, #hashtags and links into links. */
@@ -580,21 +581,26 @@ async function onPostAction(btn, e) {
 }
 async function follow(handle, on, btn) {
   if (needLogin('سجّل الدخول لتتابع')) return;
-  try { const j = await api('c_follow', { form: { handle, on: on ? 1 : 0 } }); toast(on ? `تتابع @${handle} الآن` : `ألغيت متابعة @${handle}`); if (btn) { btn.dataset.on = on ? '1' : '0'; btn.className = on ? 'btn ghost cm-following' : 'btn gold'; btn.textContent = on ? 'تتابعه' : btn.dataset.back === '1' ? 'رد المتابعة' : 'متابعة'; } if (on && btn) showRelated(handle, btn); return j; } catch (e) { toast(msg(e)); }
+  // the accounts like them are asked for at the same moment (they show as the follow is done, not after)
+  const shown = btn ? $$('[data-sugrow]', btn.closest('.cm-card, .cm-sugstrip, .cm-main') || document).map(el => el.dataset.sugrow).filter(h => h !== handle) : [];
+  const rel = on && btn ? api('c_suggest', { query: sugQuery({ for: handle }, shown) }).catch(() => null) : null;
+  try { const j = await api('c_follow', { form: { handle, on: on ? 1 : 0 } }); toast(on ? `تتابع @${handle} الآن` : `ألغيت متابعة @${handle}`); if (btn) { btn.dataset.on = on ? '1' : '0'; btn.className = on ? 'btn ghost cm-following' : 'btn gold'; btn.textContent = on ? 'تتابعه' : btn.dataset.back === '1' ? 'رد المتابعة' : 'متابعة'; } if (rel) showRelated(handle, btn, rel); return j; } catch (e) { toast(msg(e)); }
 }
 /* «حسابات مقترحة» as on X: «×» closes one for good (a member: on the site; a visitor: on this device), and following
    someone opens a few accounts like them right under them */
 const NOSUG = 'bz_nosug';
 const nosug = () => { try { return JSON.parse(localStorage.getItem(NOSUG) || '[]'); } catch { return []; } };
-const sugQuery = (q = {}) => (C.me ? q : { ...q, skip: nosug().join(',') });
+// a visitor's closed ones go along; so do the ones already on screen when asking for those like someone (not shown twice)
+const sugQuery = (q = {}, shown = []) => { const sk = [...(C.me ? [] : nosug()), ...shown]; return sk.length ? { ...q, skip: [...new Set(sk)].join(',') } : q; };
 async function sugHide(handle) {
   $$('[data-sugrow]').forEach(el => { if (el.dataset.sugrow === handle) el.remove(); });
   $$('.cm-related, .cm-sugstrip').forEach(box => { if (!box.querySelector('[data-sugrow]')) box.remove(); });
   if (C.me) { try { await api('c_suggest_hide', { form: { handle, on: 1 } }); } catch {} }
   else { try { localStorage.setItem(NOSUG, JSON.stringify([...new Set([...nosug(), handle])].slice(-200))); } catch {} }
 }
-async function showRelated(handle, btn) {
-  let j; try { j = await api('c_suggest', { query: sugQuery({ for: handle }) }); } catch { return; }
+async function showRelated(handle, btn, ask) {
+  let j; try { j = await (ask || api('c_suggest', { query: sugQuery({ for: handle }) })); } catch { return; }
+  if (!j) return;
   $$('.cm-related').forEach(el => el.remove());
   if (!j.people || !j.people.length) return;
   const box = document.createElement('div');

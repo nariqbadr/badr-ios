@@ -1172,7 +1172,7 @@ function bz_api_c_suggest(): void {
     $backSet = array_fill_keys($back, 1);
     bzc_suggest_out(array_map(fn($i) => bzc_pub_member($rows[$i], true) + ['iFollow' => false, 'followsMe' => isset($backSet[$i])], $ids));
 }
-/** a visitor's closed suggestions (handles, kept on the device): their ids */
+/** handles sent along: a visitor's closed suggestions (kept on the device), and the ones already on screen (not shown twice) */
 function bzc_skip_handles(string $csv): array {
     global $wpdb;
     $hs = array_slice(array_values(array_filter(array_map(fn($h) => strtolower(preg_replace('/[^A-Za-z0-9_.]/', '', ltrim(trim($h), '@'))), explode(',', $csv)))), 0, 200);
@@ -1201,6 +1201,7 @@ function bzc_suggest_related(?array $v, string $for, array $skip, array $mine): 
     $take($wpdb->get_results($wpdb->prepare("SELECT m.* FROM $f x JOIN $mt m ON m.id = x.followee WHERE x.follower = %d AND m.status = 'active'$not LIMIT 60", $tid), ARRAY_A) ?: [], fn($r) => 16);
     $take($wpdb->get_results($wpdb->prepare("SELECT m.* FROM $f x JOIN $mt m ON m.id = x.follower WHERE x.followee = %d AND m.status = 'active'$not ORDER BY m.followers DESC LIMIT 60", $tid), ARRAY_A) ?: [], fn($r) => 6);
     $now = time();
+    foreach ($rows as $id => $r) if ($now - (int)$r['last_seen'] > 120 * DAY_IN_SECONDS) unset($rows[$id], $score[$id]);   // away for months
     foreach ($rows as $id => $r) {
         $days = max(0, ($now - (int)$r['last_seen']) / DAY_IN_SECONDS);
         $score[$id] += 5 * log(1 + (int)$r['followers']) + ((int)$r['posts'] > 0 ? 5 : 0) + max(0, 8 - $days / 4) + ((int)$r['verified'] > 0 || (string)$r['badges'] !== '' ? 6 : 0);
@@ -1209,7 +1210,7 @@ function bzc_suggest_related(?array $v, string $for, array $skip, array $mine): 
     $ids = array_slice(array_keys($score), 0, 6);
     // too few around them: the usual ones (badged and active members), the most followed first
     if (count($ids) < 3) {
-        $more = $wpdb->get_results("SELECT * FROM $mt m WHERE m.status = 'active' AND (m.posts > 0 OR m.verified > 0 OR m.badges <> '')$not AND m.id NOT IN (" . bzc_ids_sql(array_merge($ids, [0])) . ") ORDER BY m.verified DESC, m.followers DESC, m.last_seen DESC LIMIT " . (6 - count($ids)), ARRAY_A) ?: [];
+        $more = $wpdb->get_results($wpdb->prepare("SELECT * FROM $mt m WHERE m.status = 'active' AND m.last_seen > %d AND (m.posts > 0 OR m.verified > 0 OR m.badges <> '')$not AND m.id NOT IN (" . bzc_ids_sql(array_merge($ids, [0])) . ") ORDER BY m.verified DESC, m.followers DESC, m.last_seen DESC LIMIT " . (6 - count($ids)), time() - 90 * DAY_IN_SECONDS), ARRAY_A) ?: [];
         foreach ($more as $r) { $rows[(int)$r['id']] = $r; $ids[] = (int)$r['id']; }
     }
     $back = $v ? array_fill_keys(array_map('intval', $wpdb->get_col($wpdb->prepare("SELECT follower FROM $f WHERE followee = %d", (int)$v['id'])) ?: []), 1) : [];
