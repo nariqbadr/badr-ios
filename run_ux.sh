@@ -87,7 +87,7 @@ done
 # the screens that were cut or turned in the longer languages
 for lg in en ru fr; do
   setpref lang $lg
-  for k in drawer prayerSettings about; do gox "$k" 13; lshot "V-$lg-$k"; done
+  for k in drawer prayerSettings about "#wird" makerimage; do gox "$k" 13; lshot "V-$lg-$k"; done
 done
 setpref lang ar
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
