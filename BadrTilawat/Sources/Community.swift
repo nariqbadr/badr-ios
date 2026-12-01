@@ -221,9 +221,10 @@ final class Community: ObservableObject {
         var q: [String: String] = [:]
         if let forHandle { q["for"] = forHandle }
         // a visitor's closed ones, and the ones already on screen (not shown twice)
-        var sk = (me == nil ? nosugLocal : []) + shown.filter { $0 != forHandle }
-        sk = sk.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-        if !sk.isEmpty { q["skip"] = sk.joined(separator: ",") }
+        if me == nil, !nosugLocal.isEmpty { q["skip"] = nosugLocal.joined(separator: ",") }
+        // (the ones on screen come last there, filling in when there are too few others)
+        let sh = shown.filter { $0 != forHandle }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        if !sh.isEmpty { q["shown"] = sh.joined(separator: ",") }
         let j = try await api("c_suggest", query: q); return (j["people"].array.map(Member.init), j["tags"].array.map { ($0["tag"].str, $0["n"].int) })
     }
     private var nosugLocal: [String] { (UserDefaults.standard.string(forKey: "nosug") ?? "").split(separator: ",").map(String.init) }
