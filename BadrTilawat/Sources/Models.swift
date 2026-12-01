@@ -101,6 +101,9 @@ struct Site {
     var shareText: String { j["app"]["shareText"].str }
     var update: AppUpdate { let u = j["app"]["update"]
         return AppUpdate(latestVersion: u["latestVersion"].str, latestCode: u["latestCode"].int, minCode: u["minCode"].int, force: u["force"].bool(), message: u["message"].str, url: u["url"].str) }
+    /// the iPhone app's own versions (its build numbers are not Android's): «التحكم في التطبيق» → تحديث الآيفون
+    var updateIos: AppUpdate { let u = j["app"]["updateIos"]
+        return AppUpdate(latestVersion: u["latestVersion"].str, latestCode: u["latestBuild"].int, minCode: u["minBuild"].int, force: u["force"].bool(), message: u["message"].str, url: u["url"].str) }
     var notice: AppNotice { let n = j["app"]["announcement"]
         return AppNotice(enabled: n["enabled"].bool(), style: n["style"].str, title: n["title"].str, text: n["text"].str, image: n["image"].str, link: n["link"].str, linkLabel: n["linkLabel"].str, id: n["id"].str) }
     /// A section shows only if both the site and the app settings allow it.
