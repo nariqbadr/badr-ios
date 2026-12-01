@@ -91,11 +91,13 @@ mk() { # $1 name $2 "surah|from|to|tpl|anim|reciter" $3 open (makervideo/makerim
   fi
   echo "===== $1 ($2) after ${t}s" >> shots/maker.txt
   adb logcat -d -s BZMK:* AndroidRuntime:E | tr -d '\r' | grep -vE "^-----" | tail -40 >> shots/maker.txt
+  echo "-- app log" >> shots/maker.txt
+  PID=$(adb shell pidof $P | tr -d '\r'); [ -n "$PID" ] && adb logcat -d --pid=$PID | tr -d '\r' | grep -E " [EW] " | tail -25 | cut -c1-240 >> shots/maker.txt
 }
 which ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1)
 setup new.apk new
 echo "== $(adb shell dumpsys package $P | grep -m1 versionName | tr -d '\r')" >> shots/maker.txt
-mk nisa82_yasser "4|82|82|night|fade|ياسر" makervideo 420
+mk nisa82_yasser "4|82|82|night|fade|ياسر" makervideo 300
 mk ahqaf_turki_sea "46|13|16|sea|shine|بدر التركي" makervideo 600
 mk nur_emerald_img "24|35|36|emerald|fade|بدر التركي" makerimage 60
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
