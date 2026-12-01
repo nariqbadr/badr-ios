@@ -336,8 +336,11 @@ private struct Stat: View {
     let t: String, v: String, p: WPal
     var body: some View { VStack(spacing: 1) { Text(t).font(plex(10.5)).foregroundStyle(p.muted); Text(v).font(plex(14, .bold)).foregroundStyle(p.text) } }
 }
+/// «اليوم ١٢» of Ramadan is «Day 12», not «Today 12» (the word «اليوم» means both)
+func dayN(_ n: Int) -> String { WL.ar ? "اليوم \(n)" : T("(اليوم {0} من الشهر)", n) }
+var dayOfMonth: String { WL.ar ? "اليوم" : T("(اليوم من الشهر)") }
 func seasonTitle(_ d: Date) -> String { switch Hj.season(d) { case .before: return T("رمضان بعد"); case .ramadan: return T("رمضان"); case .eid: return T("عيد الفطر") } }
-func seasonValue(_ d: Date) -> String { switch Hj.season(d) { case .before(let n, _): return Hj.daysText(n); case .ramadan(let n): return T("اليوم {0}", n); case .eid: return T("مبارك") } }
+func seasonValue(_ d: Date) -> String { switch Hj.season(d) { case .before(let n, _): return Hj.daysText(n); case .ramadan(let n): return dayN(n); case .eid: return T("مبارك") } }
 
 /// lock screen: the weekday and the hijri date, then Ramadan
 struct DayRect: View {
@@ -483,7 +486,7 @@ struct RamadanView: View {
                         switch s {
                         case .before(let n, _): Text(rtl(T("بعد {0}", Hj.daysText(n)))).font(plex(14, .bold)); Text(rtl(Hj.gregFull(Hj.ramadanStart(e.date)))).font(plex(11)).opacity(0.75)
                         case .ramadan(let n):
-                            Text(rtl(T("اليوم {0}", n))).font(plex(14, .bold))
+                            Text(rtl(dayN(n))).font(plex(14, .bold))
                             if let m = maghrib { HStack(spacing: 4) { Text(T("الإفطار")).font(plex(11)); Countdown(to: m.at, font: plex(12, .bold), color: .primary) } }
                         case .eid: Text(T("عيد مبارك")).font(plex(14, .bold)); Text(T("تقبّل الله منا ومنكم")).font(plex(11))
                         }
@@ -561,7 +564,7 @@ struct RamadanSmall: View {
                 }.environment(\.layoutDirection, WL.dir)
             case .ramadan(let n):
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(T("اليوم")).font(plex(13, .semibold)).foregroundStyle(p.muted)
+                    Text(dayOfMonth).font(plex(13, .semibold)).foregroundStyle(p.muted)
                     Text(String(n)).font(plex(34, .bold)).foregroundStyle(p.text)
                 }
             case .eid: Text(T("عيد مبارك")).font(plex(18, .bold)).foregroundStyle(p.text)
@@ -604,7 +607,7 @@ struct RamadanMedium: View {
                 case .ramadan(let n):
                     Text(T("رمضان كريم")).font(plex(11)).foregroundStyle(p.muted)
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Text(T("اليوم")).font(plex(14, .semibold)).foregroundStyle(p.muted)
+                        Text(dayOfMonth).font(plex(14, .semibold)).foregroundStyle(p.muted)
                         Text(String(n)).font(plex(36, .bold)).foregroundStyle(p.text)
                     }
                     if let m = maghrib { HStack(spacing: 4) { Text(T("الإفطار")).font(plex(11)).foregroundStyle(p.muted); Countdown(to: m.at, font: plex(12, .bold), color: p.gold) } }
@@ -805,14 +808,14 @@ struct WirdView: View {
             }
             if let w, w.on {
                 Spacer(minLength: 0)
-                Text(w.from == w.to ? T("صفحة {0}", w.from.ar) : T("صفحة {0} – {1}", w.from.ar, w.to.ar)).font(plex(fam == .systemSmall ? 19 : 22, .bold)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.7)
+                Text(w.from == w.to ? T("صفحة {0}", w.from) : T("صفحة {0} – {1}", w.from, w.to)).font(plex(fam == .systemSmall ? 19 : 22, .bold)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.7)
                 Text(w.surah).font(amiri(16)).foregroundStyle(p.text.opacity(0.85))
                 Spacer(minLength: 0)
                 ProgressView(value: Double(w.percent), total: 100).tint(p.gold)
                 HStack {
-                    Text(T("الختمة {0}٪", w.percent.ar)).font(plex(10.5)).foregroundStyle(p.muted)
+                    Text(T("الختمة {0}٪", w.percent)).font(plex(10.5)).foregroundStyle(p.muted)
                     Spacer()
-                    if w.khatmas > 0 { Text(T("الختمات {0}", w.khatmas.ar)).font(plex(10.5)).foregroundStyle(p.muted) }
+                    if w.khatmas > 0 { Text(T("الختمات {0}", w.khatmas)).font(plex(10.5)).foregroundStyle(p.muted) }
                 }
             } else {
                 Spacer(minLength: 0)

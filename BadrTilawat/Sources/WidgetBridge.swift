@@ -28,6 +28,8 @@ enum WidgetBridge {
     /// the language's code and each word's translation, shared through the App Group
     static let words: [String] = [
         "(أيام)",
+        "(اليوم {0} من الشهر)",
+        "(اليوم من الشهر)",
         "(يوم)",
         "{0} أيام",
         "{0} مرات",
@@ -115,6 +117,7 @@ enum WidgetBridge {
         "ورد اليوم من المصحف ونسبة الختمة",
         "وردك اليوم",
         "يوم واحد",
+        "يومان",
         "١ رمضان {0}"
     ]
     static func lang() {

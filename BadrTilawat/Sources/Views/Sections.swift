@@ -126,8 +126,9 @@ struct AboutView: View {
             VStack(spacing: 0) {
                 ArchImg(raw: a?["image"].str.isEmpty == false ? a!["image"].str : featured?.image).frame(width: 210, height: 272)
                     .background(RadialGradient(colors: [c.gold.opacity(0.2), .clear], center: UnitPoint(x: 0.5, y: 0.45), startRadius: 0, endRadius: 210))
-                Text(a?["title"].str.isEmpty == false ? a!["title"].str : tr("عن الشيخ")).font(F.plex(14, .semibold)).foregroundStyle(c.gold).padding(.top, 16)
-                Text(a?["name"].str.isEmpty == false ? a!["name"].str : featured?.name ?? "").font(F.amiri(28)).foregroundStyle(c.text).multilineTextAlignment(.center)
+                // the site's words for the page (Arabic) in the app's language, when the language has them
+                Text(tr(a?["title"].str.isEmpty == false ? a!["title"].str : "عن الشيخ")).font(F.plex(14, .semibold)).foregroundStyle(c.gold).padding(.top, 16)
+                Text(tr(a?["name"].str.isEmpty == false ? a!["name"].str : featured?.name ?? "")).font(F.amiri(28)).foregroundStyle(c.text).multilineTextAlignment(.center)
                 if let i = a?["intro"].str, !i.isEmpty { Text(i).font(F.plex(16)).foregroundStyle(c.muted).multilineTextAlignment(.center).padding(.top, 6) }
                 if let f = featured { GoldButton(title: tr("استمع لتلاواته"), icon: "headphones") { ui.path.append(.reciter(f.id)) }.padding(.top, 14) }
                 Ornament(width: 200).padding(.vertical, 18)
