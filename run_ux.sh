@@ -84,6 +84,11 @@ for lg in ar en fr ur; do
   gox "#wird" 12; lshot "U-$lg-wird"
   gox makerimage 3 "--ez recsheet true"; sleep 14; lshot "U-$lg-maker-reciters"
 done
+# the screens that were cut or turned in the longer languages
+for lg in en ru fr; do
+  setpref lang $lg
+  for k in drawer prayerSettings about; do gox "$k" 13; lshot "V-$lg-$k"; done
+done
 setpref lang ar
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 log "crash lines: $(wc -l < shots/crash.txt)"
