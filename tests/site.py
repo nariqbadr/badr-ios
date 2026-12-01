@@ -59,7 +59,7 @@ with sync_playwright() as p:
     # as a real browser says it is (the live site's cache holds its scripts back from «HeadlessChrome»)
     UA_P = 'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
     UA_D = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
-    for dev, opts in (('phone', dict(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True, user_agent=UA_P)),
+    for dev, opts in () if os.environ.get('DASHONLY') else (('phone', dict(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True, user_agent=UA_P)),
                       ('desktop', dict(viewport={'width': 1366, 'height': 900}, user_agent=UA_D))):
         ctx = b.new_context(locale='ar', **opts)
         extra = []
@@ -108,7 +108,7 @@ with sync_playwright() as p:
         # the dashboard's first opening: its owner account (as the site's owner makes it once)
         pg.goto(BASE + 'dashboard/'); time.sleep(4)
         try:
-            pg.fill('#sn', 'المالك'); pg.fill('#su', 'owner'); pg.fill('#sp', 'Owner-pass-2026')
+            pg.fill('#sn', 'المالك'); pg.fill('#su', 'dashowner2026'); pg.fill('#sp', 'Owner-pass-2026')
             if pg.locator('#sp2').count(): pg.fill('#sp2', 'Owner-pass-2026')
             pg.locator('#sf button[type=submit], #sf button').last.click(); time.sleep(5)
             print('dashboard owner made:', pg.locator('#content').count() > 0)
