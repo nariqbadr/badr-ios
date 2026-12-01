@@ -13,22 +13,22 @@ jobs:
           sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null
           pip install -q -U yt-dlp faster-whisper
           yt-dlp --version
-      - name: grab the Makkah and Madinah streams (90 s each)
+      - name: playlists
         run: |
-          for U in http://m.live.net.sa:1935/live/quran/playlist.m3u8 https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku/index.m3u8 http://m.live.net.sa:1935/live/sunnah/playlist.m3u8 https://cdn-globecast.akamaized.net/live/eds/saudi_sunnah/hls_roku/index.m3u8; do
-            n=$(echo "$U" | md5sum | cut -c1-6); echo "== $U"
-            timeout 120 ffmpeg -loglevel error -y -i "$U" -t 60 -c copy "g_$n.ts" && ls -la "g_$n.ts" && ffprobe -v error -show_entries stream=codec_type,codec_name,width,height -of compact "g_$n.ts" && ffmpeg -loglevel error -y -ss 20 -i "g_$n.ts" -frames:v 1 "f_$n.jpg" || echo "FAILED $U"
-          done
-          f=$(ls g_*.ts 2>/dev/null | head -1); [ -n "$f" ] && cp "$f" grab.ts || true
-      - name: listen (whisper)
+          for U in https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku/index.m3u8 https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku/playlist.m3u8 https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls/index.m3u8 https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_mobile/index.m3u8; do echo "== $U"; curl -s --max-time 15 "$U" | head -20; done
+      - name: grab 4 minutes and listen
         run: |
-          if [ -f grab.ts ]; then ffmpeg -loglevel error -y -i grab.ts -ac 1 -ar 16000 a.wav; python3 - <<'PY'
+          timeout 300 ffmpeg -loglevel error -y -i https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku/index.m3u8 -t 240 -c copy grab.ts; ls -la grab.ts
+          ffmpeg -loglevel error -y -ss 60 -i grab.ts -frames:v 1 f_mk.jpg
+          ffmpeg -loglevel error -y -i grab.ts -ac 1 -ar 16000 -f s16le a.raw
+          python3 - <<'PY'
+          import numpy as np
           from faster_whisper import WhisperModel
-          m = WhisperModel("base", device="cpu", compute_type="int8")
-          segs, info = m.transcribe("a.wav", language="ar", word_timestamps=True, vad_filter=False)
+          a = np.frombuffer(open('a.raw','rb').read(), dtype=np.int16).astype(np.float32) / 32768
+          m = WhisperModel("small", device="cpu", compute_type="int8")
+          segs, info = m.transcribe(a, language="ar", word_timestamps=True, vad_filter=False, beam_size=1)
           for s in segs: print(f"{s.start:6.1f}-{s.end:6.1f} {s.text}")
           PY
-          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
