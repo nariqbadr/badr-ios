@@ -43,9 +43,10 @@ jobs:
           TP: ${{ secrets.BZ_TEST_PASS }}
           VTONLY: ${{ contains(github.event.head_commit.message, '[vtonly]') || contains(github.event.head_commit.message, '[pnonly]') }}
           PNONLY: ${{ contains(github.event.head_commit.message, '[pnonly]') }}
+          LANGS: ${{ contains(github.event.head_commit.message, '[langs]') }}
           VT: ${{ contains(github.event.head_commit.message, '[vt]') || contains(github.event.head_commit.message, '[vtonly]') }}
         continue-on-error: true
-        timeout-minutes: 70
+        timeout-minutes: 140
         run: |
           mkdir -p shots
           grep -q "BUILD SUCCEEDED" build.log || { echo "device build failed, skip"; exit 0; }
@@ -74,6 +75,18 @@ jobs:
           # a first launch to fetch the site's data (the screens below open what it lists)
           SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ROUTE=home T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
           sleep 25
+          # [langs]: every language, the same screens (the ayah numbers in the mushaf at pages 1 and 50 among them), then stop
+          if [ "$LANGS" = true ]; then
+            for lg in ar en ur hi bn id tr fr ms fa ru; do
+              for r in home recitations reciter prayer prayerSettings adhkar quran mushaf@1 mushaf@50 surah quranSearch community drawer wird about friday maker library; do
+                rt=${r%@*}; pg=1; [ "$r" != "$rt" ] && pg=${r#*@}
+                SIMCTL_CHILD_BZ_LANG=$lg SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="mushafPage=$pg" SIMCTL_CHILD_BZ_ROUTE=$rt T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "$lg $r launch hung" >> shots/runs.txt
+                sleep 12
+                T 20 xcrun simctl io "$UDID" screenshot /tmp/l.png >/dev/null 2>&1 && sips -Z 1100 -s format jpeg -s formatOptions 62 /tmp/l.png --out "shots/L-$lg-${r//@/_}.jpg" >/dev/null 2>&1 || echo "$lg $r no shot" >> shots/runs.txt
+              done
+            done
+            exit 0
+          fi
           # the place follows the phone: four cities one after another, the place saved and the prayer page each time (loc.txt)
           echo "tz: $(date +%Z) $(date)" > shots/loc.txt
           for c in "cairo 30.0444,31.2357" "jeddah 21.4858,39.1925" "london 51.5072,-0.1276" "makkah 21.4225,39.8262"; do

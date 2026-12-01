@@ -50,7 +50,8 @@ enum MushafData {
         for l in pages[p - 1] { if case .words(let s) = l { for x in s where !out.contains(x.g) { out.append(x.g) } } }
         return out
     }
-    static func endMark(_ g: Int) -> String { "\u{06DD}" + sa(g).1.ar }
+    /// the end mark with its number inside: Arabic-Indic digits whatever the language (the font draws «۝» and them as one ornament)
+    static func endMark(_ g: Int) -> String { "\u{06DD}" + sa(g).1.qar }
 }
 
 /// «استمع للصفحة»: ayah after ayah with the chosen reciter; the page turns by itself.
