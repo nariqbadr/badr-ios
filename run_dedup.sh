@@ -116,6 +116,6 @@ PY
   echo "== notifications 5 minutes later" >> $O; notes >> $O
   adb shell cmd statusbar expand-notifications; sleep 3; snap "dedup_$2_shade"; adb shell cmd statusbar collapse
 }
-dedup old.apk old
 dedup new.apk new
+dedup old.apk old
 echo finished > shots/dedup_done.txt
