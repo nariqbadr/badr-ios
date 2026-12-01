@@ -15,6 +15,14 @@ DASH = ['overview', 'recitations', 'reciters', 'timing', 'reciternames', 'fiqh',
 IGNORE = re.compile(r'googletagmanager|google-analytics|onesignal|doubleclick|facebook|youtube\.com/(api|s/player)|ytimg|favicon|Permissions policy|'
                     r'net::ERR_ABORTED|ERR_BLOCKED_BY_CLIENT|third-party cookie|was preloaded using link preload')
 report = {}
+def rec(k, v):
+    report[k] = v
+    errs = v.get('errors', []) if isinstance(v, dict) else []
+    extra = (' | ' + ' ; '.join(v.get('steps', []))) if isinstance(v, dict) and v.get('steps') else ''
+    if isinstance(v, dict) and 'content' in v: extra += f" | {v['content'][:90]} | notice={v['errorNotice']}"
+    print(f"{'OK ' if not errs else 'ERR'} {k}: {len(errs)}{extra}", flush=True)
+    for e in errs[:6]: print('     ', e, flush=True)
+    if not isinstance(v, dict): print('     ', v, flush=True)
 
 # on the test WordPress the pictures of the content live on the real server: their 404s here are not the site's
 IMG404 = re.compile(r'\.(jpe?g|png|webp|gif)(\?|$)', re.I)
@@ -24,7 +32,7 @@ def watch(pg, bucket):
     pg.on('requestfailed', lambda r: urlparse(r.url).netloc == HOST and not IGNORE.search(r.url + ' ' + (r.failure or '')) and bucket.append(f'FAILED {r.method} {r.url[:160]} {r.failure}'))
     pg.on('response', lambda r: urlparse(r.url).netloc == HOST and r.status >= 400 and not IGNORE.search(r.url) and not (TAG == 'local' and r.status == 404 and IMG404.search(r.url)) and bucket.append(f'HTTP {r.status} {r.url[:160]}'))
 
-def visit(pg, url, name, bucket, wait=2.5):
+def visit(pg, url, name, bucket, wait=2.5, ready="() => document.querySelector('.track, .view:not([hidden]) .tcard, .view:not([hidden]) article, #cmTopC, .mq-page, .dh-card') !== null"):
     try:
         r = pg.goto(url, wait_until='domcontentloaded', timeout=45000)
         try: pg.wait_for_load_state('networkidle', timeout=15000)
@@ -32,7 +40,7 @@ def visit(pg, url, name, bucket, wait=2.5):
         # a person moves and scrolls: scripts held back until then run now
         try: pg.mouse.move(200, 300); pg.mouse.wheel(0, 200); time.sleep(0.4); pg.mouse.wheel(0, -200)
         except Exception: pass
-        try: pg.wait_for_function("() => document.querySelector('.track, .view:not([hidden]) .tcard, .view:not([hidden]) article, #cmTopC, .mq-page, .dh-card') !== null", timeout=20000)
+        try: pg.wait_for_function(ready, timeout=20000)
         except Exception: pass
         time.sleep(wait)
         st = r.status if r else None
@@ -58,7 +66,7 @@ with sync_playwright() as p:
         for rt in ROUTES:
             bucket = []; pg = ctx.new_page(); watch(pg, bucket)    # a page of its own: no listeners left over
             visit(pg, BASE + rt, f'{dev}-{rt or "home"}', bucket)
-            report[f'{dev} /{rt}'] = {'url': pg.url, 'errors': bucket}
+            rec(f'{dev} /{rt}', {'url': pg.url, 'errors': bucket})
             pg.close()
         # pages reached from the lists: a reciter, a collection, a watch page, a clip, a surah to read
         pg2 = ctx.new_page(); b2 = []; watch(pg2, b2); visit(pg2, BASE + 'recitations', f'{dev}-recitations2', b2)
@@ -69,9 +77,9 @@ with sync_playwright() as p:
         for part, u in extra:
             bucket = []; q = ctx.new_page(); watch(q, bucket); visit(q, u, f'{dev}-{part}', bucket, 4)
             if part == 'watch':
-                try: report[f'{dev} watch video'] = q.evaluate("() => { const v = document.querySelector('video'); return v ? {src: (v.currentSrc||'').slice(0,80), ready: v.readyState, err: v.error && v.error.code} : 'no video' }")
+                try: rec(f'{dev} watch video', q.evaluate("() => { const v = document.querySelector('video'); return v ? {src: (v.currentSrc||'').slice(0,80), ready: v.readyState, err: v.error && v.error.code} : 'no video' }"))
                 except Exception as e: report[f'{dev} watch video'] = str(e)[:100]
-            report[f'{dev} {part}'] = {'url': u, 'errors': bucket}
+            rec(f'{dev} {part}', {'url': u, 'errors': bucket})
             q.close()
         # things a visitor does on the home page: play the first recitation, the menu, search
         bucket = []; h = ctx.new_page(); watch(h, bucket); visit(h, BASE, f'{dev}-home-again', bucket)
@@ -91,7 +99,7 @@ with sync_playwright() as p:
             h.locator('#searchBtn').first.click(timeout=5000); time.sleep(1)
             h.keyboard.type('الفاتحة'); time.sleep(2.5); h.screenshot(path=f'{OUT}/{dev}-search.png'); steps.append('search ok')
         except Exception as e: steps.append('search FAILED: ' + str(e)[:160])
-        report[f'{dev} home actions'] = {'steps': steps, 'errors': bucket}
+        rec(f'{dev} home actions', {'steps': steps, 'errors': bucket})
         ctx.close()
     # the dashboard (only on the test WordPress, signed in as its admin)
     if TAG == 'local':
@@ -108,20 +116,13 @@ with sync_playwright() as p:
         pg.screenshot(path=f'{OUT}/dash-first.png')
         for name in DASH:
             bucket = []; q = ctx.new_page(); watch(q, bucket)
-            visit(q, BASE + 'dashboard/#/' + name, f'dash-{name}', bucket, 3)
-            try: txt = q.inner_text('#content')[:160].replace('\n', ' | ')
+            visit(q, BASE + 'dashboard/#/' + name, f'dash-{name}', bucket, 2, ready="() => { const c = document.querySelector('#content'); return c && !c.querySelector('.spin') }")
+            try: txt = q.inner_text('#content', timeout=5000)[:160].replace('\n', ' | ')
             except Exception as e: txt = 'NO CONTENT: ' + str(e)[:80]
             bad = q.locator('#content .notice.bad').count()
-            report[f'dash {name}'] = {'errors': bucket, 'content': txt, 'errorNotice': bad}
+            rec(f'dash {name}', {'errors': bucket, 'content': txt, 'errorNotice': bad})
             q.close()
         ctx.close()
     b.close()
 
 json.dump(report, open(f'{OUT}/report.json', 'w'), ensure_ascii=False, indent=1)
-for k, v in report.items():
-    errs = v.get('errors', []) if isinstance(v, dict) else []
-    extra = (' | ' + ' ; '.join(v.get('steps', []))) if isinstance(v, dict) and v.get('steps') else ''
-    if isinstance(v, dict) and 'content' in v: extra += f" | {v['content'][:90]} | notice={v['errorNotice']}"
-    print(f"{'OK ' if not errs else 'ERR'} {k}: {len(errs)}{extra}")
-    for e in errs[:6]: print('     ', e)
-    if not isinstance(v, dict): print('     ', v)

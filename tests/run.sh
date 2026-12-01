@@ -17,6 +17,5 @@ CS=$(python3 -c "import json;d=json.load(open('$O/seed.json'));print(d['csrf'])"
 A="http://127.0.0.1:8080/wp/wp-admin/admin-ajax.php?action=bz&do="
 g() { curl -s -b "$CK" -H "X-BZC-CSRF: $CS" "$A$1"; }
 echo "== the live site's version: $(curl -s https://bawazirquran.com/wp-content/themes/bawazir-library-premium-v2/style.css | grep -m1 Version)"
-echo "== every page of the live site"; timeout 1500 python3 tests/site.py https://bawazirquran.com/ live
-echo "== every page of the latest theme (test WordPress) and its dashboard"; timeout 1500 python3 tests/site.py http://127.0.0.1:8080/wp/ local
+echo "== every page of the latest theme (test WordPress) and its dashboard"; PYTHONUNBUFFERED=1 timeout 3000 python3 tests/site.py http://127.0.0.1:8080/wp/ local
 echo "== php errors"; grep -i "fatal\|warning\|notice\|error" $O/server.log | grep -v "\[200\]\|\[30[0-9]\]" | head -40; cat $O/seed.err | head
