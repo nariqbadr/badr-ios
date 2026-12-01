@@ -591,7 +591,7 @@ async function follow(handle, on, btn) {
 const NOSUG = 'bz_nosug';
 const nosug = () => { try { return JSON.parse(localStorage.getItem(NOSUG) || '[]'); } catch { return []; } };
 // a visitor's closed ones go along; so do the ones already on screen when asking for those like someone (not shown twice)
-const sugQuery = (q = {}, shown = []) => { const sk = [...(C.me ? [] : nosug()), ...shown]; return sk.length ? { ...q, skip: [...new Set(sk)].join(',') } : q; };
+const sugQuery = (q = {}, shown = []) => { const o = { ...q }; if (!C.me && nosug().length) o.skip = nosug().join(','); if (shown.length) o.shown = [...new Set(shown)].join(','); return o; };
 async function sugHide(handle) {
   $$('[data-sugrow]').forEach(el => { if (el.dataset.sugrow === handle) el.remove(); });
   $$('.cm-related, .cm-sugstrip').forEach(box => { if (!box.querySelector('[data-sugrow]')) box.remove(); });

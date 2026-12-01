@@ -1139,7 +1139,8 @@ function bz_api_c_suggest(): void {
     // never: yourself, people you follow, hidden accounts, and those you closed with «×» (a visitor's own list comes with the ask)
     $skip = array_merge($mine, $vid ? [$vid] : [], $v ? bzc_rel($v)['hide'] : [], $v ? bzc_rel($v)['nosug'] : [], bzc_skip_handles((string)bz_in('skip', '')));
     $for = trim((string)bz_in('for', ''));
-    if ($for !== '') { bzc_suggest_related($v, $for, $skip, $mine); return; }
+    // the ones already on screen: others come first, they fill in when there are too few
+    if ($for !== '') { bzc_suggest_related($v, $for, $skip, $mine, bzc_skip_handles((string)bz_in('shown', ''))); return; }
     $not = ' AND id NOT IN (' . bzc_ids_sql($skip) . ')';
     if (bzc_cfg()['suggest'] === 'classic') { bzc_suggest_out(bzc_suggest_classic($v, $owners, $mine, $skip)); }
     $score = []; $rows = [];
@@ -1184,7 +1185,7 @@ function bzc_skip_handles(string $csv): array {
  * the ones who follow them — weighed with the usual signs (followers, posts, here lately). Up to six, never the same
  * ones as above; topped up with the usual suggestions when they have too few around them.
  */
-function bzc_suggest_related(?array $v, string $for, array $skip, array $mine): void {
+function bzc_suggest_related(?array $v, string $for, array $skip, array $mine, array $shown = []): void {
     global $wpdb;
     $mt = bzc_t('members'); $f = bzc_t('follows');
     $t = bzc_member_by_handle(ltrim($for, '@'));
@@ -1207,7 +1208,9 @@ function bzc_suggest_related(?array $v, string $for, array $skip, array $mine): 
         $score[$id] += 5 * log(1 + (int)$r['followers']) + ((int)$r['posts'] > 0 ? 5 : 0) + max(0, 8 - $days / 4) + ((int)$r['verified'] > 0 || (string)$r['badges'] !== '' ? 6 : 0);
     }
     arsort($score);
-    $ids = array_slice(array_keys($score), 0, 6);
+    $ranked = array_keys($score);
+    $fresh = array_values(array_filter($ranked, fn($i) => !in_array($i, $shown, true)));
+    $ids = array_slice(count($fresh) >= 4 ? $fresh : array_merge($fresh, array_values(array_diff($ranked, $fresh))), 0, 6);
     // too few around them: the usual ones (badged and active members), the most followed first
     if (count($ids) < 3) {
         $more = $wpdb->get_results($wpdb->prepare("SELECT * FROM $mt m WHERE m.status = 'active' AND m.last_seen > %d AND (m.posts > 0 OR m.verified > 0 OR m.badges <> '')$not AND m.id NOT IN (" . bzc_ids_sql(array_merge($ids, [0])) . ") ORDER BY m.verified DESC, m.followers DESC, m.last_seen DESC LIMIT " . (6 - count($ids)), time() - 90 * DAY_IN_SECONDS), ARRAY_A) ?: [];
