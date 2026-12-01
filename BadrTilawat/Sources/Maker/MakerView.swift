@@ -200,8 +200,21 @@ struct MakerView: View {
             ui.say(tr("تعذّر تحميل الخط")); return "AmiriQuran-Regular"
         }
     }
+    /// tests (BZ_MKSAVE=1): the design at its full size as «صورة» makes it, written to Documents/mk.png
+    private func shotSave() {
+        guard RootView.shot != nil, ProcessInfo.processInfo.environment["BZ_MKSAVE"] == "1", !ayahs.isEmpty else { return }
+        let (W, H) = size, oo = o, a = ayahs
+        Task.detached(priority: .userInitiated) {
+            let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
+            let d = UIGraphicsImageRenderer(size: CGSize(width: W, height: H), format: f).pngData { r in MakerContext.shared.drawFrame(r.cgContext, CGFloat(W), CGFloat(H), MakerEngine.staticFrame(a), oo) }
+            let bg = MakerBackgrounds.get(oo.tpl, W, H).pngData()
+            let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            try? d.write(to: dir.appendingPathComponent("mk.png")); try? bg?.write(to: dir.appendingPathComponent("mkbg.png"))
+        }
+    }
     /// the half-size still preview
     private func refreshNow() {
+        shotSave()
         guard mode != "play", mode != "video", !ayahs.isEmpty else { return }
         let (W, H) = size, oo = o, a = ayahs
         Task.detached(priority: .userInitiated) {
