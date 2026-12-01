@@ -89,6 +89,7 @@ dedup() { # $1 apk $2 tag
   local O=shots/dedup_$2.txt; : > $O
   setup $1 $2
   adb shell settings put global auto_time 0
+  adb shell am force-stop $P; setlong lat $(lngbits 30.0784); setlong lon $(lngbits 31.3016)
   setpref placeBy manual
   go "" 20; adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null; sleep 3
   alarms /tmp/a1.txt; echo "== alarms at the first place (ms, index)" >> $O; cat /tmp/a1.txt >> $O
@@ -98,12 +99,15 @@ dedup() { # $1 apk $2 tag
   echo "== notifications after it came" >> $O; notes >> $O
   snap "dedup_$2_1"
   # the move: half a degree west (the times about two minutes later), and the app opened
-  setlong lng $(lngbits "struct.unpack('<d',struct.pack('<q',4629503834813135166))[0]-0.5")
+  adb shell am force-stop $P; setlong lon $(lngbits 30.8016)
+  echo "== the place now: $(adb shell cat /data/data/$P/shared_prefs/badr.xml | tr -d '\r' | grep -oE '<(long|string) name="(lat|lon|placeBy)"[^/]*/?>[^<]*' | tr '\n' ' ')" >> $O
   go "" 20; adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null; sleep 3
   alarms /tmp/a2.txt; echo "== alarms after the move" >> $O; cat /tmp/a2.txt >> $O
-  python3 - $T1 /tmp/a2.txt >> $O <<'PY'
+  python3 - $T1 /tmp/a2.txt /tmp/a1.txt >> $O <<'PY'
 import sys
 t1=int(sys.argv[1]); a=[int(l.split()[0]) for l in open(sys.argv[2]) if l.strip()]
+b=[int(l.split()[0]) for l in open(sys.argv[3]) if l.strip()]
+print("times moved by (s):", sorted(set(round((x-y)/1000) for x,y in zip(a,b[1:]))))
 near=[w for w in a if t1 < w <= t1+4*60000]
 print("REPEAT within 4 min of the one that came:", len(near), [ (w-t1)//1000 for w in near ], "s later")
 PY
