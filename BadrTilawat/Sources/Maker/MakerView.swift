@@ -342,8 +342,8 @@ struct MakerView: View {
                 }.buttonStyle(Press())
                 HStack(spacing: 8) {
                     let n = Quran.ayahs[o.surah - 1]
-                    menu(tr("من"), "\(o.from.ar)", Array(1...n).map { ("\($0)", $0.ar) }) { v in let f = Int(v)!; o.from = f; o.to = max(f, min(o.to, f + MAKER_MAX_AYAHS - 1)) }
-                    menu(tr("إلى"), "\(o.to.ar)", Array(1...n).map { ("\($0)", $0.ar) }) { v in let t = Int(v)!; if t - o.from >= MAKER_MAX_AYAHS { ui.say(tr("الحد الأقصى {0} آية في التصميم الواحد", MAKER_MAX_AYAHS.ar)) }; o.to = t; o.from = max(min(o.from, t), t - MAKER_MAX_AYAHS + 1) }
+                    AyahNumField(label: tr("من"), title: tr("من الآية"), value: o.from, range: 1...n) { f in o.from = f; o.to = max(f, min(o.to, f + MAKER_MAX_AYAHS - 1)) }
+                    AyahNumField(label: tr("إلى"), title: tr("إلى الآية"), value: o.to, range: 1...n) { t in if t - o.from >= MAKER_MAX_AYAHS { ui.say(tr("الحد الأقصى {0} آية في التصميم الواحد", MAKER_MAX_AYAHS.ar)) }; o.to = t; o.from = max(min(o.from, t), t - MAKER_MAX_AYAHS + 1) }
                 }
                 // as on Android: the reciter's photo and name, and every reciter with his photo to choose from
                 ReciterButton(opts: recOpts.map { RecChoice(value: $0.0, label: $0.1, img: $0.0.isEmpty ? "" : repo.recImg($0.0, $0.1)) }, value: o.reciter, label: tr("صوت القارئ"), title: tr("اختر صوت القارئ"), big: true) { v in
@@ -519,5 +519,47 @@ struct FlowLayout: Layout {
         var x = b.minX, y = b.minY, rowH: CGFloat = 0
         for s in subviews { let z = s.sizeThatFits(.unspecified); if x > b.minX && x + z.width > b.maxX { x = b.minX; y += rowH + spacing; rowH = 0 }
             s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(z)); x += z.width + spacing; rowH = max(rowH, z.height) }
+    }
+}
+
+/// An ayah number: the field (its label above, the number under it) and, tapped, every number as a round button in a compact
+/// grid, the chosen one in gold and in view — the same on both phones (the system menu put them far to one side)
+struct AyahNumField: View {
+    let label: String; let title: String; let value: Int; let range: ClosedRange<Int>; let pick: (Int) -> Void
+    @Environment(\.pal) private var c
+    @State private var open = false
+    var body: some View {
+        Button { open = true } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(label).font(F.plex(11)).foregroundStyle(c.muted)
+                    Text(value.ar).font(F.plex(14, .medium)).foregroundStyle(c.text).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                Ico(name: "chevron.down", size: 14.4).foregroundStyle(c.gold)
+            }.padding(.horizontal, 12).padding(.vertical, 8).frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: 14).fill(c.surface.opacity(0.6))).overlay(RoundedRectangle(cornerRadius: 14).stroke(c.line))
+        }.buttonStyle(.plain)
+        .bzSheet(isPresented: $open) {
+            VStack(alignment: .leading, spacing: 6) {
+                SheetHead(title: title)
+                ScrollViewReader { sp in
+                    ScrollView {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 52), spacing: 8)], spacing: 8) {
+                            ForEach(Array(range), id: \.self) { n in
+                                let on = n == value
+                                Button { pick(n); open = false } label: {
+                                    Text(n.ar).font(F.plex(15, on ? .bold : .medium)).foregroundStyle(on ? c.onGold : c.text)
+                                        .frame(maxWidth: .infinity).aspectRatio(1, contentMode: .fit)
+                                        .background(Circle().fill(on ? AnyShapeStyle(c.goldGradient) : AnyShapeStyle(c.surface)))
+                                        .overlay(Circle().stroke(on ? Color.clear : c.lineSoft, lineWidth: 1))
+                                }.buttonStyle(.plain).id(n)
+                            }
+                        }.padding(.horizontal, 14).padding(.bottom, 16)
+                    }
+                    .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { sp.scrollTo(value, anchor: .center) } }
+                }
+            }.background(c.bg2.ignoresSafeArea()).environment(\.layoutDirection, L.dir).presentationDetents([.medium, .large])
+        }
     }
 }
