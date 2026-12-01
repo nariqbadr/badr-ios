@@ -345,7 +345,8 @@ struct MakerView: View {
                     menu(tr("من"), "\(o.from.ar)", Array(1...n).map { ("\($0)", $0.ar) }) { v in let f = Int(v)!; o.from = f; o.to = max(f, min(o.to, f + MAKER_MAX_AYAHS - 1)) }
                     menu(tr("إلى"), "\(o.to.ar)", Array(1...n).map { ("\($0)", $0.ar) }) { v in let t = Int(v)!; if t - o.from >= MAKER_MAX_AYAHS { ui.say(tr("الحد الأقصى {0} آية في التصميم الواحد", MAKER_MAX_AYAHS.ar)) }; o.to = t; o.from = max(min(o.from, t), t - MAKER_MAX_AYAHS + 1) }
                 }
-                menu(tr("صوت القارئ"), recOpts.first { $0.0 == o.reciter }?.1 ?? tr("بدون صوت"), recOpts) { v in
+                // as on Android: the reciter's photo and name, and every reciter with his photo to choose from
+                ReciterButton(opts: recOpts.map { RecChoice(value: $0.0, label: $0.1, img: $0.0.isEmpty ? "" : repo.recImg($0.0, $0.1)) }, value: o.reciter, label: tr("صوت القارئ"), title: tr("اختر صوت القارئ"), big: true) { v in
                     o.reciter = v
                     if v.hasPrefix("tkr:") {
                         let list = ownTracks(String(v.dropFirst(4)))

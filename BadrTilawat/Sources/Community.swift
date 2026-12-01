@@ -216,7 +216,19 @@ final class Community: ObservableObject {
     func user(_ handle: String, tab: String = "posts", before: Int) async throws -> Page { page(try await api("c_user", query: ["handle": handle, "tab": tab, "before": "\(before)"])) }
     func search(_ q: String, before: Int) async throws -> Page { page(try await api("c_search", query: ["q": q, "before": "\(before)"])) }
     func notifs() async throws -> [Notif] { let l = try await api("c_notifs", query: ["mark": "1"])["items"].array.map(Notif.init); unread = 0; return l }
-    func suggest() async throws -> (people: [Member], tags: [(String, Int)]) { let j = try await api("c_suggest"); return (j["people"].array.map(Member.init), j["tags"].array.map { ($0["tag"].str, $0["n"].int) }) }
+    /// «حسابات مقترحة» (as on X); forHandle: the accounts like the one just followed. A visitor's «×» are kept on the phone and sent along.
+    func suggest(for forHandle: String? = nil) async throws -> (people: [Member], tags: [(String, Int)]) {
+        var q: [String: String] = [:]
+        if let forHandle { q["for"] = forHandle }
+        if me == nil, !nosugLocal.isEmpty { q["skip"] = nosugLocal.joined(separator: ",") }
+        let j = try await api("c_suggest", query: q); return (j["people"].array.map(Member.init), j["tags"].array.map { ($0["tag"].str, $0["n"].int) })
+    }
+    private var nosugLocal: [String] { (UserDefaults.standard.string(forKey: "nosug") ?? "").split(separator: ",").map(String.init) }
+    /// «×» on a suggested account: not suggested again (a member: on the site, on every device; a visitor: on this phone)
+    func hideSuggestion(_ handle: String) async {
+        if me != nil { _ = try? await api("c_suggest_hide", form: ["handle": handle, "on": "1"]) }
+        else { var l = nosugLocal.filter { $0 != handle }; l.append(handle); UserDefaults.standard.set(l.suffix(200).joined(separator: ","), forKey: "nosug") }
+    }
     func pin(_ p: Post, _ on: Bool) async throws { _ = try await api("c_pin", form: ["id": "\(p.id)", "on": on ? "1" : "0"]) }
     func feedPin(_ p: Post, _ on: Bool) async throws { _ = try await api("c_feed_pin", form: ["id": "\(p.id)", "on": on ? "1" : "0"]); await loadMe() }
     /// One page (30) of followers / following / verified followers, optionally filtered by name or handle.

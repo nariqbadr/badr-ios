@@ -535,21 +535,47 @@ struct PageTafsirSheet: View {
 
 /// One button with the chosen reciter's photo; it opens a sheet of every reciter.
 struct ReciterButton: View {
-    let opts: [RecChoice]; let value: String; var label: String? = nil; var title = tr("اختر القارئ"); let pick: (String) -> Void
+    let opts: [RecChoice]; let value: String; var label: String? = nil; var title = tr("اختر القارئ")
+    /// big: the designer's full-width field (photo, name, «تغيير»), as on Android
+    var big = false
+    let pick: (String) -> Void
     @Environment(\.pal) private var c
     @State private var open = false
     @State private var q = ""
+    @ViewBuilder private func face(_ o: RecChoice?, _ size: CGFloat, ring: Bool = false) -> some View {
+        if let o, !o.value.isEmpty { Avatar2(img: o.img, name: o.label, size: size, ring: ring) }
+        else { ZStack { Circle().fill(c.surface3); Image(systemName: "person.fill").font(.system(size: size * 0.36)).foregroundStyle(c.muted) }.frame(width: size, height: size) }
+    }
+    @ViewBuilder private func grid(_ head: String?, _ list: [RecChoice]) -> some View {
+        if !list.isEmpty {
+            if let head { Text(head).font(F.plex(12.5, .medium)).foregroundStyle(c.faint).padding(.horizontal, 18).padding(.top, 10) }
+            // every row filled edge to edge (4 across on a phone, more on a wide screen)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 78), spacing: 6)], spacing: 8) {
+                ForEach(list, id: \.value) { o in
+                    Button { pick(o.value); open = false } label: {
+                        VStack(spacing: 5) {
+                            face(o, 58, ring: o.value == value)
+                            Text(noSheikh(o.label)).font(F.plex(12, o.value == value ? .bold : .regular)).foregroundStyle(o.value == value ? c.text : c.muted).lineLimit(2).multilineTextAlignment(.center)
+                        }.frame(maxWidth: .infinity).padding(.vertical, 4).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
+            }.padding(.horizontal, 12)
+        }
+    }
     var body: some View {
         let cur = opts.first { $0.value == value } ?? opts.first
         Button { open = true } label: {
             HStack(spacing: 8) {
-                Avatar2(img: cur?.img, name: cur?.label ?? "", size: 30)
+                face(cur, big ? 40 : 30)
                 VStack(alignment: .leading, spacing: 0) {
                     if let label { Text(label).font(F.plex(11)).foregroundStyle(c.muted) }
-                    Text(noSheikh(cur?.label ?? "")).font(F.plex(14, .semibold)).foregroundStyle(c.text).lineLimit(1)
+                    Text(big ? (cur?.label ?? "") : noSheikh(cur?.label ?? "")).font(F.plex(14, .semibold)).foregroundStyle(c.text).lineLimit(1)
                 }
-                SiteIcon(name: "chev-d", size: 16, color: c.muted)
-            }.padding(.leading, 5).padding(.trailing, 8).padding(.vertical, 4).background(Capsule().fill(c.surface.opacity(0.6))).overlay(Capsule().stroke(c.line))
+                if big { Spacer(minLength: 6); Text(tr("تغيير")).font(F.plex(14, .semibold)).foregroundStyle(c.gold) }
+                else { SiteIcon(name: "chev-d", size: 16, color: c.muted) }
+            }.padding(.leading, 5).padding(.trailing, big ? 14 : 8).padding(.vertical, 4)
+            .frame(maxWidth: big ? .infinity : nil, alignment: .leading)
+            .background(Capsule().fill(big ? c.surface2 : c.surface.opacity(0.6))).overlay(Capsule().stroke(c.line))
         }.buttonStyle(.plain)
         .bzSheet(isPresented: $open) {
             ScrollView {
@@ -557,16 +583,13 @@ struct ReciterButton: View {
                     SheetHead(title: title)
                     if opts.count > 8 { SearchField(text: $q, hint: tr("ابحث باسم القارئ")).padding(.horizontal, 16) }
                     let shown = opts.filter { q.isEmpty || $0.label.contains(q.trimmingCharacters(in: .whitespaces)) }
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
-                        ForEach(shown, id: \.value) { o in
-                            Button { pick(o.value); open = false } label: {
-                                VStack(spacing: 5) {
-                                    Avatar2(img: o.img, name: o.label, size: 56, ring: o.value == value)
-                                    Text(noSheikh(o.label)).font(F.plex(12, o.value == value ? .bold : .regular)).foregroundStyle(o.value == value ? c.text : c.muted).lineLimit(2).multilineTextAlignment(.center)
-                                }.padding(.vertical, 4)
-                            }.buttonStyle(.plain)
-                        }
-                    }.padding(.horizontal, 12)
+                    // the site's own recitations first, then the other reciters, then «بدون صوت» (as on Android)
+                    let site = shown.filter { $0.value.range(of: "^(tkr?|sr):", options: .regularExpression) != nil }
+                    let other = shown.filter { !$0.value.isEmpty && $0.value.range(of: "^(tkr?|sr):", options: .regularExpression) == nil }
+                    let none = shown.filter { $0.value.isEmpty }
+                    grid(other.isEmpty ? nil : tr("من تلاوات الموقع"), site)
+                    grid(site.isEmpty ? nil : tr("قرّاء آخرون"), other)
+                    grid(nil, none)
                 }.padding(.bottom, 20)
             }.background(c.bg2.ignoresSafeArea()).environment(\.layoutDirection, L.dir).presentationDetents([.medium, .large])
         }

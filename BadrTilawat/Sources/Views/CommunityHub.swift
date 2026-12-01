@@ -414,11 +414,18 @@ struct FeedView: View {
     @Environment(\.pal) private var c
     @State private var tab = "all"
     @State private var sug: (people: [Member], tags: [(String, Int)])?
-    @State private var sugFollow: [String: Bool] = [:]
+    @State private var hidden: Set<String> = []
+    @State private var related: (String, [Member])?
     var body: some View {
         PagedPosts(key: tab, load: { try await cm.feed(tab, before: $0) }, empty: tab == "following" ? tr("لا توجد منشورات بعد — تابع حسابات لترى منشوراتها هنا.") : tr("لا توجد منشورات بعد — كن أول من ينشر.")) { _ in
             if cm.me != nil { Seg(items: [tr("لك"), tr("المتابَعون")], selected: tab == "all" ? 0 : 1) { tab = $0 == 0 ? "all" : "following" }.padding(.horizontal, 16).padding(.vertical, 6) }
             if let s = sug, !s.people.isEmpty || !s.tags.isEmpty { suggestions(s) }
+            // following one of them: the accounts like it, right under (as on X), «×» on each and on the whole box
+            if let l = related?.1.filter({ !hidden.contains($0.handle) }), !l.isEmpty {
+                RelatedPanel(people: l, onClose: { withAnimation { related = nil } }, onHide: { m in hidden.insert(m.handle); Task { await cm.hideSuggestion(m.handle) } }) { m in
+                    Task { let x = (try? await cm.suggest(for: m.handle))?.people ?? []; withAnimation(.easeOut(duration: 0.25)) { related = (m.handle, x) } }
+                }.padding(.horizontal, 12).padding(.vertical, 6).transition(.opacity.combined(with: .move(edge: .top)))
+            }
             Rectangle().fill(c.lineSoft).frame(height: 1)
         }
         .task { sug = try? await cm.suggest() }
@@ -431,36 +438,70 @@ struct FeedView: View {
                 Text(tr("رائج هذا الأسبوع")).font(F.plex(14, .semibold)).foregroundStyle(c.gold)
                 FlowLayout(spacing: 6) { ForEach(s.tags, id: \.0) { t, n in Chip(text: "#\(t) · \(n.ar)", icon: "number") { ui.path.append(.cm("search:#\(t)")) } } }.padding(.vertical, 8)
             }
-            if !s.people.isEmpty {
+            let shown = s.people.filter { !hidden.contains($0.handle) }
+            if !shown.isEmpty {
                 Text(tr("حسابات مقترحة")).font(F.plex(14, .semibold)).foregroundStyle(c.gold)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(s.people) { m in
-                            Button { ui.path.append(.user(m.handle)) } label: {
-                                VStack(spacing: 2) {
-                                    Avatar(m: m, size: 54)
-                                    HStack(spacing: 2) { Text(m.name).font(F.plex(13, .semibold)).foregroundStyle(c.text).lineLimit(1); BadgeIcons(m: m, max: 1, size: 14) }.padding(.top, 4)
-                                    Text("\u{2066}@\(m.handle)\u{2069}").font(F.plex(11)).foregroundStyle(c.muted).lineLimit(1)
-                                    // follow from here, as on X («رد المتابعة» when it follows you)
-                                    if cm.me != nil {
-                                        let on = sugFollow[m.handle] ?? m.iFollow
-                                        Button {
-                                            sugFollow[m.handle] = !on
-                                            Task { if let e = await cm.follow(m.handle, !on) { sugFollow[m.handle] = on; ui.say(e) } }
-                                        } label: {
-                                            Text(on ? tr("تتابعه") : m.followsMe ? tr("رد المتابعة") : tr("متابعة")).font(F.plex(12, .bold)).foregroundStyle(on ? c.text : c.onGold).lineLimit(1)
-                                                .padding(.horizontal, 12).padding(.vertical, 5)
-                                                .background(Capsule().fill(on ? AnyShapeStyle(Color.clear) : AnyShapeStyle(c.goldGradient)))
-                                                .overlay(Capsule().stroke(on ? c.line : .clear, lineWidth: 1))
-                                        }.buttonStyle(Press()).padding(.top, 4)
-                                    }
-                                }.frame(width: 90).padding(10).background(RoundedRectangle(cornerRadius: 18).fill(c.bg2.opacity(0.6)))
-                            }.buttonStyle(Press())
-                        }
-                    }
+                SugCards(people: shown, onHide: { m in hidden.insert(m.handle); Task { await cm.hideSuggestion(m.handle) } }) { m in
+                    Task { let l = (try? await cm.suggest(for: m.handle))?.people ?? []; withAnimation(.easeOut(duration: 0.25)) { related = (m.handle, l) } }
                 }.padding(.top, 8)
             }
         }.padding(.horizontal, 12).padding(.vertical, 6)
+    }
+}
+
+/// «حسابات مقترحة» as cards across (as on X): «×» in the corner hides one for good; following one calls onFollowed
+struct SugCards: View {
+    let people: [Member]; let onHide: (Member) -> Void; let onFollowed: (Member) -> Void
+    @EnvironmentObject var cm: Community
+    private var ui: UIState { UIState.shared! }
+    @Environment(\.pal) private var c
+    @State private var sugFollow: [String: Bool] = [:]
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(people) { m in
+                    ZStack(alignment: .topTrailing) {
+                        Button { ui.path.append(.user(m.handle)) } label: {
+                            VStack(spacing: 2) {
+                                Avatar(m: m, size: 54)
+                                HStack(spacing: 2) { Text(m.name).font(F.plex(13, .semibold)).foregroundStyle(c.text).lineLimit(1); BadgeIcons(m: m, max: 1, size: 14) }.padding(.top, 4)
+                                Text("\u{2066}@\(m.handle)\u{2069}").font(F.plex(11)).foregroundStyle(c.muted).lineLimit(1)
+                                // follow from here, as on X («رد المتابعة» when it follows you)
+                                let on = sugFollow[m.handle] ?? m.iFollow
+                                Button {
+                                    if cm.me == nil { ui.go(.community); ui.say(tr("سجّل الدخول لتتابع")); return }
+                                    sugFollow[m.handle] = !on
+                                    Task { if let e = await cm.follow(m.handle, !on) { sugFollow[m.handle] = on; ui.say(e) } else if !on { onFollowed(m) } }
+                                } label: {
+                                    Text(on ? tr("تتابعه") : m.followsMe ? tr("رد المتابعة") : tr("متابعة")).font(F.plex(12, .bold)).foregroundStyle(on ? c.text : c.onGold).lineLimit(1)
+                                        .padding(.horizontal, 12).padding(.vertical, 5)
+                                        .background(Capsule().fill(on ? AnyShapeStyle(Color.clear) : AnyShapeStyle(c.goldGradient)))
+                                        .overlay(Capsule().stroke(on ? c.line : .clear, lineWidth: 1))
+                                }.buttonStyle(Press()).padding(.top, 4)
+                            }.frame(width: 94).padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 10).background(RoundedRectangle(cornerRadius: 18).fill(c.bg2.opacity(0.6)))
+                        }.buttonStyle(Press())
+                        Button { withAnimation(.easeOut(duration: 0.2)) { onHide(m) } } label: { SiteIcon(name: "close", size: 15, color: c.muted).frame(width: 30, height: 30).contentShape(Circle()) }
+                            .buttonStyle(.plain).padding(2).accessibilityLabel(tr("إخفاء هذا الاقتراح"))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The accounts like the one just followed, in their own box with its «×» (as on X)
+struct RelatedPanel: View {
+    let people: [Member]; let onClose: () -> Void; let onHide: (Member) -> Void; let onFollowed: (Member) -> Void
+    @Environment(\.pal) private var c
+    var body: some View {
+        Panel(pad: 12, lattice: false) {
+            HStack {
+                Text(tr("حسابات مقترحة")).font(F.plex(14, .semibold)).foregroundStyle(c.gold)
+                Spacer()
+                Button(action: onClose) { SiteIcon(name: "close", size: 16, color: c.muted).frame(width: 32, height: 32).contentShape(Circle()) }.buttonStyle(.plain).accessibilityLabel(tr("إغلاق"))
+            }
+            SugCards(people: people, onHide: onHide, onFollowed: onFollowed).padding(.top, 8)
+        }
     }
 }
 
@@ -473,6 +514,8 @@ struct UserView: View {
     @State private var askOut = false
     @State private var follow: Bool?
     @State private var followers: Int?
+    @State private var related: [Member] = []
+    @State private var relHidden: Set<String> = []
     @State private var relMenu = false
     @State private var blockAsk = false
     @State private var limitFor: Member?
@@ -529,6 +572,11 @@ struct UserView: View {
                     Button { ui.path.append(.people(u.handle, "followers")) } label: { trText("{0} متابِع", Text((followers ?? u.followers).ar).bold().foregroundColor(c.text)) }.buttonStyle(.plain)
                 }.font(F.plex(14)).foregroundStyle(c.muted).padding(.top, 8)
             }.padding(.horizontal, 16).padding(.top, 8)
+            if let l = Optional(related.filter({ !relHidden.contains($0.handle) })), !l.isEmpty {
+                RelatedPanel(people: l, onClose: { withAnimation { related = [] } }, onHide: { m in relHidden.insert(m.handle); Task { await cm.hideSuggestion(m.handle) } }) { m in
+                    Task { let x = (try? await cm.suggest(for: m.handle))?.people ?? []; withAnimation(.easeOut(duration: 0.25)) { related = x } }
+                }.padding(.horizontal, 12).padding(.top, 10)
+            }
             if !pg.blocked { Seg(items: [tr("المنشورات"), tr("الردود"), tr("الوسائط"), tr("الإعجابات")], selected: ["posts", "replies", "media", "likes"].firstIndex(of: tab) ?? 0) { tab = ["posts", "replies", "media", "likes"][$0] }.padding(.horizontal, 12).padding(.vertical, 12) }
             Rectangle().fill(c.lineSoft).frame(height: 1)
         }
@@ -546,7 +594,10 @@ struct UserView: View {
     private func toggle(_ u: Member, _ on: Bool) {
         if cm.me == nil { ui.go(.community); return }
         follow = on
-        Task { if let e = await cm.follow(u.handle, on) { follow = !on; ui.say(e) } else { followers = (followers ?? u.followers) + (on ? 1 : -1) } }
+        Task { if let e = await cm.follow(u.handle, on) { follow = !on; ui.say(e) } else { followers = (followers ?? u.followers) + (on ? 1 : -1)
+            // as on X: the accounts like them open right under their header
+            let l = on ? ((try? await cm.suggest(for: u.handle))?.people ?? []) : []
+            withAnimation(.easeOut(duration: 0.25)) { related = l } } }
     }
     private func setRel(_ h: String, _ kind: String, _ on: Bool) async {
         do { try await cm.rel(h, kind, on); ui.say(REL_DONE[kind].map { on ? $0.0 : $0.1 } ?? "") } catch { ui.say(Community.msg(error)) }
