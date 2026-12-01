@@ -194,6 +194,11 @@ struct RootView: View {
         // the place found as each start finds it (the tests' cities: loc.txt), then the prayer page
         case "locate": Task { await Prayers.shared.relocateIfStale() }; if let t = Route.tab("prayer") { ui.go(t) }
         // tests: what iOS will deliver (pending.txt: each alert, its time and whether it sounds), then the prayer page
+        // tests: the next prayer's adhan «already came» a minute and a half earlier (at the old place), then the schedule again:
+        // it must not be there twice (pending.txt shows the schedule after)
+        case "pendingMoved":
+            if let nx = Prayers.shared.next() { Prayers.testFired(nx) }
+            fallthrough
         case "pending":
             Prayers.shared.schedule(); if let t = Route.tab("prayer") { ui.go(t) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) {

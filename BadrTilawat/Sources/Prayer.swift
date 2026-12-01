@@ -483,6 +483,15 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
             return Fired(cls: f[0], key: f[1], at: at)
         }
     }
+    /// tests only: as if this prayer's adhan (and its reminder) had come at a place a minute and a half earlier
+    static func testFired(_ p: PrayerTime) {
+        let at = Int(p.time.timeIntervalSince1970) - 90, t = Int(Date().timeIntervalSince1970) - 30
+        let l = (UserDefaults.standard.stringArray(forKey: planKey) ?? []) + ["p|\(p.key)|\(at)|\(t)", "pre|\(p.key)|\(at)|\(t)"]
+        UserDefaults.standard.set(l, forKey: planKey)
+        let f = DateFormatter(); f.dateFormat = "MM-dd HH:mm"
+        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        try? "came: \(p.key) \(f.string(from: p.time))\n".write(to: dir.appendingPathComponent("moved.txt"), atomically: true, encoding: .utf8)
+    }
     static func logPlan(_ reqs: [UNNotificationRequest]) {
         let t = Date().timeIntervalSince1970
         let kept = (UserDefaults.standard.stringArray(forKey: planKey) ?? []).filter { e in
