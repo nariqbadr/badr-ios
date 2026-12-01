@@ -1,0 +1,55 @@
+===== new swiftshader_indirect     versionName=2.10.150
+[1] sounding: id=70 android.title=String (حان الآن موعد صلاة المغرب) 
+    audio: 1
+Starting service: Intent { act=bz.adhan.stop cmp=com.bawazirquran.app/.prayer.AdhanService }
+    after stop: id=85 android.title=String (حان الآن موعد صلاة المغرب) 
+12-01 16:31:13.262  1113  1113 D MediaPlayerList: sendMediaUpdate state=PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=75529, actions=7339703, custom actions=[], active item id=0, error=null}
+12-01 16:31:13.270  1113  1113 D MediaPlayerList: sendMediaUpdate state=PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=75529, actions=7339703, custom actions=[], active item id=0, error=null}
+12-01 16:31:13.273  1113  1113 D MediaPlayerList: sendMediaUpdate state=PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=75529, actions=7339703, custom actions=[], active item id=0, error=null}
+12-01 16:31:22.831  6320  6349 I NearbySharing: Not allowed to auto turn on device settings. [CONTEXT service_id=194 ]
+12-01 16:31:22.844  6320  6349 I NearbySharing: Not allowed to auto turn on device settings. [CONTEXT service_id=194 ]
+[2] sounding: id=70 android.title=String (حان الآن موعد صلاة المغرب) 
+    audio: 1
+Starting service: Intent { act=bz.adhan.stop cmp=com.bawazirquran.app/.prayer.AdhanService }
+    after stop: id=85 android.title=String (حان الآن موعد صلاة المغرب) 
+12-01 16:31:32.727  1113  1113 D MediaPlayerList: sendMediaUpdate state=PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=111267, actions=7339703, custom actions=[], active item id=0, error=null}
+12-01 16:31:32.750  1113  1113 D MediaPlayerList: sendMediaUpdate state=PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=111267, actions=7339703, custom actions=[], active item id=0, error=null}
+12-01 16:31:32.840  1113  1113 V AudioMediaPlayerWrapper: onPlaybackStateChanged(): com.bawazirquran.app : PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=111434, actions=7339703, custom actions=[], active item id=0, error=null}
+12-01 16:31:32.842  1113  1113 V AudioMediaPlayerWrapper: onPlaybackStateChanged(): com.bawazirquran.app : PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=111434, actions=7339703, custom actions=[], active item id=0, error=null}
+12-01 16:31:48.924   546  3117 I ActivityManager: Background started FGS: Allowed [callingPackage: com.bawazirquran.app; callingUid: 10192; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { cmp=com.bawazirquran.app/.prayer.AdhanService (has extras) }; code:PROC_STATE_TOP; tempAllowListReason:<null>; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+[3] sounding: id=70 android.title=String (حان الآن موعد صلاة المغرب) 
+    audio: 1
+Starting service: Intent { act=bz.adhan.stop cmp=com.bawazirquran.app/.prayer.AdhanService }
+    after stop: id=85 android.title=String (حان الآن موعد صلاة المغرب) 
+12-01 16:32:07.196  1113  1113 V AudioMediaPlayerWrapper: onPlaybackStateChanged(): com.bawazirquran.app : PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=145769, actions=7339703, custom actions=[], active item id=0, error=null}
+12-01 16:32:07.198  1113  1113 D MediaPlayerList: sendMediaUpdate state=PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=145769, actions=7339703, custom actions=[], active item id=0, error=null}
+12-01 16:32:07.226  1113  1113 V AudioMediaPlayerWrapper: onPlaybackStateChanged(): com.bawazirquran.app : PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=145820, actions=7339703, custom actions=[], active item id=0, error=null}
+12-01 16:32:07.226  1113  1113 V AudioMediaPlayerWrapper: onPlaybackStateChanged(): com.bawazirquran.app : PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=145820, actions=7339703, custom actions=[], active item id=0, error=null}
+12-01 16:32:23.278   546   981 I ActivityManager: Background started FGS: Allowed [callingPackage: com.bawazirquran.app; callingUid: 10192; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { cmp=com.bawazirquran.app/.prayer.AdhanService (has extras) }; code:PROC_STATE_TOP; tempAllowListReason:<null>; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+===== old swiftshader_indirect     versionName=2.10.149
+[1] sounding: id=70 android.title=String (حان الآن موعد صلاة المغرب) 
+    audio: 1
+Starting service: Intent { act=bz.adhan.stop cmp=com.bawazirquran.app/.prayer.AdhanService }
+    after stop: id=85 android.title=String (حان الآن موعد صلاة المغرب) 
+12-01 16:33:20.714   546  2477 I ActivityManager: Background started FGS: Allowed [callingPackage: com.bawazirquran.app; callingUid: 10193; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { cmp=com.bawazirquran.app/.prayer.AdhanService (has extras) }; code:PROC_STATE_TOP; tempAllowListReason:<null>; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-01 16:33:20.744  1113  1113 D MediaPlayerList: sendMediaUpdate state=PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=203254, actions=7339703, custom actions=[], active item id=0, error=null}
+12-01 16:33:20.746  1113  1113 D MediaPlayerList: sendMediaUpdate state=PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=203254, actions=7339703, custom actions=[], active item id=0, error=null}
+12-01 16:33:20.754  1113  1113 D MediaPlayerList: sendMediaUpdate state=PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=203254, actions=7339703, custom actions=[], active item id=0, error=null}
+[2] sounding: id=70 android.title=String (حان الآن موعد صلاة المغرب) 
+    audio: 1
+Starting service: Intent { act=bz.adhan.stop cmp=com.bawazirquran.app/.prayer.AdhanService }
+    after stop: id=85 android.title=String (حان الآن موعد صلاة المغرب) 
+12-01 16:33:38.643  1113  1113 D MediaPlayerList: sendMediaUpdate state=PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=237222, actions=7339703, custom actions=[], active item id=0, error=null}
+12-01 16:33:38.677  1113  1113 V AudioMediaPlayerWrapper: onPlaybackStateChanged(): com.bawazirquran.app : PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=237271, actions=7339703, custom actions=[], active item id=0, error=null}
+12-01 16:33:38.677  1113  1113 V AudioMediaPlayerWrapper: onPlaybackStateChanged(): com.bawazirquran.app : PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=237271, actions=7339703, custom actions=[], active item id=0, error=null}
+12-01 16:33:47.848  6320  7946 I GMS_MM_Logger: Memory Metric Logging not allowed. Stopping.
+12-01 16:33:54.730   546   561 I ActivityManager: Background started FGS: Allowed [callingPackage: com.bawazirquran.app; callingUid: 10193; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { cmp=com.bawazirquran.app/.prayer.AdhanService (has extras) }; code:PROC_STATE_TOP; tempAllowListReason:<null>; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+[3] sounding: id=70 android.title=String (حان الآن موعد صلاة المغرب) 
+    audio: 1
+Starting service: Intent { act=bz.adhan.stop cmp=com.bawazirquran.app/.prayer.AdhanService }
+    after stop: id=85 android.title=String (حان الآن موعد صلاة المغرب) 
+12-01 16:34:12.693  1113  1113 D MediaPlayerList: sendMediaUpdate state=PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=271278, actions=7339703, custom actions=[], active item id=0, error=null}
+12-01 16:34:12.730  1113  1113 V AudioMediaPlayerWrapper: onPlaybackStateChanged(): com.bawazirquran.app : PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=271324, actions=7339703, custom actions=[], active item id=0, error=null}
+12-01 16:34:12.730  1113  1113 V AudioMediaPlayerWrapper: onPlaybackStateChanged(): com.bawazirquran.app : PlaybackState {state=NONE(0), position=0, buffered position=0, speed=0.0, updated=271324, actions=7339703, custom actions=[], active item id=0, error=null}
+12-01 16:34:23.238  6401  8058 I GMS_MM_Logger: Memory Metric Logging not allowed. Stopping.
+12-01 16:34:28.793   546  3118 I ActivityManager: Background started FGS: Allowed [callingPackage: com.bawazirquran.app; callingUid: 10193; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { cmp=com.bawazirquran.app/.prayer.AdhanService (has extras) }; code:PROC_STATE_TOP; tempAllowListReason:<null>; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]
