@@ -1,0 +1,69 @@
+===== headless: 200 ua=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.
+prayer: 
+S ready: no S
+scripts: ['inline', 'inline', 'inline', 'inline', 'inline', 'inline', 'inline', 'inline', 'inline', 'inline', 'inline', 'inline', 'inline']
+   200 document GET https://bawazirquran.com/
+   200 fetch POST https://bawazirquran.com/wp-content/plugins/litespeed-cache/guest.vary.php
+console:
+   warning: Allow attribute will take precedence over 'allowfullscreen'.
+   log: [LiteSpeed] Start Lazy Load
+   log: []
+===== chrome-ua: 200 ua=Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/13
+prayer: أذان الظهر في الحرم المكي بعد | 00:39:00
+S ready: no S
+scripts: ['inline', 'cmFyeS1wcmVtaXVtLXYyXC9hc3NldHNcL2kxOG5cLyIsdjoiMi4yMS43MCJ9', 'LmNsYXNzTGlzdC5hZGQoJ3Nob3ctaW50cm8nKTt9Y2F0Y2goZSl7fX0pKCk=', 'data:text/javascript;base64,d2luZG93LkJaX0FETUlOPSEx', 'aXItbGlicmFyeS1wcmVtaXVtLXYyXC9hc3NldHNcL2FwcFwvaWNvbi5wbmci', 'inline', 'https://cdn-reach.hostinger.com/js/embed.js', 'L2Jhd2F6aXJxdXJhbi5jb20vYmF3YXppciUyMGJhY2tncm91bmQuanBlZyJ9', 'aWE1ZjQiOjI1fX07d2luZG93LkJaX0RBVEFfVFM9MTc5NjExMzgzNjAwMA==', 'inline', 't/litespeed/js/33352540bba6d3d3df455d19fbbb9c15.js?ver=fba9c']
+   200 document GET https://bawazirquran.com/
+   200 fetch POST https://bawazirquran.com/wp-content/plugins/litespeed-cache/guest.vary.php
+   200 script GET blob:https://bawazirquran.com/3e4e8e81-f6f6-47ad-9743-eac9ea46effd
+   200 script GET blob:https://bawazirquran.com/dbb98ee7-5bbb-4143-866e-53225f647b68
+   200 script GET blob:https://bawazirquran.com/3d62ee3e-1c2b-469e-a91d-a74deb8c7a66
+   200 script GET blob:https://bawazirquran.com/3385b1a3-3c5a-4a2b-bff4-59c2570dac9e
+   200 script GET https://cdn-reach.hostinger.com/js/embed.js
+   200 script GET blob:https://bawazirquran.com/79bcc014-7d2b-4bc7-ad7b-c0cfabbb3141
+   200 script GET blob:https://bawazirquran.com/56148244-1759-4693-8b58-827304242f52
+   200 script GET https://bawazirquran.com/wp-content/litespeed/js/2c9b2e021b10ddddd6da6894cd01127c.js?ver=fba9c
+   200 document GET https://bawazirquran.com/
+   200 fetch GET https://api.aladhan.com/v1/timings/01-12-2026?latitude=21.4225&longitude=39.8262&method=4&timezonestring=Asia/Riyadh
+   200 fetch POST https://bawazirquran.com/wp-admin/admin-ajax.php
+   200 fetch GET https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=quran_surah&surah=75
+   200 fetch POST https://bawazirquran.com/wp-admin/admin-ajax.php
+   200 fetch GET https://ipapi.co/json/
+   200 fetch GET https://api.aladhan.com/v1/timings/01-12-2026?latitude=38.951667&longitude=-77.448056&method=3
+   200 script GET https://cdn-reach.hostinger.com/js/embed.js
+   200 script GET https://bawazirquran.com/wp-content/litespeed/js/33352540bba6d3d3df455d19fbbb9c15.js?ver=fba9c
+   200 fetch POST https://bawazirquran.com/wp-admin/admin-ajax.php
+   200 fetch GET https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=quran_surah&surah=109
+   200 fetch POST https://bawazirquran.com/wp-admin/admin-ajax.php
+   200 fetch GET https://ipapi.co/json/
+   200 document GET https://www.youtube.com/embed/IsJTAdC3-Jw?autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&controls=0&iv_load_policy=3&disablekb=1
+   200 fetch GET https://api.aladhan.com/v1/timings/01-12-2026?latitude=38.951667&longitude=-77.448056&method=3
+   200 script GET https://www.youtube.com/s/_/ytembeds/_/js/k=ytembeds.base.en_US.ERv10AwN-Ts.2021.O/am=AAAAAEAAADg/d=1/excm=base,root/br=1/rs=AGKMywFMRm1Xw0PCBIohuIuMX
+   200 script GET https://www.youtube.com/s/player/b485e332/player_embed_es6.vflset/ar_EG/base.js
+   302 xhr GET https://googleads.g.doubleclick.net/pagead/id
+   200 script GET https://static.doubleclick.net/instream/ad_status.js
+   200 script GET https://www.youtube.com/s/_/ytembeds/_/js/k=ytembeds.base.en_US.ERv10AwN-Ts.2021.O/ck=ytembeds.base.nG9gZWg73Vc.R.W.O/am=AAAAAEAAADg/d=1/exm=base,root
+   200 fetch POST https://www.youtube.com/youtubei/v1/player?prettyPrint=false
+   200 script GET https://www.google.com/js/th/FvSsJKG3BKzQy_QEWobZYcgAjbWwCn7-0Sznwf_khe4.js
+   200 xhr GET https://googleads.g.doubleclick.net/pagead/id?slf_rd=1
+   200 fetch POST https://www.youtube.com/youtubei/v1/next?prettyPrint=false
+   204 fetch POST https://www.youtube.com/api/stats/qoe?cpn=NCa5mJl8XGsMkCW6&el=embedded&ns=yt&fexp=v1%2C100673025%2C1884%2C225%2C139%2C-76827050%2C156421%2C27058999%2C
+   200 script GET https://www.youtube.com/s/_/ytembeds/_/js/k=ytembeds.base.en_US.ERv10AwN-Ts.2021.O/ck=ytembeds.base.nG9gZWg73Vc.R.W.O/am=AAAAAEAAADg/d=1/exm=base,r78D
+   200 xhr POST https://jnn-pa.googleapis.com/$rpc/google.internal.waa.v1.Waa/GenerateIT
+   200 fetch GET https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=c_me
+   204 fetch GET https://www.youtube.com/embed/establish_zw
+   200 xhr POST https://www.youtube.com/youtubei/v1/log_event?alt=json
+console:
+   warning: Allow attribute will take precedence over 'allowfullscreen'.
+   log: [LiteSpeed] Start Load JS Delayed
+   log: [LiteSpeed] Load  JSHandle@node
+   log: [LiteSpeed] Load  JSHandle@node
+   log: [LiteSpeed] Load  JSHandle@node
+   log: [LiteSpeed] Load  JSHandle@node
+   log: [LiteSpeed] Load  JSHandle@node
+   log: [LiteSpeed] Load  JSHandle@node
+   log: [LiteSpeed] Load  JSHandle@node
+   log: [LiteSpeed] Load  JSHandle@node
+   log: {reload: yes}
+   warning: Allow attribute will take precedence over 'allowfullscreen'.
+   log: [LiteSpeed] Start Lazy Load
+   warning: No available adapters.
