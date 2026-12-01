@@ -1,7 +1,7 @@
 name: android-compare
 on:
   push:
-    branches: [android-compare, android-dedup]
+    branches: [android-compare, android-dedup, android-ux]
 permissions:
   contents: write
 jobs:
@@ -24,11 +24,11 @@ jobs:
           heap-size: 512M
           cores: 4
           emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 4
-          script: bash ${{ github.ref_name == 'android-dedup' && 'run_dedup.sh' || 'run.sh' }}
+          script: bash ${{ github.ref_name == 'android-dedup' && 'run_dedup.sh' || github.ref_name == 'android-ux' && 'run_ux.sh' || 'run.sh' }}
       - name: Publish (branch android-cmpshots)
         if: always()
         run: |
           rm -rf /tmp/o && mkdir -p /tmp/o && cp -R shots/. /tmp/o/ 2>/dev/null || true
-          cd /tmp/o && git init -q && git checkout -q -b ${{ github.ref_name == 'android-dedup' && 'android-dedupshots' || 'android-cmpshots' }} && git add -A
+          cd /tmp/o && git init -q && git checkout -q -b ${{ github.ref_name == 'android-dedup' && 'android-dedupshots' || github.ref_name == 'android-ux' && 'android-uxshots' || 'android-cmpshots' }} && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "shots ${GITHUB_RUN_NUMBER}" || true
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ${{ github.ref_name == 'android-dedup' && 'android-dedupshots' || 'android-cmpshots' }}
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ${{ github.ref_name == 'android-dedup' && 'android-dedupshots' || github.ref_name == 'android-ux' && 'android-uxshots' || 'android-cmpshots' }}
