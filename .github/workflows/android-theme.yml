@@ -1,0 +1,38 @@
+name: android-theme
+on:
+  push:
+    branches: [android-theme]
+permissions:
+  contents: write
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        gpu: [swiftshader_indirect, guest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          ram-size: 4096M
+          heap-size: 512M
+          cores: 4
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 4
+          script: GPU=${{ matrix.gpu }} bash run_theme.sh
+      - name: Publish (branch android-cmpshots)
+        if: always()
+        run: |
+          rm -rf /tmp/o && mkdir -p /tmp/o && cp -R shots/. /tmp/o/ 2>/dev/null || true
+          cd /tmp/o && git init -q && git checkout -q -b android-theme-${{ matrix.gpu }} && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "shots ${GITHUB_RUN_NUMBER}" || true
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" android-theme-${{ matrix.gpu }}
