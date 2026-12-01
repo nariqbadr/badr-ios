@@ -511,7 +511,7 @@ struct ReciterPhotos: View {
                             Button { pick(o.value) } label: {
                                 VStack(spacing: 5) {
                                     Avatar2(img: o.img, name: o.label, size: 56, ring: o.value == value)
-                                    Text(noSheikh(o.label)).font(F.plex(12, o.value == value ? .bold : .regular)).foregroundStyle(o.value == value ? c.text : c.muted).lineLimit(2).multilineTextAlignment(.center)
+                                    Text(nm(noSheikh(o.label))).font(F.plex(12, o.value == value ? .bold : .regular)).foregroundStyle(o.value == value ? c.text : c.muted).lineLimit(2).multilineTextAlignment(.center)
                                 }.frame(width: 74).padding(.vertical, 4)
                             }.buttonStyle(.plain).id(o.value)
                         }
@@ -573,7 +573,7 @@ struct AyahPickSheet: View {
                     if let rec {
                         HStack(spacing: 10) {
                             Avatar2(img: rec.img, name: rec.label, size: 44, ring: true)
-                            VStack(alignment: .leading, spacing: 1) { Text(tr("بصوت")).font(F.plex(11)).foregroundStyle(c.muted); Text(rec.label).font(F.plex(14, .bold)).foregroundStyle(c.text).lineLimit(1) }
+                            VStack(alignment: .leading, spacing: 1) { Text(tr("بصوت")).font(F.plex(11)).foregroundStyle(c.muted); Text(nm(rec.label)).font(F.plex(14, .bold)).foregroundStyle(c.text).lineLimit(1) }
                             Spacer(minLength: 0)
                         }.padding(10).background(RoundedRectangle(cornerRadius: 18).fill(c.surface)).overlay(RoundedRectangle(cornerRadius: 18).stroke(c.lineSoft))
                     }

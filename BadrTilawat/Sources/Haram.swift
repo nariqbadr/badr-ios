@@ -225,6 +225,10 @@ enum Names {
         let s = (name ?? "").trimmingCharacters(in: .whitespaces)
         guard !["ar", "ur", "fa"].contains(L.code), !s.isEmpty, s.range(of: "[\\u0600-\\u06FF]", options: .regularExpression) != nil else { return s }
         if let t = L.table[s] { return t }
+        // «بدر بن محمد التركي - تلاوات الحرام المكي»: the name, then what follows it in the app's language
+        if let m = s.range(of: "\\s+[-–—|]\\s+", options: .regularExpression), s.distance(from: s.startIndex, to: m.lowerBound) > 3 {
+            return of(String(s[..<m.lowerBound])) + " - " + AutoTr.shared.t(String(s[m.upperBound...]))
+        }
         let short = s.hasPrefix("الشيخ ") ? String(s.dropFirst(6)).trimmingCharacters(in: .whitespaces) : s
         let en = (Repo.shared.data?.reciters ?? []).first { $0.name.trimmingCharacters(in: .whitespaces) == s || $0.name.replacingOccurrences(of: "الشيخ ", with: "").trimmingCharacters(in: .whitespaces) == short }?.nameEn ?? ""
         let sh = tr("الشيخ ").trimmingCharacters(in: .whitespaces)

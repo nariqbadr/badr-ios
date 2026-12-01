@@ -489,7 +489,7 @@ struct QuranFullBanner: View {
         let recs = repo.quranRecs()
         if let r = recs.first {
             let n = recs.count
-            let short = { (x: QuranRec) in repo.quranName(x).replacingOccurrences(of: "الشيخ ", with: "") }
+            let short = { (x: QuranRec) in nm(repo.quranName(x).replacingOccurrences(of: "الشيخ ", with: "")) }
             let cnt = n == 2 ? tr("مصحفان مرتّلان") : n <= 10 ? tr("{0} مصاحف مرتّلة", n.ar) : tr("{0} مصحفًا مرتّلًا", n.ar)
             Button { ui.path.append(.listen) } label: {
                 HStack(spacing: 12) {

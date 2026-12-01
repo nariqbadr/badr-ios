@@ -261,7 +261,7 @@ struct SurahView: View {
         let opts = ayah.options(s, 1)
         VStack(spacing: 0) {
             HStack(spacing: 6) {
-                OptMenu(label: "", value: rv, opts: opts.map { ($0.value, $0.label + ($0.ok ? "" : tr(" (غير متاحة)"))) }) { store.ayahReciter = $0; ayah.stop() }.frame(maxWidth: .infinity, alignment: .leading)
+                OptMenu(label: "", value: rv, opts: opts.map { ($0.value, nm($0.label) + ($0.ok ? "" : tr(" (غير متاحة)"))) }) { store.ayahReciter = $0; ayah.stop() }.frame(maxWidth: .infinity, alignment: .leading)
                 Chip(text: nil, icon: "queue", on: cont) { cont.toggle(); ui.say(cont ? tr("تشغيل متتابع للآيات") : tr("تشغيل آية واحدة")) }
                 Chip(text: nil, icon: "zoom-out") { size = max(18, size - 2) }
                 Chip(text: nil, icon: "zoom-in") { size = min(44, size + 2) }
