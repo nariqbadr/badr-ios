@@ -92,7 +92,8 @@ dedup() { # $1 apk $2 tag
   adb shell am force-stop $P; setlong lat $(lngbits 30.0784); setlong lon $(lngbits 31.3016)
   setpref placeBy manual
   go "" 20; adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null; sleep 3
-  alarms /tmp/a1.txt; echo "== alarms at the first place (ms, index)" >> $O; cat /tmp/a1.txt >> $O
+  alarms /tmp/a1.txt; [ -s /tmp/a1.txt ] || { echo "(none yet: opened again)" >> $O; go "" 40; adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null; sleep 5; alarms /tmp/a1.txt; }
+  echo "== alarms at the first place (ms, index)" >> $O; cat /tmp/a1.txt >> $O
   T1=$(head -1 /tmp/a1.txt | cut -d' ' -f1); [ -z "$T1" ] && { echo "no alarms" >> $O; adb shell dumpsys alarm | grep -B2 -A3 bawazir | head -60 >> $O; return; }
   echo "first alert at $(date -u -d @$((T1/1000)))" >> $O
   setclock $((T1/1000 - 15)) >> $O; sleep 50
