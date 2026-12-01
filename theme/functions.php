@@ -1,7 +1,7 @@
 <?php
 if (!defined('ABSPATH')) { exit; }
 
-define('BZ_VERSION', '2.21.73');
+define('BZ_VERSION', '2.21.75');
 
 /* bawazirquran.com/.well-known/assetlinks.json — tells Android that the site and the app belong together,
    so the site's links open straight in the app (Android 12+). The first key is Google Play's app signing key,

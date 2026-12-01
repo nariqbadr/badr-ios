@@ -40,7 +40,9 @@ function bzc_bw_lists(): array {
     // purpose: «زبر» (زُبُر الأولين), «عرصه» (a courtyard), «نكتك» (your jokes), «nik», «fag», «mf»
     $exact = ['خول', 'خولات'];
     // ordinary words that are an insult said to someone («يا كلب», «ياكلب»)
-    $toSomeone = ['كلب', 'كلبه', 'حمار', 'حماره', 'حيوان', 'حيوانه', 'خنزير', 'خنزيره', 'زباله', 'واطي', 'حقير', 'حقيره', 'وسخ', 'وسخه', 'بهيم', 'بهيمه', 'جزمه', 'قذر', 'قذره', 'منحط', 'سافل', 'سافله'];
+    $toSomeone = ['كلب', 'كلبه', 'حمار', 'حماره', 'حيوان', 'حيوانه', 'خنزير', 'خنزيره', 'زباله', 'واطي', 'حقير', 'حقيره', 'وسخ', 'وسخه', 'بهيم', 'بهيمه', 'جزمه', 'قذر', 'قذره', 'منحط', 'سافل', 'سافله', 'كلاب', 'حمير', 'حيوانات', 'خنازير', 'بهايم', 'زبالين', 'واطيين', 'حقيرين', 'سافلين'];
+    // «انت كلب», «انتو حمير»: said to someone just the same
+    $you = ['انت', 'انتي', 'انتو', 'انتوا', 'انتم', 'انتما', 'انتن'];
     // «ابن الكلب», «بنت الوسخه»…
     $family = ['ابن', 'بن', 'بنت', 'ولاد', 'اولاد', 'يابن', 'ياابن', 'يبن', 'ابناء'];
     $ofWhat = ['الكلب', 'الكلاب', 'الكلبه', 'الوسخه', 'الوسخ', 'الشرموطه', 'المتناكه', 'المتناك', 'العرص', 'الحرام', 'الزنا', 'القحبه', 'الحمار', 'الجزمه', 'الزباله'];
@@ -49,7 +51,7 @@ function bzc_bw_lists(): array {
     $whom = ['ابوك', 'امك', 'دينك', 'اهلك', 'ابوكي', 'امكم', 'دينكم', 'ابوكم', 'اهلكم', 'شكلك', 'سماك', 'جدك', 'اختك', 'ابو', 'ام'];
     $extra = array_filter(array_map('trim', preg_split('/[\r\n,،]+/u', (string)((bz_content()['site']['community'] ?? [])['badWords'] ?? ''))));
     $n = fn(array $a) => array_fill_keys(array_map('bzc_bw_norm', $a), 1);
-    $l = ['bad' => $n(array_merge($bad, $extra)), 'exact' => $n($exact), 'some' => $n($toSomeone), 'fam' => $n($family), 'of' => $n($ofWhat), 'curse' => $n($curse), 'whom' => $n($whom)];
+    $l = ['bad' => $n(array_merge($bad, $extra)), 'exact' => $n($exact), 'some' => $n($toSomeone), 'you' => $n($you), 'fam' => $n($family), 'of' => $n($ofWhat), 'curse' => $n($curse), 'whom' => $n($whom)];
     return $l;
 }
 
@@ -76,6 +78,7 @@ function bzc_clean(string $t): string {
         $n = $norm[$i]; $next = $norm[$i + 1] ?? '';
         if (bzc_bw_bad($n, $l)) $hide[$i] = 1;
         if ($n === 'يا' && isset($l['some'][$next])) $hide[$i + 1] = 1;                    // «يا كلب»
+        if (isset($l['you'][$n]) && isset($l['some'][$next])) $hide[$i + 1] = 1;           // «انت كلب»
         if (isset($l['fam'][$n]) && isset($l['of'][$next])) { $hide[$i] = 1; $hide[$i + 1] = 1; }   // «ابن الكلب»
         if (isset($l['curse'][$n]) && isset($l['whom'][$next])) { $hide[$i] = 1; $hide[$i + 1] = 1; } // «يلعن أبوك»
     }
