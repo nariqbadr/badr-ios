@@ -1,0 +1,114 @@
+mysql: [Warning] Using a password on the command line interface can be insecure.
+Success: Switched to 'Bawazir Library Premium 2 (الجديد)' theme.
+home: http://127.0.0.1:8080/wp site: http://127.0.0.1:8080/wp
+{"cookie":"bzc_session","tok":"1801342217.2.1.fd450a690534f371d99ad5975a6bd0b16b5f5079e7d80c3ac124be4de29339d6","csrf":"9014097214a2e5fbe7cc5ba1a2c65bef","ids":{"owner":1,"alice":2,"bob":3,"carl":4,"dina":5,"newbie":6,"gone":7,"eve":8},"maxUpload":2097152}
+seed2: {"owner":1,"alice":2,"bob":3,"carl":4,"dina":5,"newbie":6,"gone":7,"eve":8,"fahad":9,"salma":10,"omar":11,"huda":12,"zaid":13}
+== suggestions (alice): ['bob', 'eve', 'carl', 'omar', 'zaid', 'huda', 'fahad', 'salma', 'newbie'] 
+== like carl (alice): ['omar', 'zaid', 'huda', 'fahad', 'salma'] 
+== × on omar: {"ok":true}
+== suggestions after it: ['bob', 'eve', 'carl', 'zaid', 'huda', 'fahad', 'salma', 'newbie'] 
+== like carl after it: ['zaid', 'huda', 'fahad', 'salma'] 
+== undo ×: {"ok":true}  now: ['bob', 'eve', 'carl', 'omar', 'zaid', 'huda', 'fahad', 'salma', 'newbie'] 
+== a visitor: ['owner', 'carl', 'omar', 'dina', 'zaid', 'huda', 'eve', 'fahad', 'salma', 'bob']   skipping owner,carl: ['omar', 'dina', 'zaid', 'huda', 'eve', 'fahad', 'salma', 'bob', 'newbie', 'alice'] 
+== a visitor's × (needs an account): {"ok":false,"error":"c_login_required"}
+== like nobody: [] 
+== in the browser
+== phone alice: suggested ['bob', 'eve', 'carl', 'omar', 'zaid', 'huda', 'fahad', 'salma', 'newbie']
+   after × on bob: ['eve', 'carl', 'omar', 'zaid', 'huda', 'fahad', 'salma', 'newbie']
+   after reloading: ['eve', 'carl', 'omar', 'zaid', 'huda', 'fahad', 'salma', 'newbie']  (hidden one back? False)
+   followed eve → like them: ['omar', 'carl', 'huda', 'zaid', 'fahad', 'salma']
+   × inside it leaves: ['carl', 'huda', 'zaid', 'fahad', 'salma']
+   the box closed: True
+   carl's page, followed → under the header: ['zaid', 'huda', 'fahad', 'salma']
+   page errors: ['Failed to load resource: the server responded with a status of 404 (Not Found)', 'Failed to load resource: the server responded with a status of 404 (Not Found)', 'Failed to load resource: the server responded with a status of 404 (Not Found)']
+== phone visitor: suggested ['owner', 'carl', 'omar', 'dina', 'zaid', 'eve', 'huda', 'fahad', 'salma', 'bob']
+   after × on owner: ['carl', 'omar', 'dina', 'zaid', 'eve', 'huda', 'fahad', 'salma', 'bob']
+   kept on the device: ["owner"]
+   after reloading: ['carl', 'omar', 'dina', 'zaid', 'eve', 'huda', 'fahad', 'salma', 'bob', 'newbie']  (hidden one back? False)
+   page errors: ['Failed to load resource: the server responded with a status of 404 (Not Found)']
+== desktop alice: suggested ['zaid', 'huda', 'fahad', 'salma', 'newbie']
+   after × on zaid: ['huda', 'fahad', 'salma', 'newbie']
+   after reloading: ['huda', 'fahad', 'salma', 'newbie']  (hidden one back? False)
+   followed huda → like them: ['fahad', 'salma']
+   × inside it leaves: ['salma']
+   the box closed: True
+   carl's page, followed → under the header: []
+   page errors: ['Failed to load resource: the server responded with a status of 404 (Not Found)', 'Failed to load resource: the server responded with a status of 404 (Not Found)']
+== desktop visitor: suggested ['owner', 'carl', 'omar', 'dina', 'zaid', 'eve', 'huda', 'fahad', 'salma', 'bob']
+   after × on owner: ['carl', 'omar', 'dina', 'zaid', 'eve', 'huda', 'fahad', 'salma', 'bob']
+   kept on the device: ["owner"]
+   after reloading: ['carl', 'omar', 'dina', 'zaid', 'eve', 'huda', 'fahad', 'salma', 'bob', 'newbie']  (hidden one back? False)
+   page errors: ['Failed to load resource: the server responded with a status of 404 (Not Found)']
+== the live site's version: Version: 2.21.75
+== every page of the latest theme (phone, desktop) and its dashboard
+OK  phone /: 0
+OK  phone /recitations: 0
+OK  phone /live: 0
+OK  phone /mushaf: 0
+OK  phone /listen: 0
+OK  phone /read: 0
+OK  phone /adhkar: 0
+OK  phone /fiqh: 0
+OK  phone /library: 0
+OK  phone /maker: 0
+OK  phone /timeline: 0
+OK  phone /about: 0
+OK  phone /community: 0
+OK  phone /mosques: 0
+ERR phone home actions: 3 | play: {"t": 0, "paused": true, "err": 4, "src": "http://127.0.0.1:8080/wp/%D8%B3%D8%B9%D9%88%D8%AF%20%D8%A7%D9%84%D8%B4%D8%B1%D9%8A%D9%85/%"} ; drawer ok ; search ok
+      HTTP 404 http://127.0.0.1:8080/Makaah%20Azan.mp3?bzadhan=1
+      HTTP 404 http://127.0.0.1:8080/wp/%D8%B3%D8%B9%D9%88%D8%AF%20%D8%A7%D9%84%D8%B4%D8%B1%D9%8A%D9%85/%D9%81%D8%AC%D8%B1%D9%8A%D8%A9%20%D9%85%D9%86%20%D8%AE%D9%88%D8%A7%D8%A
+      HTTP 404 http://127.0.0.1:8080/wp/%D8%B3%D8%B9%D9%88%D8%AF%20%D8%A7%D9%84%D8%B4%D8%B1%D9%8A%D9%85/%D9%81%D8%AC%D8%B1%D9%8A%D8%A9%20%D9%85%D9%86%20%D8%AE%D9%88%D8%A7%D8%A
+OK  desktop /: 0
+OK  desktop /recitations: 0
+OK  desktop /live: 0
+OK  desktop /mushaf: 0
+OK  desktop /listen: 0
+OK  desktop /read: 0
+OK  desktop /adhkar: 0
+OK  desktop /fiqh: 0
+OK  desktop /library: 0
+OK  desktop /maker: 0
+OK  desktop /timeline: 0
+OK  desktop /about: 0
+OK  desktop /community: 0
+OK  desktop /mosques: 0
+ERR desktop home actions: 3 | play: {"t": 0, "paused": true, "err": 4, "src": "http://127.0.0.1:8080/wp/%D8%B3%D8%B9%D9%88%D8%AF%20%D8%A7%D9%84%D8%B4%D8%B1%D9%8A%D9%85/%"} ; drawer FAILED: Locator.click: Timeout 5000ms exceeded.
+Call log:
+  - waiting for locator("#menuBtn").first
+    - locator resolved to <button id="menuBtn" aria-label="القائمة"  ; search ok
+      HTTP 404 http://127.0.0.1:8080/Makaah%20Azan.mp3?bzadhan=1
+      HTTP 404 http://127.0.0.1:8080/wp/%D8%B3%D8%B9%D9%88%D8%AF%20%D8%A7%D9%84%D8%B4%D8%B1%D9%8A%D9%85/%D9%81%D8%AC%D8%B1%D9%8A%D8%A9%20%D9%85%D9%86%20%D8%AE%D9%88%D8%A7%D8%A
+      HTTP 404 http://127.0.0.1:8080/wp/%D8%B3%D8%B9%D9%88%D8%AF%20%D8%A7%D9%84%D8%B4%D8%B1%D9%8A%D9%85/%D9%81%D8%AC%D8%B1%D9%8A%D8%A9%20%D9%85%D9%86%20%D8%AE%D9%88%D8%A7%D8%A
+dashboard owner made: True
+OK  dash overview: 0 | على الموقع الآن | 1 | 0 يستمعون الآن | زوار اليوم | 6 | اليوم | مشاهدات اليوم | 46 | اليوم | notice=0
+OK  dash recitations: 0 | وضع القراءة والحفظ: 24 تلاوة لم تُحلَّل بعد. التحليل يتعرّف تلقائيًا على السورة والآيات من | notice=0
+OK  dash reciters: 0 | رتّب القرّاء بالأسهم — يظهرون في الموقع بنفس الترتيب. النجمة تحدد القارئ الظاهر في واجهة ا | notice=0
+OK  dash timing: 0 | قرّاء المصاحف الكاملة (ملف لكل سورة) يظهرون هنا تلقائيًا، وكل قارئ تضيفه في «المصاحف الكام | notice=0
+OK  dash reciternames: 0 | الأسماء كما تظهر للزوار في قائمة القارئ في «آية اليوم» وفي «صانع التصاميم» (وفي سطر «بصوت  | notice=0
+OK  dash fiqh: 0 | 	الدرس	الحالة	الترتيب	 |  | 	 | فقه نفسك في المذهب الشافعي | باب المياه للإمام أبي شجاع ال | notice=0
+OK  dash notices: 0 | التنبيهات تظهر للزوار عند الضغط على أيقونة الجرس في الموقع، مع نقطة حمراء عند وجود جديد. و | notice=0
+OK  dash timeline: 0 | الخط الزمني في الموقع يجمع المناسبات التي تضيفها هنا مع التلاوات مرتبةً بتاريخ تسجيلها (0  | notice=0
+OK  dash media: 0 | الكل | صور | صوتيات | غير مستخدمة | 0 ملف — 0 B | لا توجد ملفات. | notice=0
+OK  dash maker: 0 | الإعدادات الافتراضية | التصميم الافتراضي | حسب ألوان الزائر (كحلي ← ليل كحلي…) | زمردي ذهب | notice=0
+OK  dash calendar: 0 | ديسمبر 2026 | رجب ١٤٤٨ هـ | تلاوة | تنبيه | درس | مناسبة | مجدول | سبت | أحد | اثنين | ثلا | notice=0
+OK  dash push: 0 | إشعار تلقائي عند نشر تلاوة | أرسل إشعارًا تلقائيًا لكل تلاوة جديدة | يشمل التلاوات المجدول | notice=0
+OK  dash live: 0 | جدول الأئمة | روابط البث | المسجد الحرام | المسجد النبوي | جدول الأسبوع التالي بنفس الأئمة | notice=0
+OK  dash settings: 0 | الهوية والواجهة | الإعلان والصيانة | الأقسام والمميزات | المشغل والمصحف | التواصل والتذييل | notice=0
+OK  dash about: 0 | المحتوى | عنوان الصفحة | الاسم كما يظهر | تعريف مختصر (تحت الاسم) | السيرة | اتركها فارغة  | notice=0
+OK  dash cmmembers: 0 | الأعضاء | 13 | المنشورات | 4 | بلاغات تنتظر | 0 | منشورات تنتظر موافقتك | 0 | الكل | أصحاب | notice=0
+OK  dash cmposts: 0 | تنتظر الموافقة | الأحدث | البلاغات | المنشور	الكاتب	التفاعل	التاريخ	 |  | ابن الكلب ده يلع | notice=0
+OK  dash cmsettings: 0 | المجتمع | المجتمع مفعّل | السماح بإنشاء حسابات جديدة من الموقع | لو أوقفته، تقدر تعمل الحس | notice=0
+OK  dash analytics: 0 | نشطون الآن | 1 | 0 يستمعون | زوار (30 يوم) | 6 | متوسط 0 يوميًا | مشاهدات (30 يوم) | 46 |  | notice=0
+OK  dash visitors: 0 | عناوين IP تُحفظ مخفية جزئيًا حاليًا (آخر جزء منها صفر). لحفظ العنوان كاملًا: الإعدادات ← ا | notice=0
+OK  dash reports: 0 | التقرير الأسبوعي على البريد | متوقف | إرسال تقرير كل أسبوع | الزيارات والاستماع وأكثر التل | notice=0
+OK  dash appstats: 0 | أجهزة نزّلت التطبيق | 0 | منذ أول نسخة تُرسل الإحصائيات | داخل التطبيق الآن | 0 | 0 يستمعو | notice=0
+OK  dash appcontrol: 0 | الأقسام والشكل | ما الجديد | يوم الجمعة | رسالة للمستخدمين | طلب التقييم | التحديثات | الت | notice=0
+OK  dash staff: 0 | أعضاء الطاقم | كل عضو يدخل باسم مستخدم وكلمة مرور خاصة به، ويرى فقط الأقسام المسموحة له. | | notice=0
+OK  dash account: 0 | بياناتي | الاسم الظاهر | بريدي الإلكتروني | يصله رمز التحقق لو نسيت كلمة المرور. | اسم الم | notice=0
+OK  dash backups: 0 | النسخ على السيرفر | مع ملفات الوسائط | نسخة الآن | النسخة	الحجم	التاريخ	 | site-backup-202 | notice=0
+OK  dash health: 0 | فحص ملفات الموقع | يتحقق من وجود ملفات الصوت والصور على السيرفر. | تشغيل الفحص |  | اضغط « | notice=0
+OK  dash trash: 0 | التلاوات (0) | القرّاء (0) | الدروس (0) | التنبيهات (0) | الخط الزمني (0) | المحذوفات فارغ | notice=0
+OK  dash qfull: 0 | القرّاء الذين يظهرون في صفحة «استمع كاملًا»، بنفس الترتيب هنا. ما دام قارئ واحد فقط ظاهرًا | notice=0
+OK  dash mosquesx: 0 | إضافة مسجد |  | للمساجد غير الموجودة في الخرائط المفتوحة (OpenStreetMap). يظهر المسجد لكل  | notice=0
+== php errors
