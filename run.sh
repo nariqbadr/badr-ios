@@ -97,9 +97,8 @@ mk() { # $1 name $2 "surah|from|to|tpl|anim|reciter" $3 open (makervideo/makerim
 which ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1)
 setup new.apk new
 echo "== $(adb shell dumpsys package $P | grep -m1 versionName | tr -d '\r')" >> shots/maker.txt
-mk nisa82_yasser "4|82|82|night|fade|ياسر" makervideo 300
-mk nur_emerald_img "24|35|36|emerald|fade|بدر التركي" makerimage 60
 adb logcat -c
+(adb logcat -v time > shots/live.log 2>&1 &)
 sweep() { # $1 prefix $2.. keys
   local pre=$1; shift
   for k in "$@"; do
@@ -107,14 +106,17 @@ sweep() { # $1 prefix $2.. keys
     if ! adb shell pidof $P >/dev/null; then echo "$pre $k DIED" >> shots/runs.txt; else echo "$pre $k ok audio=$(playing)" >> shots/runs.txt; fi
   done
 }
-sweep s home recitations reciter watch player play kahf readtrack quran mushaf mushafPage quranSearch search prayer prayerSettings adhkar fadail friday fiqh \
-  community heldsheet drawer widgets whatsnew library live timeline about imams intro fonts clipfonts clip theme "#theme" "#prayer" "#qibla" "#wird" "#lang" \
-  "#name" "#notices" "#ambient" wird makerimage "mushafplay/track-mx0vrwsia5f4" "watchplay/480:0" "voice/salawat" "voice/qiyam"
+sweep s "#prayer" "#qibla" "#wird" "#lang" "#name" "#notices" "#ambient" wird makerimage "mushafplay/track-mx0vrwsia5f4" "watchplay/480:0" "voice/salawat" "voice/qiyam"
 setpref theme silver
-sweep silver home recitations prayer community mushaf adhkar drawer "#theme"
+sweep silver home recitations prayer community mushaf adhkar drawer
 setpref theme ""
 setpref lang en
 sweep en home recitations prayer adhkar community drawer
 setpref lang ""
 timeout 60 adb logcat -d '*:E' | grep -i "bawazir\|AndroidRuntime\|FATAL" | grep -v "chromium\|cr_" | tail -60 > shots/errors.txt 2>&1 || true
+# the theme picker last: the emulator itself stopped there last time (its log streamed to live.log up to that moment)
+echo "== memory before the theme picker: $(adb shell cat /proc/meminfo | head -3 | tr -s ' ' | tr '\n' ' ')" >> shots/runs.txt
+sweep s theme "#theme"
+sleep 5; echo "== after: $(adb shell echo alive 2>&1)" >> shots/runs.txt
+adb shell dumpsys meminfo $P 2>/dev/null | head -30 > shots/meminfo.txt
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
