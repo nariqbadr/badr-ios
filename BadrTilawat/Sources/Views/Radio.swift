@@ -53,7 +53,8 @@ struct LiveChips: View {
     }
 }
 
-/// The radio's card: the ornament turning while it plays, the «على الهواء» mark, moving bars, a big play button and a sleep timer.
+/// The radio's card (as on the site): its own cover, «على الهواء», the name, three fine lines that breathe while it plays,
+/// a big play button with the sleep timer and sharing beside it.
 struct RadioCard: View {
     @ObservedObject private var p = AudioPlayer.shared
     @ObservedObject private var clk = AudioPlayer.shared.clock
@@ -61,84 +62,99 @@ struct RadioCard: View {
     var body: some View {
         let cfg = Radio.cfg
         let mine = p.current?.id == Radio.id
-        let playing = mine && p.playing, wait = playing && clk.buffering
-        VStack(spacing: 18) {
-            ZStack {
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: !playing)) { tl in
-                    let a = playing ? tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 40) / 40 * 360 : 0
-                    RadioOrnament().stroke(c.gold.opacity(0.35), lineWidth: 1).rotationEffect(.degrees(a))
-                }
-                Circle().fill(c.goldBrush).frame(width: 112, height: 112)
-                    .overlay(SiteIcon(name: "mic", size: 44, color: c.onGold))
-                    .shadow(color: c.gold.opacity(playing ? 0.45 : 0.2), radius: playing ? 26 : 12)
-                    .scaleEffect(playing && !wait ? 1.02 : 1).animation(playing ? .easeInOut(duration: 1.2).repeatForever(autoreverses: true) : .default, value: playing)
+        let playing = mine && p.playing
+        let wait = playing && clk.buffering
+        VStack(spacing: 14) {
+            Image("RadioArt").resizable().scaledToFit()
+                .clipShape(RoundedRectangle(cornerRadius: 22))
+                .overlay(RoundedRectangle(cornerRadius: 22).stroke(.white.opacity(0.05)))
+                .shadow(color: .black.opacity(0.45), radius: 24, y: 16)
+                .scaleEffect(playing && !wait ? 1.0 : 0.97).animation(.easeOut(duration: 0.6), value: playing && !wait)
+                .frame(maxWidth: 340).padding(.bottom, 6)
+            HStack(spacing: 10) {
                 HStack(spacing: 6) {
-                    Circle().fill(Color(hex: 0xFFE5534B)).frame(width: 8, height: 8)
-                    Text(tr("على الهواء")).font(F.plex(12, .bold)).foregroundStyle(.white)
-                }.padding(.horizontal, 12).padding(.vertical, 5).background(Capsule().fill(.black.opacity(0.55))).overlay(Capsule().stroke(.white.opacity(0.12)))
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-            }.frame(width: 230, height: 230)
-            VStack(spacing: 4) {
-                Text(tr(cfg.sub)).font(F.plex(13, .semibold)).foregroundStyle(c.gold)
-                Text(tr(cfg.title)).font(F.amiri(32, bold: true)).foregroundStyle(c.text).multilineTextAlignment(.center)
-                Text(wait ? tr("جارٍ الاتصال بالبث…") : playing ? (p.sleepAt.map { tr("يتوقف تلقائيًا الساعة {0}", clockText($0)) } ?? tr("تستمع الآن إلى البث المباشر")) : tr("اضغط للاستماع إلى البث المباشر"))
-                    .font(F.plex(14)).foregroundStyle(c.muted).multilineTextAlignment(.center)
+                    LiveDot(on: playing && !wait)
+                    Text(tr("على الهواء")).font(F.plex(12, .bold))
+                }.foregroundStyle(Color(hex: 0xFFE5534B)).padding(.horizontal, 11).padding(.vertical, 4)
+                    .background(Capsule().fill(Color(hex: 0xFFE5534B).opacity(0.1))).overlay(Capsule().stroke(Color(hex: 0xFFE5534B).opacity(0.28)))
+                Text(tr(cfg.sub)).font(F.plex(13)).foregroundStyle(c.muted)
             }
-            RadioBars(playing: playing && !wait).frame(height: 40).padding(.horizontal, 24)
-            HStack(spacing: 16) {
+            Text(tr(cfg.title)).font(F.amiri(34, bold: true)).foregroundStyle(c.text).multilineTextAlignment(.center)
+            Text(stateText(playing: playing, wait: wait)).font(F.plex(14)).foregroundStyle(c.muted).multilineTextAlignment(.center)
+            RadioWave(playing: playing && !wait).frame(height: 56).padding(.vertical, 2)
+            HStack(spacing: 18) {
                 Menu {
                     ForEach([0, 15, 30, 60, 120], id: \.self) { m in
-                        Button(m == 0 ? tr("بدون إيقاف") : m == 60 ? tr("بعد ساعة") : m == 120 ? tr("بعد ساعتين") : tr("بعد {0} دقيقة", m.ar)) { p.sleep(m) }
+                        Button(sleepLabel(m)) { p.sleep(m) }
                     }
-                } label: {
-                    SiteIcon(name: "timer", size: 20, color: p.sleepAt != nil ? c.gold : c.muted).frame(width: 48, height: 48).background(Circle().fill(c.surface)).overlay(Circle().stroke(c.line))
-                }.accessibilityLabel(tr("إيقاف تلقائي"))
+                } label: { roundIcon("timer", on: p.sleepAt != nil) }.accessibilityLabel(tr("إيقاف تلقائي"))
                 Button { Radio.toggle() } label: {
                     ZStack {
-                        Circle().fill(c.goldBrush).frame(width: 78, height: 78).shadow(color: c.gold.opacity(0.4), radius: 14, y: 8)
-                        if wait { ProgressView().tint(c.onGold) } else { SiteIcon(name: playing ? "pause" : "play", size: 30, color: c.onGold) }
+                        Circle().fill(c.goldBrush).frame(width: 74, height: 74).shadow(color: c.gold.opacity(0.45), radius: 14, y: 8)
+                        if wait { ProgressView().tint(c.onGold) } else { SiteIcon(name: playing ? "pause" : "play", size: 28, color: c.onGold) }
                     }
                 }.buttonStyle(.plain).accessibilityLabel(playing ? tr("إيقاف الإذاعة") : tr("تشغيل الإذاعة"))
-                ShareLink(item: URL(string: Repo.site + "live")!) { SiteIcon(name: "share", size: 20, color: c.muted).frame(width: 48, height: 48).background(Circle().fill(c.surface)).overlay(Circle().stroke(c.line)) }
+                ShareLink(item: URL(string: Repo.site + "live")!) { roundIcon("share", on: false) }
             }
         }
-        .padding(.vertical, 30).padding(.horizontal, 18).frame(maxWidth: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: 28).fill(LinearGradient(colors: [c.gold.opacity(0.16), c.surface.opacity(0.6), c.surface], startPoint: .top, endPoint: .bottom))
-        )
+        .padding(.vertical, 22).padding(.horizontal, 18).frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 28).fill(c.surface))
         .overlay(RoundedRectangle(cornerRadius: 28).stroke(c.line))
+    }
+    private func roundIcon(_ n: String, on: Bool) -> some View {
+        SiteIcon(name: n, size: 20, color: on ? c.gold : c.muted).frame(width: 46, height: 46).overlay(Circle().stroke(c.line))
+    }
+    private func sleepLabel(_ m: Int) -> String {
+        switch m { case 0: return tr("بدون إيقاف"); case 60: return tr("بعد ساعة"); case 120: return tr("بعد ساعتين"); default: return tr("بعد {0} دقيقة", m.ar) }
+    }
+    private func stateText(playing: Bool, wait: Bool) -> String {
+        if wait { return tr("جارٍ الاتصال بالبث…") }
+        if !playing { return tr("اضغط للاستماع إلى البث المباشر") }
+        if let at = p.sleepAt { return tr("يتوقف تلقائيًا الساعة {0}", clockText(at)) }
+        return tr("تستمع الآن إلى البث المباشر")
     }
     private func clockText(_ d: Date) -> String { let f = DateFormatter(); f.locale = Locale(identifier: L.code == "ar" ? "ar-EG-u-nu-latn" : L.code); f.dateFormat = "h:mm a"; return f.string(from: d) }
 }
 
-/// The moving bars under the radio's name.
-struct RadioBars: View {
-    let playing: Bool
-    @Environment(\.pal) private var c
+/// The red dot of «على الهواء», pulsing while it plays.
+struct LiveDot: View {
+    let on: Bool
+    @State private var pulse = false
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 20, paused: !playing)) { tl in
-            let t = tl.date.timeIntervalSinceReferenceDate
-            HStack(alignment: .bottom, spacing: 4) {
-                ForEach(0..<26, id: \.self) { i in
-                    let v = playing ? 0.18 + 0.72 * abs(sin(t * (1.6 + Double(i % 5) * 0.37) + Double(i) * 0.9)) : 0.14
-                    RoundedRectangle(cornerRadius: 3).fill(c.goldBrush).frame(maxWidth: .infinity).frame(height: max(4, 40 * v)).opacity(playing ? 0.95 : 0.45)
-                }
-            }.frame(maxHeight: .infinity, alignment: .bottom)
-        }
+        Circle().fill(Color(hex: 0xFFE5534B)).frame(width: 7, height: 7)
+            .overlay(Circle().stroke(Color(hex: 0xFFE5534B).opacity(pulse && on ? 0 : 0.6), lineWidth: pulse && on ? 8 : 0).scaleEffect(pulse && on ? 2 : 1))
+            .onAppear { withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { pulse = true } }
     }
 }
 
-/// The eight-point star with its circles, behind the radio's disc.
-struct RadioOrnament: Shape {
-    func path(in r: CGRect) -> Path {
-        var p = Path(); let c = CGPoint(x: r.midX, y: r.midY), R = min(r.width, r.height) / 2
-        for k in 0..<8 { let a = Double(k) * .pi / 4 - .pi / 2, rr = k % 2 == 0 ? R * 0.92 : R * 0.34
-            let pt = CGPoint(x: c.x + rr * cos(a), y: c.y + rr * sin(a)); if k == 0 { p.move(to: pt) } else { p.addLine(to: pt) } }
-        p.closeSubpath()
-        let s = R * 0.64; p.addRect(CGRect(x: c.x - s, y: c.y - s, width: 2 * s, height: 2 * s))
-        p.addPath(Path(CGRect(x: c.x - s, y: c.y - s, width: 2 * s, height: 2 * s)).applying(CGAffineTransform(translationX: -c.x, y: -c.y).concatenating(CGAffineTransform(rotationAngle: .pi / 4)).concatenating(CGAffineTransform(translationX: c.x, y: c.y))))
-        p.addEllipse(in: CGRect(x: c.x - R * 0.4, y: c.y - R * 0.4, width: R * 0.8, height: R * 0.8))
-        p.addEllipse(in: CGRect(x: c.x - R * 0.7, y: c.y - R * 0.7, width: R * 1.4, height: R * 1.4))
-        return p
+/// Three fine gold lines that breathe while the radio plays, and rest flat when it stops.
+struct RadioWave: View {
+    let playing: Bool
+    @Environment(\.pal) private var c
+    @State private var amp: Double = 0.06
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !playing && amp <= 0.07)) { tl in
+            Canvas { ctx, size in
+                let t = tl.date.timeIntervalSinceReferenceDate
+                let lines: [(Double, Double, Double, CGFloat)] = [(1, 0.9, 1.4, 2), (0.55, 0.5, 2.1, 1.2), (0.35, 0.3, 3.3, 1.2)]
+                for (i, ln) in lines.enumerated() {
+                    var path = Path()
+                    let w = Double(size.width), h = Double(size.height)
+                    var x = 0.0
+                    while x <= w {
+                        let u = x / w
+                        let env = pow(sin(Double.pi * u), 1.4)
+                        let wave = sin(u * Double.pi * Double(4 + i * 2) + t * ln.2 + Double(i))
+                        let mod = 0.7 + 0.3 * sin(t * 0.7 + u * 6)
+                        let y = h / 2 + env * amp * h * 0.38 * ln.1 * wave * mod
+                        if x == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
+                        x += 3
+                    }
+                    ctx.stroke(path, with: .color(c.gold.opacity(ln.0)), lineWidth: ln.3)
+                }
+            }
+        }
+        .onChange(of: playing) { on in withAnimation(.easeInOut(duration: 0.8)) { amp = on ? 1 : 0.06 } }
+        .onAppear { amp = playing ? 1 : 0.06 }
     }
 }

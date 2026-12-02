@@ -301,7 +301,7 @@ final class AudioPlayer: ObservableObject {
     }
     private func artwork(_ t: Track) {
         art = nil
-        if t.isLive { if let img = UIImage(named: "Logo") { art = makeArtwork(img); nowPlaying() }; return }
+        if t.isLive { if let img = UIImage(named: "RadioArt") { art = makeArtwork(img); nowPlaying() }; return }
         guard let u = Repo.media(Repo.shared.image(for: t)) else { return }
         Task {
             guard let (d, _) = try? await Repo.shared.session.data(from: u), let img = UIImage(data: d) else { return }
