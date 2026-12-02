@@ -28,7 +28,8 @@ def stream_url(mosque):
                 b = int(re.search(r'BANDWIDTH=(\d+)', l).group(1)); u = lines[i + 1].strip()
                 if b > bw: bw, best = b, u
         if best:
-            return best if best.startswith('http') else master.rsplit('/', 1)[0] + '/' + best, 'aloula'
+            # the signed query has slashes of its own: the base is taken from the path only
+            return best if best.startswith('http') else master.split('?', 1)[0].rsplit('/', 1)[0] + '/' + best, 'aloula'
     except Exception as e:
         log('aloula failed:', e)
     return STREAMS[mosque], 'globecast'
@@ -57,16 +58,19 @@ def record(a):
     log('adhan', adhan.isoformat(), 'record', start.isoformat(), '→', end.isoformat())
     wait = (start - dt.datetime.now(AST)).total_seconds()
     if wait > 0: log(f'waiting {wait/60:.1f} min'); time.sleep(wait)
-    parts = []
+    parts = []; fails = 0
     while dt.datetime.now(AST) < end - dt.timedelta(seconds=5):
         left = int((end - dt.datetime.now(AST)).total_seconds())
         fn = f'{OUT}/part{len(parts):02d}.ts'
         t0 = time.time()
-        url, src = stream_url(a.mosque)
+        # two quick failures of the official stream in a row: the 480p fallback for this part
+        url, src = stream_url(a.mosque) if fails < 2 else (STREAMS[a.mosque], 'globecast')
         log('source', src)
         subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-user_agent', UA, '-rw_timeout', '15000000', '-i', url, '-map', '0:v:0', '-map', '0:a:0?', '-t', str(left), '-c', 'copy', fn])
-        if os.path.exists(fn) and os.path.getsize(fn) > 100000: parts.append({'file': fn, 'wall': t0, 'src': src})
-        else: time.sleep(3)
+        if os.path.exists(fn) and os.path.getsize(fn) > 100000:
+            parts.append({'file': fn, 'wall': t0, 'src': src}); fails = 0
+        else:
+            fails += 1; time.sleep(3)
         log('part', fn, 'ended after', int(time.time() - t0), 's')
     json.dump({'mosque': a.mosque, 'prayer': a.prayer, 'adhan': adhan.isoformat(), 'parts': parts}, open(f'{OUT}/rec.json', 'w'))
 
