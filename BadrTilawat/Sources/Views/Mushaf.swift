@@ -357,6 +357,49 @@ struct ZoomedPage<Content: View>: View {
     }
 }
 
+/// The mushaf page's look (as on the website): the theme's paper, a little darker at its edges, and its gold as gold leaf.
+enum MushafLook {
+    static func gilt(_ c: Palette) -> LinearGradient {
+        LinearGradient(colors: [c.gold.opacity(0.78), c.gold2, c.gold, c.gold2, c.gold.opacity(0.78)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+    static func paper(_ c: Palette, radius: CGFloat) -> some View {
+        let base = c.dark ? c.surface.opacity(0.92) : Color(hex: 0xFFFFFCF4)
+        return RoundedRectangle(cornerRadius: radius).fill(base)
+            .overlay(RoundedRectangle(cornerRadius: radius).fill(RadialGradient(colors: [.clear, .black.opacity(c.dark ? 0.28 : 0.06)], center: UnitPoint(x: 0.5, y: 0.4), startRadius: 60, endRadius: 520)))
+    }
+}
+struct Diamond: Shape {
+    func path(in r: CGRect) -> Path { Path { p in p.move(to: CGPoint(x: r.midX, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: r.midY)); p.addLine(to: CGPoint(x: r.midX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: r.midY)); p.closeSubpath() } }
+}
+/// Gold hairlines round the page (an outer line, a fainter inner one) with a gilded eight-pointed star at each corner.
+struct GoldFrame: View {
+    @Environment(\.pal) private var c
+    var body: some View {
+        Canvas { ctx, size in
+            let g = GraphicsContext.Shading.linearGradient(Gradient(colors: [c.gold.opacity(0.78), c.gold2, c.gold, c.gold2, c.gold.opacity(0.78)]), startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height))
+            ctx.stroke(Path(CGRect(x: 14, y: 14, width: size.width - 28, height: size.height - 28)), with: g, lineWidth: 1)
+            ctx.stroke(Path(CGRect(x: 19, y: 19, width: size.width - 38, height: size.height - 38)), with: g, style: StrokeStyle(lineWidth: 0.6))
+            for p in [CGPoint(x: 14, y: 14), CGPoint(x: size.width - 14, y: 14), CGPoint(x: 14, y: size.height - 14), CGPoint(x: size.width - 14, y: size.height - 14)] {
+                ctx.fill(Path(ellipseIn: CGRect(x: p.x - 11, y: p.y - 11, width: 22, height: 22)), with: .color(c.dark ? c.surface : Color(hex: 0xFFFFFCF4)))
+                ctx.stroke(GoldFrame.star(p, 9.1), with: g, lineWidth: 1)
+                ctx.fill(GoldFrame.star(p, 4.6), with: g)
+                ctx.stroke(Path(ellipseIn: CGRect(x: p.x - 12, y: p.y - 12, width: 24, height: 24)), with: g, style: StrokeStyle(lineWidth: 0.5))
+            }
+        }
+        .allowsHitTesting(false)
+    }
+    static func star(_ c: CGPoint, _ r: CGFloat) -> Path {
+        Path { p in
+            for i in 0..<16 {
+                let a = Double.pi / 8 * Double(i) - Double.pi / 2, rr = i % 2 == 0 ? r : r * 0.55
+                let pt = CGPoint(x: c.x + rr * CGFloat(cos(a)), y: c.y + rr * CGFloat(sin(a)))
+                if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+            }
+            p.closeSubpath()
+        }
+    }
+}
+
 /// «تكبير»: the page magnified as a whole, like a picture of the printed mushaf (its 15 lines stay as printed); the steps
 /// of the A+ / A− buttons
 enum Zoom {
@@ -481,9 +524,9 @@ struct MushafPage: View {
         let open = pg <= 2
         VStack(spacing: 0) {
             HStack {
-                Text(Wird.surahName(Quran.surahs[fs - 1])).font(F.amiri(15)).foregroundStyle(c.gold)
+                Text(Wird.surahName(Quran.surahs[fs - 1])).font(.custom("ArefRuqaa-Bold", size: 14)).foregroundStyle(c.gold)
                 Spacer()
-                Text(tr("الجزء {0} · الحزب {1}", MushafData.juzOf(fg).ar, MushafData.hizbOf(fg).ar)).font(F.plex(11)).foregroundStyle(c.muted)
+                Text(tr("الجزء {0} · الحزب {1}", MushafData.juzOf(fg).ar, MushafData.hizbOf(fg).ar)).font(F.plex(11)).foregroundStyle(c.gold.opacity(0.78))
             }.padding(.bottom, 4)
             GeometryReader { geo in
                 let widths = lines.map { l -> CGFloat in if case .words(let s) = l { return MushafPage.width(s) } else { return 0 } }
@@ -501,11 +544,13 @@ struct MushafPage: View {
                     printed(lines, widths, widest, font, open)
                 }
             }
-            Text(pg.ar).font(F.plex(12.5, .medium)).foregroundStyle(c.gold).padding(.horizontal, 12).padding(.vertical, 2).background(Capsule().fill(c.gold.opacity(0.12))).padding(.top, 4)
+            Text(pg.ar).font(F.plex(12.5, .medium)).foregroundStyle(c.gold).padding(.horizontal, 14).padding(.vertical, 2)
+                .overlay(RoundedRectangle(cornerRadius: 2).stroke(c.gold.opacity(0.55), lineWidth: 1)).padding(.top, 6)
         }
-        .padding(.horizontal, bare ? 12 : 14).padding(.vertical, bare ? 4 : 10)
-        .background(RoundedRectangle(cornerRadius: bare ? 0 : 20).fill(bare ? Color.clear : c.dark ? c.surface.opacity(0.85) : Color(hex: 0xFFFFFCF4)))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(bare ? Color.clear : c.lineSoft))
+        // inside the gold frame: room for its lines and the stars at its corners
+        .padding(.horizontal, 30).padding(.top, 30).padding(.bottom, 22)
+        .background(MushafLook.paper(c, radius: bare ? 0 : 6))
+        .overlay(GoldFrame())
     }
     /// the page's 15 lines as printed: each line justified edge to edge (short lines centred)
     @ViewBuilder private func printed(_ lines: [MushafData.Line], _ widths: [CGFloat], _ widest: CGFloat, _ font: CGFloat, _ open: Bool) -> some View {
@@ -587,11 +632,15 @@ struct MushafPage: View {
         .environment(\.layoutDirection, .leftToRight)
         .animation(.easeOut(duration: 0.3), value: a.count)
     }
+    /// the surah's name in gold Ruqaa between two gold lines that end in small diamonds (as on the website)
     private func title(_ s: Int, _ font: CGFloat) -> some View {
-        HStack(spacing: 12) {
-            LinearGradient(colors: [c.gold.opacity(0.7), .clear], startPoint: .leading, endPoint: .trailing).frame(height: 1)
-            Text(tr("سورة {0}", Quran.surahs[s - 1])).font(F.amiri(font * 0.82)).foregroundStyle(c.gold).lineLimit(1).fixedSize()
-            LinearGradient(colors: [.clear, c.gold.opacity(0.7)], startPoint: .leading, endPoint: .trailing).frame(height: 1)
+        HStack(spacing: 6) {
+            LinearGradient(colors: [c.gold, .clear], startPoint: .leading, endPoint: .trailing).frame(height: 1)
+            Diamond().fill(c.gold).frame(width: 6, height: 6)
+            Text(tr("سورة {0}", Quran.surahs[s - 1])).font(.custom("ArefRuqaa-Bold", size: font * 0.98)).foregroundStyle(MushafLook.gilt(c)).lineLimit(1).fixedSize()
+                .padding(.horizontal, 3)
+            Diamond().fill(c.gold).frame(width: 6, height: 6)
+            LinearGradient(colors: [.clear, c.gold], startPoint: .leading, endPoint: .trailing).frame(height: 1)
         }
     }
     /// enlarged pages: the ayat flow and wrap between the titles
