@@ -6,9 +6,11 @@ jobs:
     steps:
       - run: |
           sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null
-          for U in https://live.kwikmotion.com/sbrksaquranradiolive/srpksaquranradio/playlist.m3u8 https://stream.radiojar.com/0tpy1h0kxtzuv https://qurango.net/radio/mix; do
-            echo "== $U"; curl -sIL --max-time 15 "$U" | grep -iE "^HTTP|content-type|access-control" | head -6
-            curl -sL --max-time 10 "$U" | head -c 600 | strings | head -12
-            timeout 40 ffmpeg -loglevel error -y -i "$U" -t 15 -vn -c:a copy "a_$(echo $U | md5sum | cut -c1-5).ts" && ffprobe -v error -show_entries stream=codec_name,sample_rate,bit_rate -of compact a_*.ts | tail -1 || echo FAIL
-          done
-          curl -s "https://de1.api.radio-browser.info/json/stations/search?name=quran&countrycode=SA&limit=20" | python3 -c "import json,sys;[print(x['name'],'|',x['url_resolved'],'|',x['codec'],x['bitrate'],'|',x['lastcheckok']) for x in json.load(sys.stdin)]"
+          B=https://live.kwikmotion.com/sbrksaquranradiolive/srpksaquranradio
+          curl -s $B/chunks.m3u8 | head -12
+          for p in playlist_audio.m3u8 audio.m3u8 chunklist_b128000.m3u8 playlist.m3u8?audio=1; do echo "-- $p: $(curl -s -o /dev/null -w '%{http_code}' $B/$p)"; done
+          timeout 40 ffmpeg -loglevel error -y -i $B/playlist.m3u8 -t 8 -c copy k.ts; ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,bit_rate -of compact k.ts; ffmpeg -loglevel error -y -ss 4 -i k.ts -frames:v 1 -vf scale=480:-1 k.jpg; base64 -w0 k.jpg | head -c 200; echo
+          for U in https://n01.radiojar.com/0tpy1h0kxtzuv https://n0a.radiojar.com/0tpy1h0kxtzuv "http://n01.radiojar.com/0tpy1h0kxtzuv?rj-ttl=5"; do echo "== $U"; curl -sIL --max-time 10 "$U" | grep -iE "^HTTP|content-type|location" | head -5; done
+          curl -s "https://de1.api.radio-browser.info/json/stations/search?name=%D8%A7%D9%84%D9%82%D8%B1%D8%A2%D9%86&countrycode=SA&limit=20" | python3 -c "import json,sys;[print(x['name'],'|',x['url'],'|',x['url_resolved'][:90],'|',x['codec'],x['bitrate'],'|',x['lastcheckok']) for x in json.load(sys.stdin)]"
+      - uses: actions/upload-artifact@v4
+        with: { name: k, path: k.jpg }
