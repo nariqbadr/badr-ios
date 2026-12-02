@@ -210,7 +210,8 @@ struct MushafView: View {
             // pages: the next page is to the left, as in a printed mushaf
             TabView(selection: $page) {
                 ForEach((1...604).reversed(), id: \.self) { p in
-                    MushafPage(pg: p, size: size, hi: ma.current > 0 ? ma.current : (menu ?? followG), tajweed: tajweed) { g in menu = g }
+                    MushafPage(pg: p, size: size, hi: ma.current > 0 ? ma.current : (menu ?? followG), tajweed: tajweed,
+                               onFlip: { d in withAnimation { page = max(1, min(604, page + d)) } }) { g in menu = g }
                         .modifier(PageFit(on: size <= 1.01))
                         .padding(.horizontal, 10).padding(.vertical, 8).tag(p)
                         .environment(\.layoutDirection, .rightToLeft)
@@ -222,9 +223,9 @@ struct MushafView: View {
             // what each colour means, always in sight under the page while the colours are on
             if tajweed { TajweedLegend().padding(.horizontal, 14).padding(.top, 2) }
             HStack(spacing: 4) {
-                Button(tr("أ−")) { size = max(1, size - 0.2) }.disabled(size <= 1).foregroundStyle(c.gold).frame(width: 44, height: 32)
+                Button(tr("أ−")) { size = Zoom.down(size) }.disabled(size <= 1).foregroundStyle(c.gold).frame(width: 44, height: 32)
                 Text(tr("حجم الخط")).font(F.plex(11)).foregroundStyle(c.faint)
-                Button(tr("أ+")) { size = min(2.6, size + 0.2) }.foregroundStyle(c.gold).frame(width: 44, height: 32)
+                Button(tr("أ+")) { size = Zoom.up(size) }.disabled(size >= Zoom.max).foregroundStyle(c.gold).frame(width: 44, height: 32)
             }.font(F.plex(15, .bold)).padding(.vertical, 2)
         }
         .bzSheet(item: Binding(get: { menu.map(IntBox.init(v:)) }, set: { menu = $0?.v })) { b in
@@ -306,6 +307,65 @@ struct MushafView: View {
     }
 }
 
+/// A magnified page inside its frame: one finger moves it (both ways), it opens on the top right where reading starts, and
+/// the ayah being read is brought into sight. Drawn left-to-right for the geometry; the lines inside keep their own direction.
+struct ZoomedPage<Content: View>: View {
+    let size: Double; let view: CGSize; let hi: Int
+    var onFlip: ((Int) -> Void)? = nil
+    @ViewBuilder let content: () -> Content
+    @State private var off = CGSize.zero      // how far the page is moved: x from its right edge, y from its top
+    @State private var start = CGSize.zero
+    private var maxX: CGFloat { max(0, view.width * size - view.width) }
+    private var maxY: CGFloat { max(0, view.height * size - view.height) }
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            content()
+                .environment(\.layoutDirection, .rightToLeft)
+                .overlayPreferenceValue(HiWords.self) { a in
+                    GeometryReader { g in
+                        let r = a.map { g[$0] }.reduce(CGRect.null) { $0.union($1) }
+                        Color.clear
+                            .onChange(of: r.isNull ? -1 : Int(r.minY) * 10000 + Int(r.maxX)) { _ in reveal(r) }
+                            .onAppear { reveal(r) }
+                    }
+                }
+                .offset(x: off.width, y: -off.height)
+        }
+        .frame(width: view.width, height: view.height, alignment: .topTrailing)
+        .clipped()
+        .contentShape(Rectangle())
+        .highPriorityGesture(DragGesture(minimumDistance: 6)
+            .onChanged { v in off = CGSize(width: clamp(start.width + v.translation.width, maxX), height: clamp(start.height - v.translation.height, maxY)) }
+            .onEnded { v in
+                // pulled on past the left edge: the next page (it lies to the left, as in a printed mushaf); past the right: the previous
+                if start.width >= maxX - 1 && v.translation.width > 80 && abs(v.translation.width) > abs(v.translation.height) { onFlip?(1) }
+                else if start.width <= 1 && v.translation.width < -80 && abs(v.translation.width) > abs(v.translation.height) { onFlip?(-1) }
+                start = off
+            })
+        .onChange(of: size) { _ in off = CGSize(width: min(off.width, maxX), height: min(off.height, maxY)); start = off }
+        .environment(\.layoutDirection, .leftToRight)
+    }
+    private func clamp(_ v: CGFloat, _ m: CGFloat) -> CGFloat { min(m, max(0, v)) }
+    /// the ayah being read in sight: a third from the top, its start (right) near the right edge
+    private func reveal(_ r: CGRect) {
+        guard !r.isNull, hi > 0 else { return }
+        let w = view.width * size
+        let x = clamp(w - min(w, r.maxX + view.width * 0.06), maxX), y = clamp(r.minY - view.height * 0.3, maxY)
+        let visibleX = (w - view.width - off.width)...(w - off.width), visibleY = off.height...(off.height + view.height)
+        if visibleX.contains(r.maxX) && visibleY.contains(r.minY) && visibleY.contains(min(r.maxY, r.minY + 40)) { return }
+        withAnimation(.easeInOut(duration: 0.4)) { off = CGSize(width: x, height: y) }; start = off
+    }
+}
+
+/// «تكبير»: the page magnified as a whole, like a picture of the printed mushaf (its 15 lines stay as printed); the steps
+/// of the A+ / A− buttons
+enum Zoom {
+    static let steps: [Double] = [1, 1.5, 2, 2.5, 3]
+    static let max = 3.0
+    static func up(_ z: Double) -> Double { steps.first { $0 > z + 0.01 } ?? max }
+    static func down(_ z: Double) -> Double { steps.last { $0 < z - 0.01 } ?? 1 }
+}
+
 /// Two fingers on the pages: apart to enlarge the ayat, together to make them smaller (1…2.6, as the A+ / A− buttons).
 /// While the fingers move the page is only scaled (smooth); the new size is set when they lift.
 struct PinchSize: ViewModifier {
@@ -315,10 +375,10 @@ struct PinchSize: ViewModifier {
         content
             .scaleEffect(k)
             .simultaneousGesture(MagnificationGesture()
-                .onChanged { v in k = min(2.6 / max(1, size), max(1 / max(1, size), v)) }
+                .onChanged { v in k = min(Zoom.max / max(1, size), max(1 / max(1, size), v)) }
                 .onEnded { v in
-                    let n = min(2.6, max(1, size * Double(v)))
-                    k = 1; size = (n * 5).rounded() / 5      // the same steps as A+ / A−
+                    let n = min(Zoom.max, max(1, size * Double(v)))
+                    k = 1; size = (n * 4).rounded() / 4
                 })
             .animation(.easeOut(duration: 0.15), value: k == 1)
     }
@@ -341,7 +401,8 @@ struct MushafFull: View {
             (c.dark ? c.surface : Color(hex: 0xFFFFFCF4)).ignoresSafeArea()
             TabView(selection: $page) {
                 ForEach((1...604).reversed(), id: \.self) { p in
-                    MushafPage(pg: p, size: size, hi: hi, tajweed: tajweed, bare: true) { _ in toggle() }
+                    MushafPage(pg: p, size: size, hi: hi, tajweed: tajweed, bare: true,
+                               onFlip: { d in withAnimation { page = max(1, min(604, page + d)) } }) { _ in }
                         .tag(p)
                         .environment(\.layoutDirection, .rightToLeft)
                 }
@@ -349,7 +410,10 @@ struct MushafFull: View {
             .tabViewStyle(.page(indexDisplayMode: .never))
             .environment(\.layoutDirection, .leftToRight)
             .modifier(PinchSize(size: $size))
-            .contentShape(Rectangle()).onTapGesture { toggle() }
+            // two quick taps: the page magnified ×2, or whole again; one tap: the controls
+            .contentShape(Rectangle())
+            .gesture(TapGesture(count: 2).onEnded { withAnimation(.easeInOut(duration: 0.25)) { size = size > 1.01 ? 1 : 2 } }
+                .exclusively(before: TapGesture().onEnded { toggle() }))
             if chrome {
                 VStack(spacing: 0) {
                     HStack(spacing: 10) {
@@ -368,9 +432,9 @@ struct MushafFull: View {
                     .padding(.horizontal, 12).padding(.top, 6)
                     Spacer()
                     HStack(spacing: 4) {
-                        Button(tr("أ−")) { size = max(1, size - 0.2); keep() }.disabled(size <= 1).foregroundStyle(c.gold).frame(width: 48, height: 40)
+                        Button(tr("أ−")) { size = Zoom.down(size); keep() }.disabled(size <= 1).foregroundStyle(c.gold).frame(width: 48, height: 40)
                         Text(tr("حجم الخط")).font(F.plex(12)).foregroundStyle(c.muted)
-                        Button(tr("أ+")) { size = min(2.6, size + 0.2); keep() }.foregroundStyle(c.gold).frame(width: 48, height: 40)
+                        Button(tr("أ+")) { size = Zoom.up(size); keep() }.disabled(size >= Zoom.max).foregroundStyle(c.gold).frame(width: 48, height: 40)
                     }
                     .font(F.plex(16, .bold)).padding(.horizontal, 10)
                     .background(Capsule().fill(c.surface.opacity(0.9)).shadow(color: .black.opacity(0.12), radius: 10, y: 3))
@@ -407,6 +471,8 @@ struct MushafPage: View {
     let pg: Int; let size: Double; let hi: Int; var tajweed = false
     /// «ملء الشاشة»: the page is the whole screen — no card, no frame
     var bare = false
+    /// a magnified page moved past its edge: the next (+1) or previous (−1) page
+    var onFlip: ((Int) -> Void)? = nil
     let onAyah: (Int) -> Void
     @Environment(\.pal) private var c
     var body: some View {
@@ -426,41 +492,23 @@ struct MushafPage: View {
                 let rowH = open ? geo.size.height / 9 : geo.size.height / 15
                 let font = min(byW, rowH / 1.75) * size
                 if size > 1.01 {
-                    ScrollViewReader { sp in
-                        ScrollView {
-                            VStack(spacing: 8) {
-                                ForEach(Array(groups(lines).enumerated()), id: \.offset) { _, gp in
-                                    switch gp {
-                                    case .title(let s): title(s, font)
-                                    case .basmala: Text(MushafData.basmala).font(.custom(MushafData.font, size: font)).foregroundStyle(c.text).frame(maxWidth: .infinity)
-                                    case .words(let segs):
-                                        FlowLayout(spacing: font * 0.3) {
-                                            // one id per word: the ayah's first word on the page "a<g>", every other its own place (an ayah
-                                            // over two printed lines gave two views the same id, and the reading did not follow it)
-                                            ForEach(Array(tokens(segs).enumerated()), id: \.offset) { i, t in word(t, font).id(t.first ? "a\(t.g)" : "w\(pg).\(i)") }
-                                        }
-                                        .backgroundPreferenceValue(HiWords.self) { a in hiBand(a, font) }
-                                    }
-                                }
-                            }.padding(.vertical, 6)
-                            // where to scroll for the ayah being read: a mark as wide as the page at the height of its first words.
-                            // Scrolled to the word itself, the anchor's x centred the word sideways too, and the pages (a sideways
-                            // scroll of their own) slid toward the previous page with each new ayah
-                            .backgroundPreferenceValue(HiWords.self) { a in
-                                GeometryReader { geo in
-                                    let top = a.map { geo[$0].minY }.min()
-                                    Color.clear.frame(width: geo.size.width, height: 1).offset(y: top ?? 0).id(top == nil ? "nohi\(pg)" : "hi\(pg)")
-                                }
-                            }
-                        }
-                        // text ids: a ForEach's own ids are its offsets (0, 1, 2 …), so a bare ayah number such as 45 also matched
-                        // the 45th word of the page and the page jumped back up while reading along
-                        // the ayah being read is brought into sight by itself (a third from the top, its words below it in view) —
-                        // on the next frame, once the page is laid out (at once, it moved only after the page had been scrolled by hand)
-                        .onChange(of: hi) { g in follow(sp, g) }
-                        .onAppear { follow(sp, hi, delay: 0.35) }
+                    // magnified: the printed page drawn `size` times bigger (every line whole and justified as printed),
+                    // moved with one finger inside its frame; the ayah being read is brought into sight by itself
+                    ZoomedPage(size: size, view: geo.size, hi: hi, onFlip: onFlip) {
+                        printed(lines, widths, widest, font, open).frame(width: geo.size.width * size, height: geo.size.height * size)
                     }
                 } else {
+                    printed(lines, widths, widest, font, open)
+                }
+            }
+            Text(pg.ar).font(F.plex(12.5, .medium)).foregroundStyle(c.gold).padding(.horizontal, 12).padding(.vertical, 2).background(Capsule().fill(c.gold.opacity(0.12))).padding(.top, 4)
+        }
+        .padding(.horizontal, bare ? 12 : 14).padding(.vertical, bare ? 4 : 10)
+        .background(RoundedRectangle(cornerRadius: bare ? 0 : 20).fill(bare ? Color.clear : c.dark ? c.surface.opacity(0.85) : Color(hex: 0xFFFFFCF4)))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(bare ? Color.clear : c.lineSoft))
+    }
+    /// the page's 15 lines as printed: each line justified edge to edge (short lines centred)
+    @ViewBuilder private func printed(_ lines: [MushafData.Line], _ widths: [CGFloat], _ widest: CGFloat, _ font: CGFloat, _ open: Bool) -> some View {
                     VStack(spacing: open ? 10 : 0) {
                         if open { Spacer(minLength: 0) }
                         ForEach(Array(lines.enumerated()), id: \.offset) { i, l in
@@ -483,13 +531,6 @@ struct MushafPage: View {
                         }
                         if open { Spacer(minLength: 0) }
                     }
-                }
-            }
-            Text(pg.ar).font(F.plex(12.5, .medium)).foregroundStyle(c.gold).padding(.horizontal, 12).padding(.vertical, 2).background(Capsule().fill(c.gold.opacity(0.12))).padding(.top, 4)
-        }
-        .padding(.horizontal, bare ? 12 : 14).padding(.vertical, bare ? 4 : 10)
-        .background(RoundedRectangle(cornerRadius: bare ? 0 : 20).fill(bare ? Color.clear : c.dark ? c.surface.opacity(0.85) : Color(hex: 0xFFFFFCF4)))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(bare ? Color.clear : c.lineSoft))
     }
     /// [runs]: the tajweed colours on this word (UTF-16 ranges in it, and the rule)
     struct Tok { let g: Int; let k: Int; let w: String; let mark: Bool; let first: Bool; var runs: [(Int, Int, String)] = [] }
@@ -530,7 +571,7 @@ struct MushafPage: View {
             .font(.custom(MushafData.font, size: font)).foregroundStyle(t.g == hi ? c.gold2 : t.mark ? c.gold : c.text).lineLimit(1).fixedSize()
             .anchorPreference(key: HiWords.self, value: .bounds) { t.g == hi && hi > 0 ? [$0] : [] }
             .animation(.easeOut(duration: 0.35), value: t.g == hi)
-            .contentShape(Rectangle()).onTapGesture { onAyah(t.g) }
+            .contentShape(Rectangle()).onTapGesture { onAyah(t.g) }.allowsHitTesting(!bare)
     }
     /// the ayah being read: one gold band under its words on each line, reaching over the gaps between them
     private func hiBand(_ a: [Anchor<CGRect>], _ font: CGFloat) -> some View {
