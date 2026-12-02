@@ -552,10 +552,10 @@ struct MushafPage: View {
                     // magnified: the printed page drawn `size` times bigger (every line whole and justified as printed),
                     // moved with one finger inside its frame; the ayah being read is brought into sight by itself
                     ZoomedPage(size: size, view: geo.size, hi: hi, onFlip: onFlip) {
-                        printed(lines, widths, widest, font, open).frame(width: geo.size.width * size, height: geo.size.height * size)
+                        printed(lines, widths, widest, font, open, geo.size.width * size).frame(width: geo.size.width * size, height: geo.size.height * size)
                     }
                 } else {
-                    printed(lines, widths, widest, font, open)
+                    printed(lines, widths, widest, font, open, geo.size.width)
                 }
             }
             Text(pg.ar).font(F.plex(12.5, .medium)).foregroundStyle(c.gold).padding(.horizontal, 14).padding(.vertical, 2)
@@ -567,7 +567,7 @@ struct MushafPage: View {
         .overlay(GoldFrame())
     }
     /// the page's 15 lines as printed: each line justified edge to edge (short lines centred)
-    @ViewBuilder private func printed(_ lines: [MushafData.Line], _ widths: [CGFloat], _ widest: CGFloat, _ font: CGFloat, _ open: Bool) -> some View {
+    @ViewBuilder private func printed(_ lines: [MushafData.Line], _ widths: [CGFloat], _ widest: CGFloat, _ font: CGFloat, _ open: Bool, _ lineW: CGFloat) -> some View {
                     VStack(spacing: open ? 10 : 0) {
                         if open { Spacer(minLength: 0) }
                         ForEach(Array(lines.enumerated()), id: \.offset) { i, l in
@@ -577,14 +577,19 @@ struct MushafPage: View {
                                 case .basmala: Text(MushafData.basmala).font(.custom(MushafData.font, size: font)).foregroundStyle(c.text).lineLimit(1)
                                 case .words(let segs):
                                     let short = widths[i] > 0 && widths[i] <= widest * 0.55
+                                    // a line shorter than the widest is drawn a little wider (its letters stretched sideways, up to 18%)
+                                    // before the rest is shared between its words: in print the letters are lengthened, the words never stand far apart
+                                    let sx = open || short || widths[i] <= 0 ? 1 : min(1.18, widest / widths[i])
                                     HStack(spacing: open || short ? font * 0.28 : 0) {
                                         let toks = tokens(segs)
                                         ForEach(Array(toks.enumerated()), id: \.offset) { k, t in
                                             word(t, font)
                                             if !(open || short) && k < toks.count - 1 { Spacer(minLength: 0) }
                                         }
-                                    }.frame(maxWidth: .infinity)
+                                    }
                                     .backgroundPreferenceValue(HiWords.self) { a in hiBand(a, font) }
+                                    .frame(width: sx > 1.005 ? lineW / sx : nil).frame(maxWidth: .infinity)
+                                    .scaleEffect(x: sx, y: 1, anchor: .center)
                                 }
                             }.frame(maxWidth: .infinity, maxHeight: open ? nil : .infinity)
                         }
