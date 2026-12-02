@@ -1,20 +1,17 @@
 #!/bin/bash
 mkdir -p out; : > out/probe.txt
 UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36"
-curl -s -m 20 -A "$UA" -o out/page.html https://aloula.sba.sa/ar/live/quran
-grep -oE "https?://aloula[^\"' ]*faulio[^\"' <]*" out/page.html | sort -u | head >> out/probe.txt
-grep -oE "<script[^>]+src=\"[^\"]+\"" out/page.html | head -20 >> out/probe.txt
-for s in $(grep -oE "src=\"[^\"]+\.js[^\"]*\"" out/page.html | cut -d'"' -f2 | head -15); do
-  case "$s" in http*) u=$s;; //*) u=https:$s;; *) u=https://aloula.sba.sa$s;; esac
-  curl -s -m 20 -A "$UA" "$u" -o /tmp/s.js
-  echo "== js $u $(wc -c </tmp/s.js)" >> out/probe.txt
-  grep -oE "api/v1/[a-zA-Z0-9_/{}\.\-]{2,60}" /tmp/s.js | sort -u | head -40 >> out/probe.txt
-  grep -oE "(m3u8|playlist|stream_url|streamUrl|hls_url|live_url)[^,;]{0,80}" /tmp/s.js | sort -u | head -10 >> out/probe.txt
-done
-B=https://aloula.faulio.com/api/v1
-for e in channels channel/quran channels/quran live live/quran channels?type=live "channel?slug=quran" config settings; do
-  c=$(curl -s -m 20 -A "$UA" -H "Accept: application/json" -H "Referer: https://aloula.sba.sa/" -H "Origin: https://aloula.sba.sa" -o /tmp/e.json -w "%{http_code}" "$B/$e")
-  echo "== api $c $B/$e" >> out/probe.txt; head -c 1500 /tmp/e.json >> out/probe.txt; echo >> out/probe.txt
-  grep -oE "https?://[^\"]+\.m3u8[^\"]*" /tmp/e.json | sort -u | head -10 >> out/probe.txt
-done
+H=(-A "$UA" -H "Accept: application/json" -H "Referer: https://aloula.sba.sa/" -H "Origin: https://aloula.sba.sa")
+curl -s -m 20 "${H[@]}" https://aloula.faulio.com/api/v1/channels -o out/channels.json
+python3 - >> out/probe.txt <<'PY'
+import json
+d=json.load(open('out/channels.json'))
+for c in d:
+    print(c.get('id'), c.get('url'), c.get('title'))
+q=[c for c in d if c.get('url') in ('quran','sunnah')]
+for c in q: print(json.dumps(c, ensure_ascii=False)[:3000])
+PY
+curl -s -m 20 -A "$UA" https://aloula.sba.sa/_nuxt/DOzNar7h.js -o out/main.js
+grep -oE "\`[^\`]{0,40}(channel|stream|player|live|playback|token)[^\`]{0,60}\`" out/main.js | sort -u | head -40 >> out/probe.txt
+grep -oE "\"/[a-z_/]{2,40}(channel|stream|player|live|playback|token)[a-z_/]{0,40}\"" out/main.js | sort -u | head -40 >> out/probe.txt
 cat out/probe.txt
