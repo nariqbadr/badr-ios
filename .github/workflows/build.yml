@@ -80,15 +80,12 @@ jobs:
           # the box of accounts like one (signed in), the daily wird, in Arabic and English; then stop
           if [ "$UX" = true ]; then
             shot() { sleep ${2:-12}; T 20 xcrun simctl io "$UDID" screenshot /tmp/l.png >/dev/null 2>&1 && sips -Z 1100 -s format jpeg -s formatOptions 62 /tmp/l.png --out "shots/U-$1.jpg" >/dev/null 2>&1 || echo "$1 no shot" >> shots/runs.txt; }
-            # 2.10.184: everything in the person's language (reciter names, collections; the titles are translated by
-            # Apple's translator on a phone, which the simulator does not have)
-            for lg in en fr ru ur; do
-              for r in home recitations collection reciter fiqh watch player read prayer; do
-                SIMCTL_CHILD_BZ_LANG=$lg SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_ROUTE=$r T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
-                shot "T-$lg-$r" 12
-              done
-              SIMCTL_CHILD_BZ_LANG=$lg SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_ROUTE=maker SIMCTL_CHILD_BZ_RECSHEET=1 T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
-              shot "T-$lg-maker-reciters" 16
+            # 2.10.184: the live page with «إذاعة القرآن الكريم» (the radio's card, and the chips over the stream), in Arabic and English
+            for lg in ar en fr; do
+              SIMCTL_CHILD_BZ_LANG=$lg SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="liveRadio=1" SIMCTL_CHILD_BZ_ROUTE=live T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+              shot "R-$lg-radio" 14
+              SIMCTL_CHILD_BZ_LANG=$lg SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="liveRadio=0" SIMCTL_CHILD_BZ_ROUTE=live T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+              shot "R-$lg-stream" 14
             done
             exit 0
           fi

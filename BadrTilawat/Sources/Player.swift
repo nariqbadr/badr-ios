@@ -45,10 +45,10 @@ final class AudioPlayer: ObservableObject {
     /// keeps the exact place of the recitation playing (pause, switching, leaving the app), so it goes on from there
     /// the recitation being replaced keeps its place (not when it played to the end: that one starts over next time)
     private func leave() {
-        if let old = loaded { let p = currentTime; if p > 3 && (duration <= 0 || p < duration - 5) { Store.shared.savePosition(old.id, p, duration) } }
+        if let old = loaded, !old.isLive { let p = currentTime; if p > 3 && (duration <= 0 || p < duration - 5) { Store.shared.savePosition(old.id, p, duration) } }
         loaded = nil
     }
-    func savePlace() { if let t = loaded, current != nil { let p = currentTime; if p > 0 { Store.shared.savePosition(t.id, p, duration) }; lastSave = Date() } }
+    func savePlace() { if let t = loaded, current != nil, !t.isLive { let p = currentTime; if p > 0 { Store.shared.savePosition(t.id, p, duration) }; lastSave = Date() } }
     private var progressSent = Set<Int>()
 
     var current: Track? { queue.indices.contains(index) ? queue[index] : nil }
@@ -138,7 +138,7 @@ final class AudioPlayer: ObservableObject {
     }
     func pause() { player.pause(); playing = false; savePlace(); nowPlaying() }
     func next() {
-        guard !queue.isEmpty else { return }
+        guard !queue.isEmpty, current?.isLive != true else { return }
         if shuffle && queue.count > 1 { var i = index; while i == index { i = Int.random(in: 0..<queue.count) }; index = i }
         else if index + 1 < queue.count { index += 1 } else if repeatMode == 1 { index = 0 }
         // the last one in the list (or a recitation opened on its own): «التالي» — on the lock screen too — goes on to the
@@ -231,6 +231,17 @@ final class AudioPlayer: ObservableObject {
         if local == nil, let v = Repo.shared.data?.readablePlay[t.id], v > 0, let id = t.id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) {
             exact = URL(string: Repo.ajax + "?action=bz&do=track_audio&id=\(id)&v=\(v)")
         }
+        if t.isLive {
+            // a live radio: from now, waiting for enough sound to never stutter, at normal speed, nothing kept
+            player.automaticallyWaitsToMinimizeStalling = true
+            player.replaceCurrentItem(with: AVPlayerItem(url: url))
+            position = 0; duration = 0
+            player.play(); player.rate = 1
+            playing = true; buffering = true; progressSent = []
+            Repo.shared.event("radio", ["id": t.id])
+            nowPlaying(); artwork(t)
+            return
+        }
         var opts: [String: Any] = [AVURLAssetPreferPreciseDurationAndTimingKey: local != nil]
         if exact != nil, #available(iOS 17.0, *) { opts[AVURLAssetOverrideMIMETypeKey] = "audio/mpeg" }
         let item = AVPlayerItem(asset: AVURLAsset(url: local ?? exact ?? url, options: opts))
@@ -255,13 +266,15 @@ final class AudioPlayer: ObservableObject {
         position = s.isFinite ? s : 0
         if let d = player.currentItem?.duration.seconds, d.isFinite, d > 0 { duration = d }
         buffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
-        if playing, Date().timeIntervalSince(lastSave) > 2, let t = current { lastSave = Date(); Store.shared.savePosition(t.id, position, duration) }
-        if playing, duration > 0, let t = current {
+        if playing, Date().timeIntervalSince(lastSave) > 2, let t = current, !t.isLive { lastSave = Date(); Store.shared.savePosition(t.id, position, duration) }
+        if playing, duration > 0, let t = current, !t.isLive {
             let pc = Int(100 * position / duration)
             for m in [25, 50, 75, 100] where pc >= (m == 100 ? 97 : m) && !progressSent.contains(m) { progressSent.insert(m); Repo.shared.event("progress", ["id": t.id, "pct": "\(m)"]) }
         }
     }
     private func ended() {
+        // a live radio whose connection dropped: it connects again by itself
+        if let t = current, t.isLive { if playing { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in if self?.current?.isLive == true, self?.playing == true { self?.load() } } }; return }
         if let t = current { Store.shared.savePosition(t.id, 0, 0) }
         if repeatMode != 2 && !(repN > 1 && repDone < repN) { loaded = nil }
         if sleepEndOfTrack { sleepEndOfTrack = false; player.pause(); playing = false; nowPlaying(); return }
@@ -279,14 +292,16 @@ final class AudioPlayer: ObservableObject {
     private func nowPlaying() {
         WidgetBridge.now()
         guard let t = current else { MPNowPlayingInfoCenter.default().nowPlayingInfo = nil; return }
-        var info: [String: Any] = [MPMediaItemPropertyTitle: titleL(t), MPMediaItemPropertyArtist: Repo.shared.reciter(t.reciterId)?.shown ?? "",
+        var info: [String: Any] = [MPMediaItemPropertyTitle: t.isLive ? t.title : titleL(t), MPMediaItemPropertyArtist: t.isLive ? t.surah : (Repo.shared.reciter(t.reciterId)?.shown ?? ""),
                                    MPMediaItemPropertyPlaybackDuration: duration, MPNowPlayingInfoPropertyElapsedPlaybackTime: position,
                                    MPNowPlayingInfoPropertyPlaybackRate: playing ? Double(Store.shared.speed) : 0]
         if let a = art { info[MPMediaItemPropertyArtwork] = a }
+        if t.isLive { info[MPNowPlayingInfoPropertyIsLiveStream] = true; info[MPNowPlayingInfoPropertyPlaybackRate] = playing ? 1.0 : 0.0 }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }
     private func artwork(_ t: Track) {
         art = nil
+        if t.isLive { if let img = UIImage(named: "Logo") { art = makeArtwork(img); nowPlaying() }; return }
         guard let u = Repo.media(Repo.shared.image(for: t)) else { return }
         Task {
             guard let (d, _) = try? await Repo.shared.session.data(from: u), let img = UIImage(data: d) else { return }

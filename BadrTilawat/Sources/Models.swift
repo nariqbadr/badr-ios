@@ -60,6 +60,11 @@ struct AppUpdate { let latestVersion: String, latestCode: Int, minCode: Int, for
 struct AppNotice { let enabled: Bool, style: String, title: String, text: String, image: String, link: String, linkLabel: String, id: String }
 
 /// A group of recitations made in the dashboard (a year, a Ramadan, a mosque…): its own row and page.
+extension Track {
+    /// a live stream played by the recitations' player («إذاعة القرآن الكريم»): no place kept, no history, no end
+    var isLive: Bool { id.hasPrefix("live:") }
+}
+
 struct TrackCollection: Identifiable, Hashable {
     let id: String, name: String, reciterId: String, icon: String, cover: String, desc: String, featured: Bool
     init(_ j: J) { id = j["id"].str; name = j["name"].str.trimmingCharacters(in: .whitespaces); reciterId = j["reciterId"].str; icon = j["icon"].str; cover = j["cover"].str; desc = j["desc"].str; featured = j["featured"].bool() }

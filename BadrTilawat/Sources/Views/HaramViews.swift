@@ -101,13 +101,27 @@ struct HaramLiveView: View {
     @State private var mosque = Haram.chosen
     @State private var sound = true
     @State private var key = 0
+    @State private var radio = UserDefaults.standard.bool(forKey: "liveRadio") && Radio.on
     var body: some View {
-        let src = Haram.src(mosque), m = Haram.mosque(mosque)
+        if radio { radioPage } else { streamPage }
+    }
+    /// «إذاعة القرآن الكريم»
+    private var radioPage: some View {
         ScrollView {
+            VStack(spacing: 16) {
+                LiveChips(mosque: $mosque, radio: $radio)
+                RadioCard()
+                Text(tr("يستمر الاستماع والتطبيق في الخلفية، ويظهر التحكم على شاشة القفل.")).font(F.plex(12.5)).foregroundStyle(c.muted).multilineTextAlignment(.center)
+            }.padding(16)
+        }
+    }
+    private var streamPage: some View {
+        let src = Haram.src(mosque), m = Haram.mosque(mosque)
+        return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 LiveEmbedFull(id: src.embed, ctl: ctl).id("\(mosque)\(key)").onAppear { ctl.sound = sound }.onChange(of: sound) { ctl.sound = $0 }.aspectRatio(16 / 9, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 22)).overlay(RoundedRectangle(cornerRadius: 22).stroke(c.line))
-                HStack { Spacer(); MosqueChips(mosque: $mosque); Spacer() }
+                HStack { Spacer(); LiveChips(mosque: $mosque, radio: $radio); Spacer() }
                 VStack(spacing: 2) {
                     Text(tr("البث المباشر · {0}", m.city)).font(F.plex(12)).foregroundStyle(c.gold)
                     Text(m.name).font(F.amiri(28, bold: true)).foregroundStyle(c.text)
@@ -181,7 +195,7 @@ struct HaramLiveView: View {
                 }
             }.padding(16)
         }
-        .onAppear { if !start.isEmpty { mosque = start; Haram.choose(start) }; AudioPlayer.shared.pause(); AyahPlayer.shared.stop() }
+        .onAppear { if !start.isEmpty { mosque = start; Haram.choose(start) }; if !Radio.isCurrent { AudioPlayer.shared.pause() }; AyahPlayer.shared.stop() }
     }
 }
 
