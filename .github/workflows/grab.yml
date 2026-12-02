@@ -5,14 +5,8 @@ jobs:
   g:
     runs-on: ubuntu-latest
     steps:
-      - run: sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null
-      - run: |
-          mkdir out
-          for k in quran sunnah; do
-            for t in 0 4 9; do ffmpeg -loglevel error -y -i https://cdn-globecast.akamaized.net/live/eds/saudi_$k/hls_roku/index.m3u8 -ss $t -frames:v 1 -q:v 2 out/$k-$t.jpg || true; done
-          done
-          ls -la out
       - uses: actions/checkout@v4
-        with: { path: repo }
+      - run: sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null
+      - run: bash probe.sh
       - run: |
-          cd repo && cp -r ../out . && git config user.email a@b && git config user.name bot && git add out && git commit -qm "[skip ci] frames" && git push -q
+          cd out && git init -q && git config user.email a@b && git config user.name bot && git checkout -q -b probe-results && git add -A && git commit -qm probe && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:probe-results
