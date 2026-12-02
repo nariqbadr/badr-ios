@@ -65,8 +65,10 @@ struct PrayerBand: View {
             // after the night's prayer the line shows tomorrow (nothing of it has passed yet)
             let tomorrow = next.map { n in !today.contains { $0.time == n.time } } ?? false
             let list = tomorrow ? prayers.forDay(Calendar.current.date(byAdding: .day, value: 1, to: now)!) : today
-            let sky = Sky.of(next?.key ?? "fajr")
             let nahy = tomorrow ? nil : Nahy.at(today, now)
+            // between Fajr and sunrise the sky is dawn's (the next prayer is Dhuhr, but the sun has not risen yet)
+            let dawn = nahy?.kind == "fajr" && nahy?.to == today.first { $0.key == "sunrise" }?.time
+            let sky = Sky.of(dawn ? "fajr" : (next?.key ?? "fajr"))
             VStack(spacing: 0) {
                 ZStack(alignment: .top) {
                     SkyBackdrop(sky: sky)
