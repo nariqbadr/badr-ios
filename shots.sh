@@ -7,11 +7,12 @@ shot() { adb exec-out screencap -p > "shots/$1.png"; }
 run() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true "$@" > /dev/null; }
 # a first launch to fetch the site's data
 run; sleep 40
-# the mushaf in gold: as it is, magnified ×2, «ملء الشاشة» (controls, then faded), magnified in full screen, the light theme
-run --es open page/293 --es msize 1; sleep 25; shot mushaf-293
-run --es open page/293 --es msize 2; sleep 20; shot zoom2-293
-run --es open page/293 --es msize 1 --ez mfull true; sleep 14; shot full-293-a; sleep 6; shot full-293-b
-adb shell input tap 540 1300; sleep 0.15; adb shell input tap 540 1300; sleep 2.5; shot full-293-double
-adb shell input keyevent KEYCODE_BACK; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 2; shot after-back
+# 2.10.163: the magnified page (words laid in edge-to-edge lines), in full screen too; the prayer page's photographed skies
+run --es open page/293 --es msize 2; sleep 22; shot zoom2-293
+run --es open page/293 --es msize 3; sleep 18; shot zoom3-293
+run --es open page/293 --es msize 2 --ez mfull true; sleep 16; shot full-zoom2-293
+run --es open prayer; sleep 20; shot prayer-a
+adb shell input swipe 540 1700 540 500 400; sleep 2; shot prayer-b
+adb shell input swipe 540 1700 540 500 400; sleep 2; shot prayer-c
 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 ls -la shots
