@@ -220,9 +220,10 @@ struct SkyBackdrop: View {
             var r: UInt32 = 7
             func R() -> CGFloat { r = (r &* 9301 &+ 49297) % 233280; return CGFloat(r) / 233280 }
             for _ in 0..<46 {
-                let x = R() * w, yf = R() * 0.62, a = (0.25 + R() * 0.75) * sky.stars * (1 - yf / 0.7), big = R() < 0.15
+                let x: CGFloat = R() * w, yf: Double = Double(R()) * 0.62, br: Double = 0.25 + Double(R()) * 0.75
+                let a: Double = br * sky.stars * (1.0 - yf / 0.7), big = R() < 0.15
                 let rad: CGFloat = big ? 1.6 : 1
-                ctx.fill(Path(ellipseIn: CGRect(x: x - rad, y: yf * hgt - rad, width: rad * 2, height: rad * 2)), with: .color(.white.opacity(a)))
+                ctx.fill(Path(ellipseIn: CGRect(x: x - rad, y: CGFloat(yf) * hgt - rad, width: rad * 2, height: rad * 2)), with: .color(.white.opacity(a)))
             }
         }
     }
