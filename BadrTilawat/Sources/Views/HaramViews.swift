@@ -200,6 +200,19 @@ struct HaramLiveView: View {
 struct ImamsView: View {
     var start: String = ""
     @Environment(\.pal) private var c
+    /// noon of that day in Makkah (its Hijri date, whatever the phone's zone)
+    static func day(_ ymd: String) -> Date? {
+        let p = DateFormatter(); p.locale = Locale(identifier: "en_US_POSIX"); p.timeZone = Haram.ksa; p.dateFormat = "yyyy-MM-dd"
+        return p.date(from: ymd)?.addingTimeInterval(43_200)
+    }
+    private func weekEnd(_ label: String, _ value: String) -> some View {
+        VStack(spacing: 2) {
+            Text(label).font(F.plex(11)).foregroundStyle(c.muted).lineLimit(1).minimumScaleFactor(0.8)
+            Text(value).font(F.plex(12.5, .bold)).foregroundStyle(c.text).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity).padding(.horizontal, 4).padding(.vertical, 6)
+        .background(RoundedRectangle(cornerRadius: 12).fill(c.bg2.opacity(0.6))).overlay(RoundedRectangle(cornerRadius: 12).stroke(c.gold.opacity(0.35)))
+    }
     @State private var mosque = Haram.chosen
     var body: some View {
         let m = Haram.mosque(mosque), t = Haram.times(mosque)
@@ -209,9 +222,16 @@ struct ImamsView: View {
             VStack(spacing: 14) {
                 MosqueChips(mosque: $mosque)
                 VStack(spacing: 6) {
-                    Text(up == nil ? tr("جدول الأئمة الأسبوعي في") : tr("جدول الأسبوع القادم لأئمة")).font(F.amiri(16)).foregroundStyle(c.muted)
-                    Text(m.name).font(F.amiri(32, bold: true)).foregroundStyle(c.gold2)
-                    if let w = wk { Text(tr("من {0} إلى {1}", L.digits(w.from), L.digits(w.to))).font(F.plex(12)).foregroundStyle(c.muted).environment(\.layoutDirection, L.dir) }
+                    // (as on Android) the mosque's name in ruqaa, and the week's two ends: the day and its Hijri date
+                    Text(up == nil ? tr("الجدول الأسبوعي لأئمة") : tr("جدول الأسبوع القادم لأئمة")).font(F.amiri(16)).foregroundStyle(c.gold2)
+                    Text(m.name).font(.custom("ArefRuqaa-Bold", size: 36)).foregroundStyle(c.gold2).multilineTextAlignment(.center)
+                    if let w = wk, !w.from.isEmpty {
+                        HStack(spacing: 8) {
+                            weekEnd(tr("من يوم {0}", Haram.weekday(w.from)), Self.day(w.from).map { Prayers.hijri($0) } ?? "")
+                            EightStar().fill(c.gold).frame(width: 18, height: 18)
+                            weekEnd(tr("إلى يوم {0}", Haram.weekday(w.to)), Self.day(w.to).map { Prayers.hijri($0) } ?? "")
+                        }.padding(.top, 10).padding(.horizontal, 14)
+                    }
                     if let u = up { Text(tr("يبدأ هذا الجدول يوم {0}.", Haram.weekday(u.from))).font(F.plex(12.5, .semibold)).foregroundStyle(c.gold) }
                 }.padding(.vertical, 18).frame(maxWidth: .infinity)
                     .background(RoundedRectangle(cornerRadius: 24).fill(c.surface)).overlay(RoundedRectangle(cornerRadius: 24).stroke(c.gold.opacity(0.4)))

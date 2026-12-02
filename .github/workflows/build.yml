@@ -45,6 +45,7 @@ jobs:
           PNONLY: ${{ contains(github.event.head_commit.message, '[pnonly]') }}
           LANGS: ${{ contains(github.event.head_commit.message, '[langs]') }}
           UX: ${{ contains(github.event.head_commit.message, '[ux]') }}
+          SWEEP: ${{ contains(github.event.head_commit.message, '[sweep]') }}
           VT: ${{ contains(github.event.head_commit.message, '[vt]') || contains(github.event.head_commit.message, '[vtonly]') }}
         continue-on-error: true
         timeout-minutes: 140
@@ -86,6 +87,12 @@ jobs:
               sleep 14
               shot "N-$nh-$lg" 2
             done; done
+            for lg in ar en; do
+              SIMCTL_CHILD_BZ_LANG=$lg SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_ROUTE=imams T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+              shot "N-imams-$lg" 14
+            done
+            # the full sweep below runs only with [sweep]
+            if [ "${SWEEP:-}" != true ]; then exit 0; fi
             # full sweep: every screen, Arabic and English, three themes; the app must still be running after each
             L() { SIMCTL_CHILD_BZ_LANG=$1 SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="theme=${3:-dark}" SIMCTL_CHILD_BZ_ROUTE=$2 T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "$1 $2 launch hung" >> shots/runs.txt; }
             alive() { a=$( (T 20 xcrun simctl spawn "$UDID" launchctl list || true) | grep -c UIKitApplication:com.bawazirquran.app || true); echo "$1 running=$a" >> shots/runs.txt; }
