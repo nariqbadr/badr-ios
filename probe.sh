@@ -1,21 +1,20 @@
 #!/bin/bash
 mkdir -p out; : > out/probe.txt
-U=(
-https://al-ekhbaria-prod-dub.shahid.net/out/v1/9885cab0a3ec4008b53bae57a27ca76b/index.m3u8
-https://al-ekhbaria-prod-dub.shahid.net/out/v1/ef87956651694f4ba2ccc16e852dbb95/index.m3u8
-https://shd-gcp-live.edgenextcdn.net/live/bitmovin-quran/index.m3u8
-)
-i=0
-for u in "${U[@]}"; do i=$((i+1))
-  curl -s -m 15 -A "Mozilla/5.0" -o /tmp/p.m3u8 "$u"
-  echo "== $i $u" >> out/probe.txt; head -c 400 /tmp/p.m3u8 >> out/probe.txt; echo >> out/probe.txt
-  timeout 40 ffprobe -v error -select_streams v:0 -show_entries stream=width,height,codec_name -of csv=p=0 "$u" >> out/probe.txt 2>&1
-  timeout 40 ffmpeg -loglevel error -y -i "$u" -frames:v 1 -q:v 2 out/f$i.jpg >> out/probe.txt 2>&1
+UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36"
+curl -s -m 20 -A "$UA" -o out/page.html https://aloula.sba.sa/ar/live/quran
+grep -oE "https?://aloula[^\"' ]*faulio[^\"' <]*" out/page.html | sort -u | head >> out/probe.txt
+grep -oE "<script[^>]+src=\"[^\"]+\"" out/page.html | head -20 >> out/probe.txt
+for s in $(grep -oE "src=\"[^\"]+\.js[^\"]*\"" out/page.html | cut -d'"' -f2 | head -15); do
+  case "$s" in http*) u=$s;; //*) u=https:$s;; *) u=https://aloula.sba.sa$s;; esac
+  curl -s -m 20 -A "$UA" "$u" -o /tmp/s.js
+  echo "== js $u $(wc -c </tmp/s.js)" >> out/probe.txt
+  grep -oE "api/v1/[a-zA-Z0-9_/{}\.\-]{2,60}" /tmp/s.js | sort -u | head -40 >> out/probe.txt
+  grep -oE "(m3u8|playlist|stream_url|streamUrl|hls_url|live_url)[^,;]{0,80}" /tmp/s.js | sort -u | head -10 >> out/probe.txt
 done
-for p in https://aloula.sba.sa/ar/live/quran https://aloula.sba.sa/en/live/quran https://aloula.sba.sa/ar/live/sunnah; do
-  curl -s -m 20 -A "Mozilla/5.0" -o /tmp/a.html -w "== page %{http_code} $p\n" "$p" >> out/probe.txt
-  grep -oE "https?://[^\"' ]+\.m3u8[^\"' ]*" /tmp/a.html | sort -u | head -10 >> out/probe.txt
-  grep -oE "(shahid|edgenext|kwikmotion|faulio)[^\"' <]{0,160}" /tmp/a.html | sort -u | head -20 >> out/probe.txt
-  grep -oE "\"(stream|url|src|hls)[a-zA-Z_]*\":\"[^\"]{10,200}\"" /tmp/a.html | head -20 >> out/probe.txt
+B=https://aloula.faulio.com/api/v1
+for e in channels channel/quran channels/quran live live/quran channels?type=live "channel?slug=quran" config settings; do
+  c=$(curl -s -m 20 -A "$UA" -H "Accept: application/json" -H "Referer: https://aloula.sba.sa/" -H "Origin: https://aloula.sba.sa" -o /tmp/e.json -w "%{http_code}" "$B/$e")
+  echo "== api $c $B/$e" >> out/probe.txt; head -c 1500 /tmp/e.json >> out/probe.txt; echo >> out/probe.txt
+  grep -oE "https?://[^\"]+\.m3u8[^\"]*" /tmp/e.json | sort -u | head -10 >> out/probe.txt
 done
 cat out/probe.txt
