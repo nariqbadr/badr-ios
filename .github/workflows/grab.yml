@@ -1,5 +1,6 @@
 name: grab
 on: push
+permissions: { contents: write }
 jobs:
   g:
     runs-on: ubuntu-latest
@@ -11,5 +12,7 @@ jobs:
             for t in 0 4 9; do ffmpeg -loglevel error -y -i https://cdn-globecast.akamaized.net/live/eds/saudi_$k/hls_roku/index.m3u8 -ss $t -frames:v 1 -q:v 2 out/$k-$t.jpg || true; done
           done
           ls -la out
-      - uses: actions/upload-artifact@v4
-        with: { name: frames, path: out }
+      - uses: actions/checkout@v4
+        with: { path: repo }
+      - run: |
+          cd repo && cp -r ../out . && git config user.email a@b && git config user.name bot && git add out && git commit -qm "[skip ci] frames" && git push -q
