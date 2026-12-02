@@ -1,14 +1,18 @@
-name: sky-photos
-on: { push: { branches: [sky-photos] } }
+name: sky-ai
+on: { push: { branches: [sky-ai] } }
 permissions: { contents: write }
 jobs:
   run:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 fetch.py
-        timeout-minutes: 40
-      - name: publish (branch sky-results)
+      - run: python3 gen_ai.py
+        timeout-minutes: 30
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ONLY: ${{ vars.SKY_ONLY }}
+      - name: publish (branch sky-ai-results)
+        if: always()
         run: |
-          cd out && git init -q && git checkout -q -b sky-results && git add -A
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "sky photos" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" sky-results
+          mkdir -p out && cd out && git init -q && git checkout -q -b sky-ai-results && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "sky ai" --allow-empty && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" sky-ai-results

@@ -1,0 +1,24 @@
+# Realistic sky backgrounds for the prayer card (OpenAI images). The key comes from the repo secret; never printed.
+import os, json, base64, urllib.request, sys, time
+KEY = os.environ.get('OPENAI_API_KEY', '')
+if not KEY: print('NO KEY'); sys.exit(1)
+BASE = ("Ultra-realistic wide landscape photograph of the sky only, shot on a full-frame camera, natural colours, fine detail, "
+        "no buildings, no people, no text, no watermark, no frame. The bottom fifth is a very dark, almost black, flat distant horizon "
+        "(a city silhouette will be laid over it). Keep the upper-right and centre calm enough for white text over it. ")
+P = {
+ 'night_clear':  "Clear night sky in the Arabian desert, thousands of stars, faint Milky Way across the sky, a thin waxing crescent moon glowing in the upper left, deep navy to black.",
+ 'night_clouds': "Night sky with a thin crescent moon in the upper left, soft scattered clouds lit faintly by moonlight, stars visible between the clouds, deep blue-black, calm.",
+}
+os.makedirs('out', exist_ok=True)
+only = os.environ.get('ONLY', '')
+for k, p in P.items():
+    if only and k not in only.split(','): continue
+    body = json.dumps({'model': 'gpt-image-1', 'prompt': BASE + p, 'size': '1536x1024', 'quality': 'high', 'n': 1}).encode()
+    req = urllib.request.Request('https://api.openai.com/v1/images/generations', data=body, headers={'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json'})
+    try:
+        r = json.load(urllib.request.urlopen(req, timeout=300))
+        open(f'out/{k}.png', 'wb').write(base64.b64decode(r['data'][0]['b64_json'])); print('ok', k)
+    except urllib.error.HTTPError as e:
+        print('ERR', k, e.code, e.read().decode()[:400])
+    except Exception as e:
+        print('ERR', k, str(e)[:300])
