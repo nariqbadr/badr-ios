@@ -1,5 +1,7 @@
 name: and-shots
 on: { push: { branches: [and-shots] } }
+permissions:
+  contents: write
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -19,6 +21,9 @@ jobs:
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: bash shots.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }
       - name: Publish (branch and-shots-out)
         if: always()
         run: |
