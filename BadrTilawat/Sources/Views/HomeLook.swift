@@ -22,9 +22,11 @@ struct EightStar: Shape {
 /// The Haram on the horizon: minarets, domes and the clock tower (drawn on a 390 × 96 grid, scaled to the width, sitting on the bottom).
 struct Skyline: Shape {
     static let tower: CGFloat = 190
+    /// below 1: the skyline squashed to fit a short card
+    var vScale: CGFloat = 1
     func path(in r: CGRect) -> Path {
-        let s = r.width / 390, base = r.maxY
-        func P(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x * s, y: base - (96 - y) * s) }
+        let s = r.width / 390, base = r.maxY, sv = s * vScale
+        func P(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x * s, y: base - (96 - y) * sv) }
         var p = Path()
         func poly(_ q: [(CGFloat, CGFloat)]) { p.move(to: P(q[0].0, q[0].1)); for v in q.dropFirst() { p.addLine(to: P(v.0, v.1)) }; p.closeSubpath() }
         let B: CGFloat = 96
@@ -201,21 +203,25 @@ struct Sky {
 /// The sky part of the prayer card: the gradient, the stars, the glow on the horizon, the sun or the moon, and the Haram's skyline.
 struct SkyBackdrop: View {
     let sky: Sky
+    /// a short card (the prayer page's list): the sun, the moon and the skyline drawn smaller to fit it
+    var compact = false
     @Environment(\.layoutDirection) private var dir
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width, hgt = geo.size.height
+            let k: CGFloat = compact ? min(1, max(0.5, hgt / 212)) : 1
+            let vs: CGFloat = compact ? min(1, hgt * 0.42 / (96 * w / 390)) : 1
             ZStack(alignment: .topLeading) {
                 LinearGradient(stops: [.init(color: sky.g[0], location: 0), .init(color: sky.g[1], location: 0.52), .init(color: sky.g[2], location: 1)], startPoint: .top, endPoint: .bottom)
                 if sky.stars > 0 { stars(w, hgt) }
                 EllipticalGradient(colors: sky.glow + [.clear], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
                     .frame(width: w * 1.2, height: 150).blur(radius: 18).position(x: w / 2, y: hgt + 5)
-                orb(w)
-                Skyline().fill(sky.sil).frame(width: w, height: hgt)
+                orb(w, k: k, hgt: hgt)
+                Skyline(vScale: vs).fill(sky.sil).frame(width: w, height: hgt)
                 // the clock's face, lit
                 let s = w / 390
-                Circle().fill(Color(hex: 0x1FFFECBE)).frame(width: 20 * s, height: 20 * s).position(x: Skyline.tower * s, y: hgt - 65 * s)
-                Circle().fill(Color(hex: 0x99FFECBE)).frame(width: 10.4 * s, height: 10.4 * s).position(x: Skyline.tower * s, y: hgt - 65 * s)
+                Circle().fill(Color(hex: 0x1FFFECBE)).frame(width: 20 * s * vs, height: 20 * s * vs).position(x: Skyline.tower * s, y: hgt - 65 * s * vs)
+                Circle().fill(Color(hex: 0x99FFECBE)).frame(width: 10.4 * s * vs, height: 10.4 * s * vs).position(x: Skyline.tower * s, y: hgt - 65 * s * vs)
             }
             .environment(\.layoutDirection, .leftToRight)
         }
@@ -233,20 +239,21 @@ struct SkyBackdrop: View {
             }
         }
     }
-    @ViewBuilder private func orb(_ w: CGFloat) -> some View {
+    @ViewBuilder private func orb(_ w: CGFloat, k: CGFloat = 1, hgt: CGFloat = 212) -> some View {
         // the sun and the moon stay between the name and the ring: mirrored when the page reads left to right
         let flip = dir == .leftToRight
         switch sky.orb {
         case .none: EmptyView()
         case let .sun(x, y, core, halo, color):
-            let px = (flip ? 1 - x : x) * w
+            // a short card: the sun beside the bell, clear of the name
+            let px = compact ? (flip ? 0.6 : 0.4) * w : (flip ? 1 - x : x) * w
             ZStack {
-                Circle().fill(RadialGradient(colors: [color.opacity(0.35), color.opacity(0)], center: .center, startRadius: core, endRadius: halo)).frame(width: halo * 2, height: halo * 2)
-                Circle().fill(color).frame(width: core * 2, height: core * 2)
-            }.position(x: px, y: y)
+                Circle().fill(RadialGradient(colors: [color.opacity(0.35), color.opacity(0)], center: .center, startRadius: core * k, endRadius: halo * k)).frame(width: halo * 2 * k, height: halo * 2 * k)
+                Circle().fill(color).frame(width: core * 2 * k, height: core * 2 * k)
+            }.position(x: px, y: y * hgt / 212)
         case let .moon(x, y, size):
-            let px = (flip ? 1 - x : x) * w
-            Crescent(color: Color(hex: 0xFFE8ECF8)).frame(width: size, height: size).shadow(color: Color(hex: 0x73DCE6FF), radius: 7).position(x: px, y: y)
+            let px = compact ? (flip ? 0.6 : 0.4) * w : (flip ? 1 - x : x) * w
+            Crescent(color: Color(hex: 0xFFE8ECF8)).frame(width: size * k, height: size * k).shadow(color: Color(hex: 0x73DCE6FF), radius: 7).position(x: px, y: y * hgt / 212)
         }
     }
 }

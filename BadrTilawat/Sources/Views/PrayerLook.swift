@@ -266,16 +266,17 @@ struct PrayerTimeline: View {
         }.buttonStyle(.plain).accessibilityLabel(tr("تنبيه {0}", p.name))
     }
     private func card(_ p: PrayerTime, _ past: Bool) -> some View {
-        HStack(spacing: 10) {
+        let sky = Sky.of(p.key)
+        return HStack(spacing: 10) {
             dot()
             HStack {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(prayerLabel(p)).font(F.amiri(25)).foregroundStyle(PrayerSky.light).lineLimit(1)
+                    Text(prayerLabel(p)).font(F.amiri(25)).foregroundStyle(PrayerSky.light).lineLimit(1).shadow(color: .black.opacity(0.35), radius: 6, y: 1)
                     HStack(spacing: 8) {
                         Text(Fmt.time(p.time)).font(F.amiri(20)).foregroundStyle(PrayerSky.soft)
                         if let iq = prayers.iqamaAt(p) {
                             Circle().fill(PrayerSky.muted).frame(width: 3, height: 3)
-                            Text(tr("الإقامة {0}", Fmt.time(iq))).font(F.plex(12.5)).foregroundStyle(PrayerSky.muted).lineLimit(1)
+                            Text(tr("الإقامة {0}", Fmt.time(iq))).font(F.plex(12.5)).foregroundStyle(PrayerSky.light.opacity(0.72)).lineLimit(1)
                         }
                     }
                 }
@@ -283,28 +284,32 @@ struct PrayerTimeline: View {
                 bell(p)
             }
             .padding(.horizontal, 18).padding(.vertical, 14)
-            .background(RoundedRectangle(cornerRadius: 22).fill(PrayerSky.card(p.key)))
-            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color.white.opacity(0.08)))
-        }.opacity(past ? 0.72 : 1)
+            // the sky of the prayer's time over the Haram, as on the home card
+            .background(SkyBackdrop(sky: sky, compact: true).clipShape(RoundedRectangle(cornerRadius: 22)))
+            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color.white.opacity(0.09)))
+            .saturation(past ? 0.55 : 1)
+        }.opacity(past ? 0.66 : 1)
     }
     private func nextCard(_ p: PrayerTime) -> some View {
-        HStack(spacing: 10) {
+        let sky = Sky.of(p.key)
+        return HStack(spacing: 10) {
             Circle().fill(PrayerSky.light).frame(width: 22, height: 22).background(Circle().fill(PrayerSky.light.opacity(0.18)).frame(width: 40, height: 40)).frame(width: rail)
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(prayerLabel(p)).font(F.amiri(32)).foregroundStyle(PrayerSky.light).lineLimit(1)
+                    Text(prayerLabel(p)).font(F.amiri(32)).foregroundStyle(PrayerSky.light).lineLimit(1).shadow(color: .black.opacity(0.35), radius: 8, y: 2)
                     Text(Fmt.time(p.time)).font(F.amiri(21)).foregroundStyle(PrayerSky.soft)
                 }
                 Spacer()
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(tr("التالية")).font(F.plex(12, .bold)).foregroundStyle(PrayerSky.light).padding(.horizontal, 10).padding(.vertical, 3).background(Capsule().fill(PrayerSky.light.opacity(0.12)))
-                    if let iq = prayers.iqamaAt(p) { Text(tr("الإقامة {0}", Fmt.time(iq))).font(F.plex(12.5)).foregroundStyle(PrayerSky.muted).lineLimit(1) }
+                    Text(tr("التالية")).font(F.plex(12, .bold)).foregroundStyle(Color(hex: 0xFF17140F)).padding(.horizontal, 10).padding(.vertical, 3).background(Capsule().fill(sky.acc))
+                    if let iq = prayers.iqamaAt(p) { Text(tr("الإقامة {0}", Fmt.time(iq))).font(F.plex(12.5)).foregroundStyle(PrayerSky.light.opacity(0.75)).lineLimit(1) }
                 }
                 bell(p, big: true)
             }
             .padding(.horizontal, 18).padding(.vertical, 20)
-            .background(RoundedRectangle(cornerRadius: 24).fill(PrayerSky.card(p.key, strong: true)))
-            .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(PrayerSky.light.opacity(0.14)))
+            .background(SkyBackdrop(sky: sky, compact: true).clipShape(RoundedRectangle(cornerRadius: 24)))
+            .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(sky.acc.opacity(0.55), lineWidth: 1.2))
+            .shadow(color: sky.acc.opacity(0.25), radius: 14, y: 6)
         }
     }
     private var nowRow: some View {

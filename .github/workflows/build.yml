@@ -80,18 +80,13 @@ jobs:
           # the box of accounts like one (signed in), the daily wird, in Arabic and English; then stop
           if [ "$UX" = true ]; then
             shot() { sleep ${2:-12}; T 20 xcrun simctl io "$UDID" screenshot /tmp/l.png >/dev/null 2>&1 && sips -Z 1100 -s format jpeg -s formatOptions 62 /tmp/l.png --out "shots/U-$1.jpg" >/dev/null 2>&1 || echo "$1 no shot" >> shots/runs.txt; }
-            # 2.10.186: the eye on the live card hides the glass strip (the prayer, the imam, the countdown)
+            # 2.10.187: the prayer page's cards in the sky of each prayer
             for lg in ar en; do
-              SIMCTL_CHILD_BZ_LANG=$lg SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="liveBarHidden=0" SIMCTL_CHILD_BZ_ROUTE=home T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
-              shot "E-$lg-shown" 22
-              SIMCTL_CHILD_BZ_LANG=$lg SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="liveBarHidden=1" SIMCTL_CHILD_BZ_ROUTE=home T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
-              shot "E-$lg-hidden" 22
+              SIMCTL_CHILD_BZ_LANG=$lg SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_ROUTE=prayer T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+              shot "P-$lg-prayer" 20
             done
-            # the medal and the strip in the person's colour: silver, then emerald
-            for th in silver emerald; do
-              SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="liveBarHidden=0,theme=$th,themeChosen=1" SIMCTL_CHILD_BZ_ROUTE=home T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
-              shot "E-ar-$th" 22
-            done
+            SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_ROUTE=home T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+            shot "P-ar-home" 20
             exit 0
           fi
           # [langs]: every language, the same screens (the ayah numbers in the mushaf at pages 1 and 50 among them), then stop
