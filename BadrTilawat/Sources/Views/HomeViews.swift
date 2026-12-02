@@ -51,7 +51,7 @@ struct HomeView: View {
         }
         .refreshable { await repo.refresh() }
         // tests (BZ_NAHY): the prayer card in full view
-        .onAppear { if !PrayerBand.shotNahy.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { sp.scrollTo("prayerBand", anchor: .center) } } }
+        .onAppear { if !PrayerBand.shotNahy.isEmpty || !PrayerBand.shotSky.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { sp.scrollTo("prayerBand", anchor: .center) } } }
         }
     }
 

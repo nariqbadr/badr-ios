@@ -77,6 +77,18 @@ struct Shots: View {
             save("L-\(lg)-tasbih", Frame(w: 170, h: 170, bg: p.bg, radius: 22, v: TasbihView(e: TasbihEntry(date: now))))
             save("L-\(lg)-player", Frame(w: 364, h: 170, bg: p.bg, radius: 22, v: NowWidgetView(e: NowEntry(date: now, now: nil))))
         }
+        // the prayer widget on its sky (2.10.190): a few pictures, the weather in the corner, Arabic
+        Shared.d.set("ar", forKey: "w_lang"); Shared.d.set([String: String](), forKey: "w_tr")
+        for (k, code) in [("dawn", 0), ("day_clear", 1), ("day_cloudy", 3), ("sunset", 0), ("night_clear", 0), ("rain", 63)] {
+            if let x = try? JSONEncoder().encode(SkyPick.Wx(code: code, t: 18, feel: 17, hi: 23, lo: 12, at: Date().timeIntervalSince1970)) { Shared.d.set(x, forKey: "w_wx") }
+            let sp = WSky.pal(k)
+            func sky<V: View>(_ v: V, _ w: CGFloat, _ h: CGFloat) -> some View {
+                ZStack { SkyPhotoView(key: k, moonDay: 22, small: true); LinearGradient(colors: [.black.opacity(0.28), .black.opacity(0.08), .black.opacity(0.32)], startPoint: .top, endPoint: .bottom); v.padding(16) }
+                    .frame(width: w, height: h).clipShape(RoundedRectangle(cornerRadius: 22)).environment(\.layoutDirection, WL.dir)
+            }
+            save("S-\(k)-small", sky(NextSmall(d: PDay(now), p: sp).overlay(alignment: .topTrailing) { WxCorner(at: now).offset(x: 4, y: -4) }.shadow(color: .black.opacity(0.4), radius: 3), 170, 170))
+            save("S-\(k)-medium", sky(PrayerRow(at: now, p: sp, hijri: true).overlay(alignment: .top) { WxCorner(at: now).offset(y: 2) }.shadow(color: .black.opacity(0.4), radius: 3), 364, 170))
+        }
         try? "ok".write(to: dir.appendingPathComponent("done.txt"), atomically: true, encoding: .utf8)
     }
 }

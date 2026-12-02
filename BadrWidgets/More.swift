@@ -394,18 +394,68 @@ struct PrayerProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> PrayerEntry { PrayerEntry(date: Date()) }
     func snapshot(for c: ColorIntent, in context: Context) async -> PrayerEntry { PrayerEntry(date: Date(), pal: .of(c.color?.id)) }
     func timeline(for c: ColorIntent, in context: Context) async -> Timeline<PrayerEntry> {
-        let now = Date(), pal = WPal.of(c.color?.id), ds = PDay.dates(now)
+        // entries also where the sky changes (sunrise, afternoon, sunset, dusk, night)
+        let now = Date(), pal = WPal.of(c.color?.id), ds = PDay.dates(now, extra: WSky.edges(now))
         return Timeline(entries: ds.map { PrayerEntry(date: $0, pal: pal) }, policy: .after(ds.last.map { $0.addingTimeInterval(60) } ?? now.addingTimeInterval(3600)))
+    }
+}
+
+/// The prayer widget's sky: the same picture as the app's card for that moment (time of day and the last weather the app
+/// saw), with the moon at its phase; white words over it.
+enum WSky {
+    static func times(_ at: Date) -> [String: Date] {
+        Dictionary(PDay(at).today.map { ($0.key, Date(timeIntervalSince1970: $0.at)) }, uniquingKeysWith: { a, _ in a })
+    }
+    /// the weather the app saw last (not older than 6 hours)
+    static var wx: SkyPick.Wx? {
+        guard let w = Shared.read("w_wx", SkyPick.Wx.self), Date().timeIntervalSince1970 - w.at < 6 * 3600 else { return nil }
+        return w
+    }
+    static func key(_ at: Date) -> String { SkyPick.key(slot: SkyPick.slot(times(at), at), cls: SkyPick.cls(wx?.code)) }
+    static func edges(_ now: Date) -> [Date] {
+        let cal = Calendar.current
+        return [now, cal.date(byAdding: .day, value: 1, to: now)!].flatMap { SkyPick.edges(times($0)) }
+    }
+    static func pal(_ key: String) -> WPal {
+        WPal(bg: .clear, surface: .white.opacity(0.16), text: .white, muted: .white.opacity(0.8), gold: SkyPick.accent(key), onGold: .black, dark: true)
+    }
+}
+/// the sky as the widget's background, darker where the words are
+struct SkyCard: ViewModifier {
+    let at: Date
+    func body(content: Content) -> some View {
+        let k = WSky.key(at)
+        content.containerBackground(for: .widget) {
+            ZStack {
+                SkyPhotoView(key: k, moonDay: SkyPick.hijriDay(at), small: true)
+                LinearGradient(colors: [.black.opacity(0.28), .black.opacity(0.08), .black.opacity(0.32)], startPoint: .top, endPoint: .bottom)
+            }
+        }
+    }
+}
+/// the temperature and the weather's symbol, small in a corner of the widget
+struct WxCorner: View {
+    let at: Date
+    var body: some View {
+        if let w = WSky.wx {
+            HStack(spacing: 3) {
+                Image(systemName: SkyPick.symbol(w.code, night: SkyPick.isNight(SkyPick.slot(WSky.times(at), at)))).symbolRenderingMode(.multicolor).font(.system(size: 11))
+                Text(Int(w.t.rounded()).ar + "°").font(plex(11.5, .semibold)).foregroundStyle(.white)
+            }
+            .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(.black.opacity(0.22)))
+            .accessibilityLabel(T(SkyPick.text(w.code)) + " " + Int(w.t.rounded()).ar + "°")
+        }
     }
 }
 struct PrayerWidgetView: View {
     let e: PrayerEntry
     @Environment(\.widgetFamily) private var fam
     var body: some View {
-        let d = PDay(e.date), p = e.pal
+        let d = PDay(e.date), sky = WSky.pal(WSky.key(e.date)), onSky = fam == .systemSmall || fam == .systemMedium
+        let p = onSky ? sky : e.pal
         Group {
             switch fam {
-            case .systemSmall: NextSmall(d: d, p: p)
+            case .systemSmall: NextSmall(d: d, p: p).overlay(alignment: .topTrailing) { WxCorner(at: e.date).offset(x: 4, y: -4) }.shadow(color: .black.opacity(0.4), radius: 3)
             case .accessoryRectangular:
                 // like the lock screen's own: «العصر ٢:٣٧ م» and the time left under it
                 VStack(alignment: .leading, spacing: 0) {
@@ -422,12 +472,19 @@ struct PrayerWidgetView: View {
                 } else { Image(systemName: "moon.stars") }
             case .accessoryInline:
                 if let n = d.next { Text(rtl("\(n.name) \(PDay.hm(n.at)) \(PDay.ampm(n.at))")) } else { Text(T("مواقيت الصلاة")) }
-            default: PrayerRow(at: e.date, p: p, hijri: true)
+            default: PrayerRow(at: e.date, p: p, hijri: true).overlay(alignment: .top) { WxCorner(at: e.date).offset(y: 2) }.shadow(color: .black.opacity(0.4), radius: 3)
             }
         }
-        .modifier(DayBg(p: p, acc: [.accessoryRectangular, .accessoryInline, .accessoryCircular].contains(fam)))
+        .modifier(PrayerBg(at: e.date, p: e.pal, sky: onSky, acc: [.accessoryRectangular, .accessoryInline, .accessoryCircular].contains(fam)))
         .environment(\.layoutDirection, WL.dir)
         .widgetURL(URL(string: "badr://prayer"))
+    }
+}
+/// the prayer widget's background: the sky on the home screen, nothing on the lock screen
+struct PrayerBg: ViewModifier {
+    let at: Date; let p: WPal; let sky: Bool; let acc: Bool
+    func body(content: Content) -> some View {
+        if acc { content.modifier(AccCard()) } else if sky { content.modifier(SkyCard(at: at)) } else { content.containerBackground(for: .widget) { p.bg } }
     }
 }
 /// small: the next prayer in the middle, its countdown, and the iqama

@@ -56,6 +56,9 @@ struct PrayerBand: View {
     private var ui: UIState { UIState.shared! }
     @Environment(\.pal) private var c
     @State private var nahyInfo = false
+    @ObservedObject private var weather = Weather.shared
+    /// tests: BZ_SKY=<picture> shows that sky whatever the time and the weather
+    static let shotSky = ProcessInfo.processInfo.environment["BZ_SKY"] ?? ""
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             // tests (BZ_NAHY=fajr|zenith|asr): the card as it is inside that prohibited time
@@ -66,26 +69,37 @@ struct PrayerBand: View {
             let tomorrow = next.map { n in !today.contains { $0.time == n.time } } ?? false
             let list = tomorrow ? prayers.forDay(Calendar.current.date(byAdding: .day, value: 1, to: now)!) : today
             let nahy = tomorrow ? nil : Nahy.at(today, now)
-            // between Fajr and sunrise the sky is dawn's (the next prayer is Dhuhr, but the sun has not risen yet)
-            let dawn = nahy?.kind == "fajr" && nahy?.to == today.first { $0.key == "sunrise" }?.time
-            let sky = Sky.of(dawn ? "fajr" : (next?.key ?? "fajr"))
+            // the sky: a photographed sky for the time of day (from today's times) and the weather at the place, the moon at its phase
+            let times = Dictionary(today.map { ($0.key, $0.time) }, uniquingKeysWith: { a, _ in a })
+            let slot = SkyPick.slot(times, now)
+            let key = Self.shotSky.isEmpty ? SkyPick.key(slot: slot, cls: SkyPick.cls(weather.now?.code)) : Self.shotSky
+            let acc = SkyPick.accent(key)
             VStack(spacing: 0) {
                 ZStack(alignment: .top) {
-                    SkyBackdrop(sky: sky)
+                    SkyPhotoView(key: key, moonDay: SkyPick.hijriDay(now))
+                    // the words stay readable on a bright sky: darker at the top and on the words' side
+                    LinearGradient(colors: [.black.opacity(0.22), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.4)).allowsHitTesting(false)
+                    LinearGradient(colors: [.black.opacity(0.25), .clear], startPoint: L.rtl ? .trailing : .leading, endPoint: L.rtl ? UnitPoint(x: 0.45, y: 0.5) : UnitPoint(x: 0.55, y: 0.5))
+                        .environment(\.layoutDirection, .leftToRight).allowsHitTesting(false)
                     // in a prohibited time the horizon warms
                     if nahy != nil {
                         RadialGradient(colors: [Color(hex: 0xFFFF8A48).opacity(0.30), .clear], center: .bottom, startRadius: 0, endRadius: 230)
                             .blendMode(.screen).allowsHitTesting(false)
                     }
-                    VStack(alignment: .leading, spacing: 10) {
-                        place
-                        if let n = next { hero(n, now: now, list: today, sky: sky, nahy: nahy) }
-                    }.padding(.horizontal, 18).padding(.top, 14)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .top) {
+                            place
+                            Spacer(minLength: 8)
+                            if let w = weather.now { WxChip(w: w, night: SkyPick.isNight(slot)) }
+                        }
+                        if let n = next { hero(n, now: now, list: today, acc: acc, nahy: nahy) }
+                    }.padding(.horizontal, 16).padding(.top, 12)
+                    .shadow(color: .black.opacity(0.45), radius: 5, y: 1)
                 }
-                .frame(height: 212).clipped()
+                .frame(height: 226).clipped()
                 VStack(spacing: 14) {
                     if let nh = nahy { nahyPill(nh) }
-                    DayLine(list: list, next: next, pos: tomorrow ? -1 : Self.pos(today, now), acc: sky.acc, now: now, glow: nahy?.span)
+                    DayLine(list: list, next: next, pos: tomorrow ? -1 : Self.pos(today, now), acc: acc, now: now, glow: nahy?.span)
                     Text(tr("لا يجوز تأخير الصلاة عن وقتها إلا لعذر شرعي")).font(F.plex(11.5)).foregroundStyle(PrayerSky.muted.opacity(0.85))
                         .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8).frame(maxWidth: .infinity)
                     HStack(spacing: 8) { ForEach(prayers.extras(now)) { p in SkyExtra(p: p) } }
@@ -93,7 +107,7 @@ struct PrayerBand: View {
                 .padding(.horizontal, 12).padding(.top, 14).padding(.bottom, 14)
                 .background(LinearGradient(colors: [.black.opacity(0.25), .black.opacity(0.05)], startPoint: .top, endPoint: .bottom))
             }
-            .background(sky.ground)
+            .background(SkyPick.ground(key))
             .clipShape(RoundedRectangle(cornerRadius: 28))
             .overlay(RoundedRectangle(cornerRadius: 28).strokeBorder(Color.white.opacity(0.09)))
             .shadow(color: .black.opacity(0.45), radius: 16, y: 10)
@@ -102,6 +116,14 @@ struct PrayerBand: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
         .id(prayers.rev)
+        // the weather at the place, again every 10 minutes while the card is shown (the cache keeps it 30)
+        .task(id: prayers.place) {
+            while !Task.isCancelled {
+                let (lat, lon) = prayers.coords
+                weather.refresh(lat: lat, lon: lon)
+                try? await Task.sleep(nanoseconds: 600_000_000_000)
+            }
+        }
         .sheet(isPresented: $nahyInfo) { NahyInfo().presentationDetents([.medium]).modifier(SheetSkin()) }
     }
     /// «ⓘ وقت نهي» and when it lasts: a quiet pill (tap: what is and is not prohibited, on the Shafi'i school)
@@ -128,7 +150,7 @@ struct PrayerBand: View {
             }.padding(.vertical, 2)
         }.buttonStyle(.plain)
     }
-    private func hero(_ n: PrayerTime, now: Date, list: [PrayerTime], sky: Sky, nahy: Nahy?) -> some View {
+    private func hero(_ n: PrayerTime, now: Date, list: [PrayerTime], acc: Color, nahy: Nahy?) -> some View {
         let left = max(0, Int(n.time.timeIntervalSince(now)))
         return HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 0) {
@@ -142,7 +164,7 @@ struct PrayerBand: View {
             }
             Spacer(minLength: 8)
             // the ring says what it counts to when the prohibited time ends with the next prayer («باقٍ على المغرب»)
-            CountRing(left: left, prog: Self.prog(n, now: now, list: list, prayers: prayers), acc: sky.acc,
+            CountRing(left: left, prog: Self.prog(n, now: now, list: list, prayers: prayers), acc: acc,
                       label: nahy.map { abs($0.to.timeIntervalSince(n.time)) < 60 } == true ? tr("باقٍ على {0}", prayerLabel(n)) : tr("متبقٍ"))
         }
     }

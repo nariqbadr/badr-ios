@@ -81,26 +81,16 @@ jobs:
           # the box of accounts like one (signed in), the daily wird, in Arabic and English; then stop
           if [ "$UX" = true ]; then
             shot() { sleep ${2:-12}; T 20 xcrun simctl io "$UDID" screenshot /tmp/l.png >/dev/null 2>&1 && sips -Z 1100 -s format jpeg -s formatOptions 62 /tmp/l.png --out "shots/U-$1.jpg" >/dev/null 2>&1 || echo "$1 no shot" >> shots/runs.txt; }
-            # 2.10.188: the prayer card in each prohibited time (after Fajr, the zenith, after Asr) and outside them; Arabic and English
-            for nh in fajr zenith asr none; do for lg in ar en; do
-              SIMCTL_CHILD_BZ_LANG=$lg SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NAHY=$nh SIMCTL_CHILD_BZ_ROUTE=home T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
-              sleep 14
-              shot "N-$nh-$lg" 2
-            done; done
-            for lg in ar en; do
-              SIMCTL_CHILD_BZ_LANG=$lg SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_ROUTE=imams T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
-              shot "N-imams-$lg" 14
-            done
-            # 2.10.189: the tajweed mushaf — pages 1, 3 and 604 coloured (Arabic and English), page 3 without the colours, enlarged,
-            # and in a light theme (last: the theme stays for what follows)
-            TJ() { SIMCTL_CHILD_BZ_LANG=$1 SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="$2" SIMCTL_CHILD_BZ_ROUTE=mushaf T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true; shot "$3" 14; }
-            for pg in 1 3 604; do TJ ar "mushafPage=$pg,tajweed=true,mushafSize=1,theme=dark" "T-p$pg-ar"; done
-            for pg in 3 604; do TJ en "mushafPage=$pg,tajweed=true,mushafSize=1,theme=dark" "T-p$pg-en"; done
-            TJ ar "mushafPage=3,tajweed=false,mushafSize=1,theme=dark" "T-p3-off"
-            TJ ar "mushafPage=3,tajweed=true,mushafSize=1.6,theme=dark" "T-p3-zoom"
-            TJ ar "mushafPage=3,tajweed=true,mushafSize=1,theme=silver" "T-p3-silver"
-            TJ ar "mushafPage=3,tajweed=true,mushafSize=1,theme=marble" "T-p3-marble"
-            TJ ar "mushafPage=50,tajweed=true,mushafSize=1,theme=marble" "T-p50-marble"
+            # 2.10.190: the prayer card on each sky picture with its weather (BZ_SKY / BZ_WX: no network), scrolled into view
+            SK() { SIMCTL_CHILD_BZ_LANG=$1 SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SKY=$2 SIMCTL_CHILD_BZ_WX=$3 SIMCTL_CHILD_BZ_ROUTE=home T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true; shot "K-$2-$1" 16; }
+            for x in dawn:0,14 day_clear:1,24 day_cloudy:3,19 afternoon:0,21 sunset:0,17 dusk:0,16 night_clear:0,15 night_clouds:2,16 rain:63,14 rain_night:61,13 fog:45,12; do SK ar "${x%%:*}" "${x#*:}"; done
+            SK en day_clear 1,24; SK en night_clear 0,15
+            # the prohibited time on a sky (after Asr) and the weather as it really is (the network)
+            SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NAHY=asr SIMCTL_CHILD_BZ_ROUTE=home T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true; shot "K-nahy-live-ar" 20
+            # the tajweed colours again on the first pages (page 1 showed none in 2.10.189) — a longer wait
+            TJ() { SIMCTL_CHILD_BZ_LANG=$1 SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="$2" SIMCTL_CHILD_BZ_ROUTE=mushaf T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true; shot "$3" 22; }
+            for pg in 1 2 3; do TJ ar "mushafPage=$pg,tajweed=true,mushafSize=1,theme=dark" "T-p$pg-ar"; done
+            TJ ar "mushafPage=1,tajweed=true,mushafSize=1,theme=marble" "T-p1-marble"
             # the full sweep below runs only with [sweep]
             if [ "${SWEEP:-}" != true ]; then exit 0; fi
             # full sweep: every screen, Arabic and English, three themes; the app must still be running after each
