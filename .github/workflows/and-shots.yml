@@ -1,0 +1,26 @@
+name: and-shots
+on: { push: { branches: [and-shots] } }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash shots.sh
+      - name: Publish (branch and-shots-out)
+        if: always()
+        run: |
+          rm -rf /tmp/o && mkdir -p /tmp/o && cp -R shots /tmp/o/ 2>/dev/null || true; cd /tmp/o && git init -q && git config user.name ci && git config user.email ci@users.noreply.github.com
+          git checkout -q -b and-shots-out && git add -A && git commit -qm "shots ${GITHUB_RUN_NUMBER}" && git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:and-shots-out

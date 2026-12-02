@@ -1,8 +1,0 @@
-name: mq-check
-on: { push: { branches: [mq-check] } }
-jobs:
-  run:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: sudo apt-get install -y ffmpeg >/dev/null 2>&1; python3 mq.py
