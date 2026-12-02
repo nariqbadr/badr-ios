@@ -120,12 +120,27 @@ def analyze(a):
             while j > max(0, i - 6000) and not voiced[j]: j -= 1
             k2 = j
             while k2 > 0 and voiced[k2]: k2 -= 1
-            start = (k2 + 1) / 100
-        # end: the first takbir after the recitation; the recitation ends at the last Quran segment before it
-        after = [t for t in tak if f0 + 20 < t['s'] < nxt]
-        end = onset_near(after[0]['s']) if after else None
-        how_e = 'whisper' if after else 'energy'
+            start = onset_near((k2 + 1) / 100 + 0.3, back=1.5, fwd=0.3)
+        # end: as he bows — the end of the ruku' takbir. Found from «سمع الله لمن حمده» (said rising from the ruku'):
+        # going back from it over the silent ruku' to the burst before it, the takbir.
+        end = None; how_e = 'sami'
+        sseg = next((x for x in segl if f0 + 20 < x['e'] and x['s'] < nxt and fuzz.partial_ratio('سمع الله لمن حمده', ' '.join(norm(x['t']))) >= 75), None)
+        sam = None
+        if sseg:
+            sam = next((w['s'] for w in words if sseg['s'] - 1 <= w['s'] <= sseg['e'] and norm(w['w']) == ['سمع']), sseg['s'])
+        if sam is not None:
+            i = int(sam * 100)
+            while i > 0 and voiced[i]: i -= 1                       # back over «سمع» itself
+            j = i
+            while j > i - 3000 and not voiced[j]: j -= 1            # back over the silent ruku' (up to 30 s)
+            if i - j >= 150:                                        # at least 1.5 s of silence: j is the takbir's last sound
+                end = (j + 1) / 100 + 0.25
         if end is None:
+            after = [t for t in tak if f0 + 20 < t['s'] < nxt]
+            end = onset_near(after[0]['s']) if after else None
+            how_e = 'whisper'
+        if end is None:
+            how_e = 'energy'
             # a short burst (≤3 s) followed by ≥5 s of silence = the ruku' takbir
             i = int((f0 + 20) * 100)
             while i < min(len(voiced) - 600, int(nxt * 100)):
@@ -136,9 +151,10 @@ def analyze(a):
                     i = j
                 i += 1
         if end is None: continue
+        start = max(0, start - 0.25)   # a breath before the takbir
         rakahs.append({'rakah': k + 1, 'start': round(start, 2), 'end': round(end, 2), 'start_by': how_s, 'end_by': how_e, 'len': round(end - start, 1)})
     # 2) iqama: «قد قامت الصلاة»
-    iq = next((s['s'] for s in segl if fuzz.partial_ratio('قد قامت الصلاه', ' '.join(norm(s['t']))) >= 85), None)
+    iq = next((s['s'] for s in segl if 'قامت' in norm(s['t']) and fuzz.partial_ratio('قد قامت الصلاه', ' '.join(norm(s['t']))) >= 85), None)
     # 3) the ayahs of each rak'ah: best match in the Quran text, word windows
     quran = json.loads(get('https://api.alquran.cloud/v1/quran/quran-simple-clean', 60))['data']['surahs']
     ayat = [(s['number'], a['numberInSurah'], ' '.join(norm(a['text']))) for s in quran for a in s['ayahs']]
@@ -167,7 +183,7 @@ def analyze(a):
     # 4) the cuts (frame-exact: re-encoded), and pictures of the sound around each cut for checking
     import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
     for r in rakahs:
-        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-ss', str(max(0, r['start'] - 0.15)), '-to', str(r['end'] + 0.05), '-i', f'{OUT}/all.ts',
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-ss', str(max(0, r['start'])), '-to', str(r['end']), '-i', f'{OUT}/all.ts',
                         '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', f'{OUT}/rakah{r["rakah"]}.mp4'], check=True)
         fig, ax = plt.subplots(2, 1, figsize=(10, 4))
         for axi, (t, lab) in zip(ax, ((r['start'], 'start'), (r['end'], 'end'))):

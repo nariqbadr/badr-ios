@@ -1,4 +1,5 @@
 name: haram-rec-test
+permissions: { contents: write }
 on:
   push:
     branches: [haram-rec-test]
@@ -30,3 +31,9 @@ jobs:
             out/*.png
             out/rakah*.mp4
           if-no-files-found: ignore
+      - name: publish the results (branch rec-results)
+        if: always()
+        run: |
+          mkdir -p /tmp/r && cp out/report.json out/transcript.json out/*.png out/rakah*.mp4 /tmp/r/ 2>/dev/null || true
+          cd /tmp/r && find . -name "*.mp4" -size +90M -delete && git init -q && git config user.email a@b && git config user.name bot
+          git checkout -q -b rec-results && git add -A && git commit -qm "results $(date -u +%F-%H%M)" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:rec-results
