@@ -1,0 +1,13 @@
+name: sky-photos
+on: { push: { branches: [sky-photos] } }
+permissions: { contents: write }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 fetch.py
+      - name: publish (branch sky-results)
+        run: |
+          cd out && git init -q && git checkout -q -b sky-results && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "sky photos" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" sky-results
