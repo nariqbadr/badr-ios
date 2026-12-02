@@ -90,5 +90,8 @@ setpref tajweed 0; gox "page/3" 16; lshot "T-ar-p3-off"
 tapText "التجويد"; sleep 3; lshot "T-ar-p3-tapped"
 timeout 30 adb exec-out screencap -p > shots/T-ar-p604-full.png || true
 setpref tajweed 1; gox "page/604" 16; timeout 30 adb exec-out screencap -p > shots/T-ar-p604-full.png
+# the prohibited-time sheet (as after a tap on the pill), Arabic and English
+for lg in ar en; do setpref lang $lg; gox home 18 "--es nahy asr --ez nahysheet true"; sleep 2; lshot "N-sheet-$lg"; done
+setpref lang ar
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 log "crash lines: $(wc -l < shots/crash.txt)"
