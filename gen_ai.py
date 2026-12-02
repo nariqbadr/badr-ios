@@ -5,9 +5,20 @@ if not KEY: print('NO KEY'); sys.exit(1)
 BASE = ("Ultra-realistic wide landscape photograph of the sky only, shot on a full-frame camera, natural colours, fine detail, "
         "no buildings, no people, no text, no watermark, no frame. The bottom fifth is a very dark, almost black, flat distant horizon "
         "(a city silhouette will be laid over it). Keep the upper-right and centre calm enough for white text over it. ")
+NOMOON = "There is no moon and no sun in the frame. "
 P = {
- 'night_clear':  "Clear night sky in the Arabian desert, thousands of stars, faint Milky Way across the sky, a thin waxing crescent moon glowing in the upper left, deep navy to black.",
- 'night_clouds': "Night sky with a thin crescent moon in the upper left, soft scattered clouds lit faintly by moonlight, stars visible between the clouds, deep blue-black, calm.",
+ 'night_clear':  NOMOON + "Clear night sky over the Arabian desert, thousands of stars, the faint Milky Way crossing diagonally, deep navy fading to black, a very faint glow at the horizon.",
+ 'night_clouds': NOMOON + "Night sky with soft scattered clouds faintly lit by moonlight from outside the frame, stars visible between the clouds, deep blue-black, calm.",
+ 'night_overcast': NOMOON + "Night sky almost fully covered by thick dark clouds, a few stars in small gaps, very dark blue-grey, moody.",
+ 'dawn':         NOMOON + "Pre-dawn blue hour before Fajr: deep indigo sky above turning to a thin band of pale blue and faint rose at the horizon, the last few stars still visible high up.",
+ 'sunrise':      "Sunrise: the sun just touching the horizon at the right, warm gold and peach light, soft clouds lit from below, blue sky above.",
+ 'day_clear':    NOMOON + "Bright clear midday sky, deep blue at the top fading to pale blue near the horizon, a few thin wispy cirrus clouds.",
+ 'day_cloudy':   NOMOON + "Daytime sky with large white and grey cumulus clouds, patches of blue sky between them, soft daylight.",
+ 'afternoon':    "Late afternoon (Asr) sky: warm golden light, the sun low in the upper right with a soft glow, light scattered clouds, blue turning golden towards the horizon.",
+ 'sunset':       "Sunset (Maghrib): the sun setting on the horizon at the right, sky glowing orange, crimson and violet, dramatic clouds lit from below in orange and pink.",
+ 'dusk':         NOMOON + "Dusk after sunset (Isha twilight): deep violet and indigo sky, a fading orange-red band on the horizon, first bright stars appearing.",
+ 'rain':         NOMOON + "Rainy overcast sky: heavy dark grey rain clouds, visible streaks of falling rain, diffuse cold light, wet atmosphere.",
+ 'moon_full':    "A sharp, highly detailed astronomical photograph of the full moon, centred, perfectly round, on pure black background, nothing else. Not wide landscape; ignore the horizon instruction.",
 }
 os.makedirs('out', exist_ok=True)
 # which image models this key has
