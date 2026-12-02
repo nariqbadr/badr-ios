@@ -230,6 +230,22 @@ def analyze(a):
             seg = pcm[int(max(0, ss) * 16000):int((max(0, ss) + 4) * 16000)]
             t2, _ = model.transcribe(seg, language='ar', beam_size=2)
             r[lab] = ' '.join(x.text.strip() for x in t2)
+    # 5) the prayer as ONE video: the loud rak'ahs' recitations one after another (no ruku' or sujud between them),
+    # with a chapter at each rak'ah («الركعة الأولى: سورة …»)
+    if rakahs:
+        SUR = json.loads(get('https://api.alquran.cloud/v1/meta', 60))['data']['surahs']['references']
+        ordn = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة']
+        with open(f'{OUT}/join.txt', 'w') as f:
+            for r in rakahs: f.write(f"file 'rakah{r['rakah']}.mp4'\n")
+        meta_txt = ';FFMETADATA1\n'; t0 = 0.0
+        for r in rakahs:
+            ln = r['end'] - max(0, r['start']); name = SUR[r['surah'] - 1]['name'] if r.get('surah') else ''
+            meta_txt += f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={int(t0 * 1000)}\nEND={int((t0 + ln) * 1000)}\ntitle=الركعة {ordn[min(3, r['rakah'] - 1)]}{(': ' + name) if name else ''}\n"
+            r['at_in_video'] = round(t0, 2); t0 += ln
+        open(f'{OUT}/chapters.txt', 'w').write(meta_txt)
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', f'{OUT}/join.txt', '-i', f'{OUT}/chapters.txt',
+                        '-map_metadata', '1', '-map_chapters', '1', '-c', 'copy', '-movflags', '+faststart', f'{OUT}/prayer.mp4'], check=True)
+        rep['video'] = {'file': 'prayer.mp4', 'len': round(t0, 1)}
     json.dump(rep, open(f'{OUT}/report.json', 'w'), ensure_ascii=False, indent=1)
     log(json.dumps(rep, ensure_ascii=False))
 
