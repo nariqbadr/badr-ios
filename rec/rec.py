@@ -137,9 +137,20 @@ def analyze(a):
     for k, f0 in enumerate(fat):
         nxt = fat[k + 1] if k + 1 < len(fat) else dur
         # start: the takbir just before this Fatiha (≤ 60 s before: the opening du'a is silent)
-        before = [t for t in tak if f0 - 60 <= t['s'] < f0]
+        before = [t for t in tak if f0 - 60 <= t['s'] < f0] if k == 0 else []
         start = onset_near(before[-1]['s']) if before else None
         how_s = 'whisper' if before else 'energy'
+        if start is None and k > 0:
+            # rising for this rak'ah: back from the Fatiha over its first words, a short pause, then the takbir burst,
+            # which starts after ≥2 s of silence (the prostration)
+            i = int(f0 * 100)
+            while i > 0 and voiced[i]: i -= 1
+            j = i
+            while j > i - 400 and not voiced[j]: j -= 1
+            t1 = j
+            while t1 > j - 1200 and (voiced[t1] or voiced[max(0, t1 - 200):t1].any()): t1 -= 1
+            start = (t1 + 1) / 100
+            while not voiced[int(start * 100)] and start < j / 100: start += 0.01
         if start is None:
             # the last short burst after a silence before the Fatiha
             i = int(f0 * 100) - 1
@@ -149,35 +160,28 @@ def analyze(a):
             k2 = j
             while k2 > 0 and voiced[k2]: k2 -= 1
             start = onset_near((k2 + 1) / 100 + 0.3, back=1.5, fwd=0.3)
-        # end: as he bows — the end of the ruku' takbir. Found from «سمع الله لمن حمده» (said rising from the ruku'):
-        # going back from it over the silent ruku' to the burst before it, the takbir.
-        end = None; how_e = 'sami'
-        sseg = next((x for x in segl if f0 + 20 < x['e'] and x['s'] < nxt and fuzz.partial_ratio('سمع الله لمن حمده', ' '.join(norm(x['t']))) >= 75), None)
-        sam = None
-        if sseg:
-            sam = next((w['s'] for w in words if sseg['s'] - 1 <= w['s'] <= sseg['e'] and norm(w['w']) == ['سمع']), sseg['s'])
-        if sam is not None:
-            i = int(sam * 100)
-            while i > 0 and voiced[i]: i -= 1                       # back over «سمع» itself
-            j = i
-            while j > i - 3000 and not voiced[j]: j -= 1            # back over the silent ruku' (up to 30 s)
-            if i - j >= 150:                                        # at least 1.5 s of silence: j is the takbir's last sound
-                end = (j + 1) / 100 + 0.25
+        # end: as he bows — the end of the ruku' takbir. The ruku' is the first long silence (≥6.5 s: the imam bows and
+        # the Haram is silent) after the Fatiha and the surah; the sound just before it is the takbir, so the rak'ah ends
+        # where that silence starts. (2 Dec Maghrib: «سمع الله لمن حمده» came out garbled and the old fallback cut 35 s
+        # late in the 1st rak'ah, and ran to the end of the recording in the 2nd.)
+        end = None; how_e = 'silence'
+        i = int((f0 + 25) * 100); stop = min(len(voiced) - 1, int(nxt * 100))
+        while i < stop:
+            if not voiced[i]:
+                j = i
+                while j < stop and not voiced[j]: j += 1
+                if j - i >= 650 and voiced[max(0, i - 120):i].any():
+                    end = i / 100 + 0.25; break
+                i = j
+            i += 1
         if end is None:
-            after = [t for t in tak if f0 + 20 < t['s'] < nxt]
-            end = onset_near(after[0]['s']) if after else None
-            how_e = 'whisper'
-        if end is None:
-            how_e = 'energy'
-            # a short burst (≤3 s) followed by ≥5 s of silence = the ruku' takbir
-            i = int((f0 + 20) * 100)
-            while i < min(len(voiced) - 600, int(nxt * 100)):
-                if voiced[i] and not voiced[i - 50:i].any():
-                    j = i
-                    while j < len(voiced) and voiced[j]: j += 1
-                    if (j - i) <= 300 and not voiced[j:j + 500].any(): end = i / 100; break
-                    i = j
-                i += 1
+            sseg = next((x for x in segl if f0 + 20 < x['e'] and x['s'] < nxt and fuzz.partial_ratio('سمع الله لمن حمده', ' '.join(norm(x['t']))) >= 70), None)
+            if sseg:
+                i = int(sseg['s'] * 100)
+                while i > 0 and voiced[i]: i -= 1
+                j = i
+                while j > i - 3000 and not voiced[j]: j -= 1
+                if i - j >= 150: end = (j + 1) / 100 + 0.25; how_e = 'sami'
         if end is None: continue
         start = max(0, start - 0.25)   # a breath before the takbir
         rakahs.append({'rakah': k + 1, 'start': round(start, 2), 'end': round(end, 2), 'start_by': how_s, 'end_by': how_e, 'len': round(end - start, 1)})
