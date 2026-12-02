@@ -704,8 +704,12 @@ struct MushafPage: View {
         // the ayah being read: gold words on a gold band (as on the site), the band reaching over the gaps between words
         // (the band itself is drawn once per line under the ayah's words — see hiBand — one piece, not a box per word)
         // tajweed: the word with its letters in their colours (the ayah being read stays all gold, the end marks uncoloured)
-        Text(t.runs.isEmpty || t.g == hi ? AttributedString(t.w) : Tajweed.coloured(t.w, t.runs, dark: c.dark))
-            .font(.custom(MushafData.font, size: font)).foregroundStyle(t.g == hi ? c.gold2 : t.mark ? c.gold : c.text).lineLimit(1).fixedSize()
+        // 2.10.193: the coloured word is drawn by UIKit over the plain word (SwiftUI cut a word whose colour began or ended on
+        // a mark — «مَٰلِكِ» showed «مَلِ»); the plain word, clear, keeps the measure, so the line and its stretch stay the same
+        let coloured = !t.runs.isEmpty && t.g != hi
+        return Text(t.w)
+            .font(.custom(MushafData.font, size: font)).foregroundStyle(coloured ? Color.clear : t.g == hi ? c.gold2 : t.mark ? c.gold : c.text).lineLimit(1).fixedSize()
+            .overlay { if coloured { TajweedLabel(text: t.w, runs: t.runs, size: font, base: UIColor(c.text), dark: c.dark).allowsHitTesting(false) } }
             .anchorPreference(key: HiWords.self, value: .bounds) { t.g == hi && hi > 0 ? [$0] : [] }
             .animation(.easeOut(duration: 0.35), value: t.g == hi)
             .contentShape(Rectangle()).onTapGesture { onAyah(t.g) }.allowsHitTesting(!bare)

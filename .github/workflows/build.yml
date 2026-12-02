@@ -95,6 +95,11 @@ jobs:
               sleep 24; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 900 -s format jpeg -s formatOptions 70 /tmp/p.png --out "shots/PR-$th-a.jpg" >/dev/null 2>&1 || true
               xcrun simctl io "$UDID" swipe 200 700 200 150 >/dev/null 2>&1 || true; sleep 2
               T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 900 -s format jpeg -s formatOptions 70 /tmp/p.png --out "shots/PR-$th-b.jpg" >/dev/null 2>&1 || true; done
+            # 2.10.193: tajweed words coloured on a mark alone (مَٰلِكِ، ٱلصِّرَٰطَ، يَٰٓأَيُّهَا) whole — pages 1, 2, 3, 426, sizes 1 and 2, dark and light
+            for pg in 1 2 3 426; do for sz in 1 2; do for th in dark default; do
+              SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="mushafPage=$pg,tajweed=true,mushafSize=$sz,theme=$th" SIMCTL_CHILD_BZ_ROUTE=mushaf T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+              sleep 20; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 1400 -s format jpeg -s formatOptions 85 /tmp/p.png --out "shots/TJ-p$pg-s$sz-$th.jpg" >/dev/null 2>&1 || true
+            done; done; done
             [ "$LANGS" = true ] && LGS="ar en ur fr" || exit 0
           fi
           # [ux]: the mushaf small, middle and large (pages 1, 2, 50, 604), the designer's reciters, the suggested accounts and

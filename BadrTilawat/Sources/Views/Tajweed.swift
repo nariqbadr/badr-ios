@@ -1,3 +1,4 @@
+import UIKit
 import SwiftUI
 
 /// The tajweed colours of the mushaf (Resources/tajweed.json, the same data as the website and the Android app): for each
@@ -40,6 +41,39 @@ enum Tajweed {
             a[lo..<hi].foregroundColor = color(k, dark: dark)
         }
         return a
+    }
+    /// 2.10.193: the same colours for UIKit. A range that colours a mark alone (a dagger alef, a madda) splits a character;
+    /// SwiftUI then measured the word too narrow and cut it after that mark («مَٰلِكِ» showed «مَلِ»). UIKit (Core Text) lays
+    /// such a string out whole, so the coloured word is drawn by a UILabel over the plain SwiftUI word (see TajweedLabel).
+    static func uiColor(_ k: String, dark: Bool) -> UIColor {
+        let v = (dark ? darkC : light)[k] ?? 0xFF888888
+        return UIColor(red: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255, blue: CGFloat(v & 0xFF) / 255, alpha: CGFloat((v >> 24) & 0xFF) / 255)
+    }
+    static func nsColoured(_ w: String, _ runs: [(Int, Int, String)], font: UIFont, base: UIColor, dark: Bool) -> NSAttributedString {
+        let a = NSMutableAttributedString(string: w, attributes: [.font: font, .foregroundColor: base])
+        let n = (w as NSString).length
+        for (s, e, k) in runs where s < e && e <= n { a.addAttribute(.foregroundColor, value: uiColor(k, dark: dark), range: NSRange(location: s, length: e - s)) }
+        return a
+    }
+}
+
+/// a tajweed-coloured word drawn by UIKit, laid exactly over the plain SwiftUI word that keeps the line's measure
+struct TajweedLabel: UIViewRepresentable {
+    let text: String, runs: [(Int, Int, String)], size: CGFloat, base: UIColor, dark: Bool
+    func makeUIView(context: Context) -> UILabel {
+        let l = UILabel()
+        l.numberOfLines = 1; l.lineBreakMode = .byClipping; l.clipsToBounds = false; l.backgroundColor = .clear
+        l.textAlignment = .natural; l.semanticContentAttribute = .forceRightToLeft; l.isUserInteractionEnabled = false
+        l.adjustsFontSizeToFitWidth = false
+        for ax in [NSLayoutConstraint.Axis.horizontal, .vertical] { l.setContentHuggingPriority(.defaultLow, for: ax); l.setContentCompressionResistancePriority(.defaultLow, for: ax) }
+        return l
+    }
+    func updateUIView(_ l: UILabel, context: Context) {
+        let f = UIFont(name: MushafData.font, size: size) ?? .systemFont(ofSize: size)
+        l.attributedText = Tajweed.nsColoured(text, runs, font: f, base: base, dark: dark)
+    }
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
     }
 }
 
