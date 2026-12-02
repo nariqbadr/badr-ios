@@ -95,6 +95,7 @@ struct MushafView: View {
     @State private var lineId = ""
     @State private var followG = 0
     @State private var lastFollow = 0
+    @State private var turnAt = Date.distantPast   // when the mushaf's recitation last moved to a new ayah
 
     private var rv: String {
         let opts = ayah.options(1, 1).map(\.value)
@@ -117,9 +118,27 @@ struct MushafView: View {
             if let v = ProcessInfo.processInfo.environment["BZ_HI"]?.split(separator: ":").compactMap({ Double($0) }), v.count == 3 {
                 size = v[2]; page = Int(v[0]); try? await Task.sleep(nanoseconds: 1_500_000_000); followG = MushafData.firstG(Int(v[0])) + Int(v[1])
             }
+            // the simulator's test of reading along (BZ_MPLAY="surah:ayah:size"): the mushaf recites from there, and every quarter
+            // second the ayah heard, the page shown and the voice's state go to Documents/mplay.txt
+            if let v = ProcessInfo.processInfo.environment["BZ_MPLAY"]?.split(separator: ":").compactMap({ Double($0) }), v.count == 3 {
+                size = v[2]; let g = MushafData.gid(Int(v[0]), Int(v[1])); page = MushafData.pageOf(g)
+                try? await Task.sleep(nanoseconds: 2_500_000_000); ma.play(g, rv)
+                var out = ""; let t0 = Date()
+                for _ in 0..<240 {
+                    try? await Task.sleep(nanoseconds: 250_000_000)
+                    let (s, a) = MushafData.sa(max(1, ma.current))
+                    out += String(format: "%6.2f", Date().timeIntervalSince(t0)) + " ayah=\(s):\(a) page=\(page) want=\(MushafData.pageOf(max(1, ma.current))) \(AyahPlayer.shared.debugState)\n"
+                }
+                try? out.write(to: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("mplay.txt"), atomically: true, encoding: .utf8)
+            }
         }
-        .onChange(of: page) { UserDefaults.standard.set($0, forKey: "mushafPage") }
-        .onChange(of: ma.current) { g in if g > 0 { let p = MushafData.pageOf(g); if p != page { withAnimation { page = p } } } }
+        .onChange(of: page) { p in
+            UserDefaults.standard.set(p, forKey: "mushafPage")
+            // while the mushaf recites, the page slipping away by itself just as the ayah moves on is put back on the ayah's page
+            // (a swipe by hand later is left alone)
+            if ma.current > 0, Date().timeIntervalSince(turnAt) < 1.5 { let want = MushafData.pageOf(ma.current); if p != want { page = want } }
+        }
+        .onChange(of: ma.current) { g in if g > 0 { turnAt = Date(); let p = MushafData.pageOf(g); if p != page { withAnimation { page = p } } } }
         .onDisappear { if ma.current != 0 { ma.stop() } }
         .task(id: player.current?.id ?? "") { await loadTimes() }
         .task(id: lineId) {
@@ -320,6 +339,15 @@ struct MushafPage: View {
                                     }
                                 }
                             }.padding(.vertical, 6)
+                            // where to scroll for the ayah being read: a mark as wide as the page at the height of its first words.
+                            // Scrolled to the word itself, the anchor's x centred the word sideways too, and the pages (a sideways
+                            // scroll of their own) slid toward the previous page with each new ayah
+                            .backgroundPreferenceValue(HiWords.self) { a in
+                                GeometryReader { geo in
+                                    let top = a.map { geo[$0].minY }.min()
+                                    Color.clear.frame(width: geo.size.width, height: 1).offset(y: top ?? 0).id(top == nil ? "nohi\(pg)" : "hi\(pg)")
+                                }
+                            }
                         }
                         // text ids: a ForEach's own ids are its offsets (0, 1, 2 …), so a bare ayah number such as 45 also matched
                         // the 45th word of the page and the page jumped back up while reading along
@@ -386,8 +414,9 @@ struct MushafPage: View {
         }
     }
     private func follow(_ sp: ScrollViewProxy, _ g: Int, delay: Double = 0.05) {
-        guard g > 0 else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { withAnimation(.easeInOut(duration: 0.45)) { sp.scrollTo("a\(g)", anchor: UnitPoint(x: 0.5, y: 0.3)) } }
+        guard g > 0, MushafData.ayahsOn(pg).contains(g) else { return }   // only the page that has the ayah moves
+        // once the mark has moved under the new ayah (next frames)
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(delay, 0.12)) { withAnimation(.easeInOut(duration: 0.45)) { sp.scrollTo("hi\(pg)", anchor: UnitPoint(x: 0.5, y: 0.3)) } }
     }
     private func word(_ t: Tok, _ font: CGFloat) -> some View {
         // the ayah being read: gold words on a gold band (as on the site), the band reaching over the gaps between words

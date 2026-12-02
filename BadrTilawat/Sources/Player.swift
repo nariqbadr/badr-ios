@@ -476,6 +476,8 @@ final class AyahPlayer: ObservableObject {
             let n = queued.count; enqueue(s, a); if queued.count == n { return }
         }
     }
+    /// for the simulator's test: playing (2) or waiting for the sound to load (1), where in the ayah, how many wait in the queue
+    var debugState: String { "status=\(player.timeControlStatus.rawValue) t=\(String(format: "%.2f", player.currentTime().seconds)) queued=\(queued.count)" }
     func stop() { player.pause(); player.removeAllItems(); queued = []; run = nil; playing = false; key = nil; then = nil }
 }
 
