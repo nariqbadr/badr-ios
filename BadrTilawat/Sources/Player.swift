@@ -333,7 +333,12 @@ final class AudioPlayer: ObservableObject {
 @MainActor
 final class AyahPlayer: ObservableObject {
     static let shared = AyahPlayer()
-    private let player = AVPlayer()
+    /// a queue: when ayat play one after another (the mushaf, the reader) the next ayah is already loaded, so the voice runs on without a stop
+    private let player = AVQueuePlayer()
+    /// ayat playing one after another: the voice, the last ayah to reach, and who wants to know which ayah is heard now
+    private var run: (rv: String, last: (Int, Int), onAyah: (Int, Int) -> Void)?
+    /// the items waiting in the queue, in order, with their ayah (the first is the one heard now)
+    private var queued: [(item: AVPlayerItem, s: Int, a: Int)] = []
     @Published private(set) var key: String?
     @Published private(set) var playing = false
     @Published private(set) var status = ""
@@ -350,7 +355,16 @@ final class AyahPlayer: ObservableObject {
         }
         endObs = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] n in
             Task { @MainActor in
-                guard let self, (n.object as? AVPlayerItem) === self.player.currentItem else { return }
+                guard let self else { return }
+                if let r = self.run {
+                    // one ayah ended inside a run: the queue already plays the next one, loaded in advance
+                    guard let i = self.queued.firstIndex(where: { $0.item === (n.object as? AVPlayerItem) }) else { return }
+                    self.queued.removeFirst(i + 1)
+                    if let nx = self.queued.first { self.key = "\(nx.s):\(nx.a)|\(r.rv)"; self.progress.value = 0; r.onAyah(nx.s, nx.a); self.topUp() }
+                    else { self.run = nil; self.playing = false; self.key = nil; let f = self.then; self.then = nil; f?() }
+                    return
+                }
+                guard (n.object as? AVPlayerItem) === self.player.currentItem else { return }
                 if self.repeatN == 0 || self.left > 1 { self.left -= 1; self.player.seek(to: .zero); self.player.play() }
                 else { self.playing = false; self.key = nil; let f = self.then; self.then = nil; f?() }
             }
@@ -425,12 +439,44 @@ final class AyahPlayer: ObservableObject {
         let main = url(rv, s, a)
         guard let u = main ?? url("yasser", s, a) else { status = tr("تعذّر تحميل الصوت"); return }
         try? AVAudioSession.sharedInstance().setActive(true)
-        player.replaceCurrentItem(with: AVPlayerItem(url: u)); player.play()
+        run = nil; queued = []; player.removeAllItems(); player.actionAtItemEnd = .pause
+        player.insert(AVPlayerItem(url: u), after: nil); player.play()
         key = "\(s):\(a)|\(rv)"; playing = true; repeatN = r; left = r == 0 ? Int.max : r; self.then = then
         status = main == nil ? tr("هذه الآية غير متاحة بهذا الصوت — تُشغَّل بصوت الشيخ ياسر الدوسري") + available(rv) : (r == 0 ? tr("تكرار مستمر") : label(rv, s, a))
         Repo.shared.event("ayah", ["s": "\(s)", "a": "\(a)"])
     }
-    func stop() { player.pause(); playing = false; key = nil; then = nil }
+    /// Ayat one after another from (s, a) to `last`, with no stop between them: the next two are always loaded while one plays.
+    /// onAyah tells which ayah is heard now (the first one too); then runs after the last.
+    func playRun(_ rv: String, _ s: Int, _ a: Int, last: (Int, Int) = (114, 6), onAyah: @escaping (Int, Int) -> Void, then: (() -> Void)? = nil) {
+        AudioPlayer.shared.pause()
+        try? AVAudioSession.sharedInstance().setActive(true)
+        player.pause(); player.removeAllItems(); queued = []
+        player.actionAtItemEnd = .advance
+        run = (rv, last, onAyah); repeatN = 1; left = 1; self.then = then
+        enqueue(s, a)
+        guard !queued.isEmpty else { run = nil; status = tr("تعذّر تحميل الصوت"); return }
+        topUp(); player.play()
+        key = "\(s):\(a)|\(rv)"; playing = true; progress.value = 0
+        status = url(rv, s, a) == nil ? tr("هذه الآية غير متاحة بهذا الصوت — تُشغَّل بصوت الشيخ ياسر الدوسري") + available(rv) : label(rv, s, a)
+        onAyah(s, a)
+        Repo.shared.event("ayah", ["s": "\(s)", "a": "\(a)"])
+    }
+    private func enqueue(_ s: Int, _ a: Int) {
+        guard let r = run, let u = url(r.rv, s, a) ?? url("yasser", s, a) else { return }
+        let it = AVPlayerItem(url: u); it.preferredForwardBufferDuration = 0
+        player.insert(it, after: nil); queued.append((it, s, a))
+    }
+    /// keeps two ayat waiting after the one heard now (they load while it plays)
+    private func topUp() {
+        guard let r = run else { return }
+        while queued.count < 3, let l = queued.last {
+            var (s, a) = (l.s, l.a + 1)
+            if a > Quran.ayahs[max(0, min(113, s - 1))] { s += 1; a = 1 }
+            if s > 114 || (s, a) > r.last { return }
+            let n = queued.count; enqueue(s, a); if queued.count == n { return }
+        }
+    }
+    func stop() { player.pause(); player.removeAllItems(); queued = []; run = nil; playing = false; key = nil; then = nil }
 }
 
 /// «بدون إنترنت»: recitations saved on the phone.

@@ -327,8 +327,16 @@ struct SurahView: View {
     private func playFrom(_ a: Int, _ sp: ScrollViewProxy) {
         Store.shared.set("lastRead", "\(s):\(a)")
         AudioPlayer.shared.pause()
-        ayah.play(rv, s, a) { if cont && a < Quran.ayahs[s - 1] { playFrom(a + 1, sp) } }
-        withAnimation { sp.scrollTo(a, anchor: .center) }
+        if cont {
+            // to the end of the surah with no stop between the ayat; the list follows the ayah heard
+            let sn = s
+            ayah.playRun(rv, sn, a, last: (sn, Quran.ayahs[sn - 1]), onAyah: { _, a2 in
+                Store.shared.set("lastRead", "\(sn):\(a2)"); withAnimation { sp.scrollTo(a2, anchor: .center) }
+            })
+        } else {
+            ayah.play(rv, s, a)
+            withAnimation { sp.scrollTo(a, anchor: .center) }
+        }
     }
 }
 struct IntBox: Identifiable { let v: Int; var id: Int { v } }

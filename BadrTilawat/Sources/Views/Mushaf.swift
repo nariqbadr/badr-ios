@@ -64,10 +64,11 @@ final class MushafAudio: ObservableObject {
         current = g
         let (s, a) = MushafData.sa(g)
         UserDefaults.standard.set(g, forKey: "mushafAyah")
-        AyahPlayer.shared.play(rv, s, a) { [weak self] in
-            guard let self, self.current == g else { return }
-            if g < 6236 { self.play(g + 1, rv) } else { self.stop() }
-        }
+        // one run to the end of the mushaf: the voice goes on from ayah to ayah like a whole recitation, the mark and the page follow it
+        AyahPlayer.shared.playRun(rv, s, a, onAyah: { [weak self] s2, a2 in
+            let g2 = MushafData.gid(s2, a2)
+            self?.current = g2; UserDefaults.standard.set(g2, forKey: "mushafAyah")
+        }, then: { [weak self] in self?.stop() })
     }
     func stop() { current = 0; AyahPlayer.shared.stop() }
 }
