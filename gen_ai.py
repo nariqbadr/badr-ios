@@ -2,23 +2,16 @@
 import os, json, base64, urllib.request, sys, time
 KEY = os.environ.get('OPENAI_API_KEY', '')
 if not KEY: print('NO KEY'); sys.exit(1)
-BASE = ("Ultra-realistic wide landscape photograph of the sky only, shot on a full-frame camera, natural colours, fine detail, "
-        "no buildings, no people, no text, no watermark, no frame. The bottom fifth is a very dark, almost black, flat distant horizon "
-        "(a city silhouette will be laid over it). Keep the upper-right and centre calm enough for white text over it. ")
-NOMOON = "There is no moon and no sun in the frame. "
+BASE = ("Ultra-realistic wide-angle photograph of the skyline of Masjid al-Haram in Makkah seen from a distance: the minarets of the Grand Mosque "
+        "with their lit galleries and crescent finials, and the Makkah Royal Clock Tower (Abraj Al-Bait) exactly in the centre with its clock face. "
+        "The buildings occupy only the bottom third of the frame; the upper two thirds are open sky with nothing in it. "
+        "Shot on a full-frame camera, natural colours, true-to-life lighting matching the sky, fine detail, no people, no text, no watermark, no frame, "
+        "nothing on the right or left that is taller than the minarets. ")
+NOMOON = "There is no moon in the sky. "
 P = {
- 'night_clear':  NOMOON + "Clear night sky over the Arabian desert, thousands of stars, the faint Milky Way crossing diagonally, deep navy fading to black, a very faint glow at the horizon.",
- 'night_clouds': NOMOON + "Night sky with soft scattered clouds faintly lit by moonlight from outside the frame, stars visible between the clouds, deep blue-black, calm.",
- 'night_overcast': NOMOON + "Night sky almost fully covered by thick dark clouds, a few stars in small gaps, very dark blue-grey, moody.",
- 'dawn':         NOMOON + "Pre-dawn blue hour before Fajr: deep indigo sky above turning to a thin band of pale blue and faint rose at the horizon, the last few stars still visible high up.",
- 'sunrise':      "Sunrise: the sun just touching the horizon at the right, warm gold and peach light, soft clouds lit from below, blue sky above.",
- 'day_clear':    NOMOON + "Bright clear midday sky, deep blue at the top fading to pale blue near the horizon, a few thin wispy cirrus clouds.",
- 'day_cloudy':   NOMOON + "Daytime sky with large white and grey cumulus clouds, patches of blue sky between them, soft daylight.",
- 'afternoon':    "Late afternoon (Asr) sky: warm golden light, the sun low in the upper right with a soft glow, light scattered clouds, blue turning golden towards the horizon.",
- 'sunset':       "Sunset (Maghrib): the sun setting on the horizon at the right, sky glowing orange, crimson and violet, dramatic clouds lit from below in orange and pink.",
- 'dusk':         NOMOON + "Dusk after sunset (Isha twilight): deep violet and indigo sky, a fading orange-red band on the horizon, first bright stars appearing.",
- 'rain':         NOMOON + "Rainy overcast sky: heavy dark grey rain clouds, visible streaks of falling rain, diffuse cold light, wet atmosphere.",
- 'moon_full':    "A sharp, highly detailed astronomical photograph of the full moon, centred, perfectly round, on pure black background, nothing else. Not wide landscape; ignore the horizon instruction.",
+ 'scene_night':  NOMOON + "Night before dawn: deep blue-black sky with soft scattered clouds faintly lit, stars between the clouds; the minarets and the clock tower lit with warm white and green lights, the clock face glowing.",
+ 'scene_afternoon': "Late afternoon: warm golden sunlight from the right, light scattered clouds, the sun low in the upper right; the minarets lit by the golden light.",
+ 'scene_sunset': "Sunset at Maghrib: the sun just setting behind the buildings at the right, sky glowing orange, crimson and violet with clouds lit from below; the minarets and the tower in deep silhouette with their first lights on.",
 }
 os.makedirs('out', exist_ok=True)
 # which image models this key has
