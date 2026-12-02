@@ -8,8 +8,30 @@ from the takbir that starts it (takbirat al-ihram, or the takbir rising from suj
 """
 import argparse, json, os, re, subprocess, sys, time, datetime as dt, urllib.request, math
 
+# the official platform «الأولى» (1080p): its player API gives a signed address; the old 480p feed stays as the fallback
+ALOULA = {'mk': 7, 'md': 6}
 STREAMS = {'mk': 'https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku/index.m3u8',
            'md': 'https://cdn-globecast.akamaized.net/live/eds/saudi_sunnah/hls_roku/index.m3u8'}
+UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36'
+
+def stream_url(mosque):
+    """the 1080p variant of the official stream (signed, fetched fresh), or the 480p fallback"""
+    try:
+        req = urllib.request.Request(f'https://aloula.faulio.com/api/v1.1/channels/{ALOULA[mosque]}/player',
+                                     headers={'User-Agent': UA, 'Accept': 'application/json', 'Referer': 'https://aloula.sba.sa/', 'Origin': 'https://aloula.sba.sa'})
+        master = json.loads(urllib.request.urlopen(req, timeout=20).read())['streams']['hls']
+        txt = urllib.request.urlopen(urllib.request.Request(master, headers={'User-Agent': UA}), timeout=20).read().decode()
+        best, bw = None, -1
+        lines = txt.splitlines()
+        for i, l in enumerate(lines):
+            if l.startswith('#EXT-X-STREAM-INF'):
+                b = int(re.search(r'BANDWIDTH=(\d+)', l).group(1)); u = lines[i + 1].strip()
+                if b > bw: bw, best = b, u
+        if best:
+            return best if best.startswith('http') else master.rsplit('/', 1)[0] + '/' + best, 'aloula'
+    except Exception as e:
+        log('aloula failed:', e)
+    return STREAMS[mosque], 'globecast'
 PLACE = {'mk': (21.4225, 39.8262), 'md': (24.4672, 39.6111)}
 AST = dt.timezone(dt.timedelta(hours=3))
 OUT = os.environ.get('OUT', 'out')
@@ -40,8 +62,10 @@ def record(a):
         left = int((end - dt.datetime.now(AST)).total_seconds())
         fn = f'{OUT}/part{len(parts):02d}.ts'
         t0 = time.time()
-        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-rw_timeout', '15000000', '-i', STREAMS[a.mosque], '-t', str(left), '-c', 'copy', fn])
-        if os.path.exists(fn) and os.path.getsize(fn) > 100000: parts.append({'file': fn, 'wall': t0})
+        url, src = stream_url(a.mosque)
+        log('source', src)
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-user_agent', UA, '-rw_timeout', '15000000', '-i', url, '-map', '0:v:0', '-map', '0:a:0?', '-t', str(left), '-c', 'copy', fn])
+        if os.path.exists(fn) and os.path.getsize(fn) > 100000: parts.append({'file': fn, 'wall': t0, 'src': src})
         else: time.sleep(3)
         log('part', fn, 'ended after', int(time.time() - t0), 's')
     json.dump({'mosque': a.mosque, 'prayer': a.prayer, 'adhan': adhan.isoformat(), 'parts': parts}, open(f'{OUT}/rec.json', 'w'))
@@ -184,7 +208,7 @@ def analyze(a):
     import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
     for r in rakahs:
         subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-ss', str(max(0, r['start'])), '-to', str(r['end']), '-i', f'{OUT}/all.ts',
-                        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', f'{OUT}/rakah{r["rakah"]}.mp4'], check=True)
+                        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-maxrate', '6M', '-bufsize', '12M', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', f'{OUT}/rakah{r["rakah"]}.mp4'], check=True)
         fig, ax = plt.subplots(2, 1, figsize=(10, 4))
         for axi, (t, lab) in zip(ax, ((r['start'], 'start'), (r['end'], 'end'))):
             i0, i1 = int((t - 4) * 100), int((t + 4) * 100)
