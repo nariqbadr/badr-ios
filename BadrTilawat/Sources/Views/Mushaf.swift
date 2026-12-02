@@ -371,19 +371,33 @@ enum MushafLook {
 struct Diamond: Shape {
     func path(in r: CGRect) -> Path { Path { p in p.move(to: CGPoint(x: r.midX, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: r.midY)); p.addLine(to: CGPoint(x: r.midX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: r.midY)); p.closeSubpath() } }
 }
-/// Gold hairlines round the page (an outer line, a fainter inner one) with a gilded eight-pointed star at each corner.
+/// The page's frame (as on the website): on each side a gilded rule, thicker in the middle and fine toward the corners, between
+/// two hairlines, with a small diamond and two dots in its middle; a gilded eight-pointed star at each corner.
 struct GoldFrame: View {
     @Environment(\.pal) private var c
     var body: some View {
         Canvas { ctx, size in
             let g = GraphicsContext.Shading.linearGradient(Gradient(colors: [c.gold.opacity(0.78), c.gold2, c.gold, c.gold2, c.gold.opacity(0.78)]), startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height))
-            ctx.stroke(Path(CGRect(x: 14, y: 14, width: size.width - 28, height: size.height - 28)), with: g, lineWidth: 1)
-            ctx.stroke(Path(CGRect(x: 19, y: 19, width: size.width - 38, height: size.height - 38)), with: g, style: StrokeStyle(lineWidth: 0.6))
-            for p in [CGPoint(x: 14, y: 14), CGPoint(x: size.width - 14, y: 14), CGPoint(x: 14, y: size.height - 14), CGPoint(x: size.width - 14, y: size.height - 14)] {
-                ctx.fill(Path(ellipseIn: CGRect(x: p.x - 11, y: p.y - 11, width: 22, height: 22)), with: .color(c.dark ? c.surface : Color(hex: 0xFFFFFCF4)))
-                ctx.stroke(GoldFrame.star(p, 9.1), with: g, lineWidth: 1)
-                ctx.fill(GoldFrame.star(p, 4.6), with: g)
-                ctx.stroke(Path(ellipseIn: CGRect(x: p.x - 12, y: p.y - 12, width: 24, height: 24)), with: g, style: StrokeStyle(lineWidth: 0.5))
+            let e: CGFloat = 14, w = size.width, h = size.height
+            // the four sides: from corner to corner (inside the stars), each with its middle ornament
+            let sides: [(CGPoint, CGPoint)] = [(CGPoint(x: 28, y: e), CGPoint(x: w - 28, y: e)), (CGPoint(x: 28, y: h - e), CGPoint(x: w - 28, y: h - e)),
+                                               (CGPoint(x: e, y: 28), CGPoint(x: e, y: h - 28)), (CGPoint(x: w - e, y: 28), CGPoint(x: w - e, y: h - 28))]
+            for (a, b) in sides {
+                let horiz = a.y == b.y, mid = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
+                let n = horiz ? CGPoint(x: 0, y: 1) : CGPoint(x: 1, y: 0), t = horiz ? CGPoint(x: 1, y: 0) : CGPoint(x: 0, y: 1)
+                func p(_ base: CGPoint, _ dn: CGFloat, _ dt: CGFloat = 0) -> CGPoint { CGPoint(x: base.x + n.x * dn + t.x * dt, y: base.y + n.y * dn + t.y * dt) }
+                // the rule: a long thin lozenge, 3.2 pt thick at the middle
+                ctx.fill(Path { q in q.move(to: a); q.addLine(to: p(mid, -1.6)); q.addLine(to: b); q.addLine(to: p(mid, 1.6)); q.closeSubpath() }, with: g)
+                // the two hairlines
+                for d: CGFloat in [-4.6, 4.6] { ctx.stroke(Path { q in q.move(to: p(a, d)); q.addLine(to: p(b, d)) }, with: g, style: StrokeStyle(lineWidth: 0.5)) }
+                // the middle ornament: a diamond with a dot on each side of it
+                ctx.fill(Path { q in q.move(to: p(mid, 0, -6)); q.addLine(to: p(mid, -6)); q.addLine(to: p(mid, 0, 6)); q.addLine(to: p(mid, 6)); q.closeSubpath() }, with: g)
+                for d: CGFloat in [-11, 11] { let o = p(mid, 0, d); ctx.fill(Path(ellipseIn: CGRect(x: o.x - 1.6, y: o.y - 1.6, width: 3.2, height: 3.2)), with: g) }
+            }
+            for q in [CGPoint(x: e, y: e), CGPoint(x: w - e, y: e), CGPoint(x: e, y: h - e), CGPoint(x: w - e, y: h - e)] {
+                ctx.stroke(GoldFrame.star(q, 9.1), with: g, lineWidth: 1)
+                ctx.fill(GoldFrame.star(q, 4.6), with: g)
+                ctx.stroke(Path(ellipseIn: CGRect(x: q.x - 12, y: q.y - 12, width: 24, height: 24)), with: g, style: StrokeStyle(lineWidth: 0.5))
             }
         }
         .allowsHitTesting(false)
