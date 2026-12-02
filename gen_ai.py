@@ -2,15 +2,14 @@
 import os, json, base64, urllib.request, sys, time
 KEY = os.environ.get('OPENAI_API_KEY', '')
 if not KEY: print('NO KEY'); sys.exit(1)
-BASE = ("Ultra-realistic wide-angle photograph of the skyline of Masjid al-Haram in Makkah seen from a distance: the minarets of the Grand Mosque "
-        "with their lit galleries and crescent finials, and the Makkah Royal Clock Tower (Abraj Al-Bait) exactly in the centre with its clock face. "
-        "The buildings occupy only the bottom third of the frame; the upper two thirds are open sky with nothing in it. "
-        "Shot on a full-frame camera, natural colours, true-to-life lighting matching the sky, fine detail, no people, no text, no watermark, no frame, "
-        "nothing on the right or left that is taller than the minarets. ")
-NOMOON = "There is no moon in the sky. "
+BASE = ("Ultra-realistic wide landscape photograph of the sky only, shot on a full-frame camera, natural colours, fine detail, "
+        "no buildings, no people, no text, no watermark, no frame. The bottom fifth is a very dark, almost black, flat distant horizon. "
+        "Keep the upper-right and centre calm enough for white text over it. ")
+NOMOON = "There is no moon and no sun in the frame. "
 P = {
- 'scene_rain_day':   NOMOON + "Rainy afternoon: heavy dark grey rain clouds covering the sky, visible streaks of falling rain across the whole frame, wet air and mist softening the buildings, cold diffuse light; the minarets' lights on, the clock face glowing, wet reflective surfaces.",
- 'scene_rain_night': NOMOON + "Rainy night: thick low clouds lit orange-grey by the city lights, visible streaks of rain falling in front of the lights, mist around the tower; the minarets and the clock tower lit in warm white and green, glowing halos in the rain.",
+ 'rain_night': NOMOON + "Rainy night: low heavy clouds faintly lit grey-orange by distant city light, visible streaks of falling rain, dark and moody.",
+ 'dust':       NOMOON + "Dusty hazy day in the Arabian desert: the sky veiled by fine sand haze, pale beige-orange, the sun's light diffused, low visibility at the horizon.",
+ 'fog':        NOMOON + "Foggy early morning: soft pale grey-blue mist veiling the sky, very low contrast, calm.",
 }
 os.makedirs('out', exist_ok=True)
 # which image models this key has
