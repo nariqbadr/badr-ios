@@ -190,7 +190,7 @@ struct Sky {
         case "dhuhr": return Sky(g: [h(0x173C66), h(0x2F6496), h(0x7FA9CF)], glow: [h(0xEBF0F5, 0.7), h(0xA0C8E6, 0)], ground: h(0x14283F), acc: h(0xBFE0F6), stars: 0, sil: h(0x102238),
                                  orb: .sun(x: 0.536, y: 64, core: 16, halo: 40, color: h(0xFFF8E1)))
         case "asr": return Sky(g: [h(0x2A2238), h(0x6B4E3A), h(0xC89254)], glow: [h(0xFFD696, 0.85), h(0xC88C50, 0)], ground: h(0x2A2118), acc: h(0xF2C98A), stars: 0, sil: h(0x21190F),
-                               orb: .sun(x: 0.743, y: 124, core: 15, halo: 36, color: h(0xFFE6B0)))
+                               orb: .sun(x: 0.6, y: 120, core: 15, halo: 36, color: h(0xFFE6B0)))
         case "maghrib": return Sky(g: [h(0x1A1430), h(0x4E2442), h(0xB4483C)], glow: [h(0xFF9A55), h(0xDC503C, 0.8), h(0x782846, 0)], ground: h(0x1F1322), acc: h(0xFFB37A), stars: 0.35, sil: h(0x170D18),
                                    orb: .sun(x: 0.838, y: 210, core: 30, halo: 58, color: h(0xFFD08A)))
         case "isha": return Sky(g: [h(0x05070F), h(0x0B1124), h(0x16203F)], glow: [h(0x5A6EB4, 0.55), h(0x283264, 0)], ground: h(0x0A0E1C), acc: h(0xC9D3F2), stars: 1, sil: h(0x060812),
