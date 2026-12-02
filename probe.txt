@@ -1,0 +1,18 @@
+master https://live.kwikmotion.com/ksaquranlive/ksaquran.smil/playlist_dvr.m3u8?hdnts=exp=1796211157~acl=/ksaquranlive/k
+media ksaquranpublish/ksaquran_source/hdntl=exp=1796297545~acl=%2fksaquranlive%2fksaquran.smil%2f*~data=hdntl~hmac=dbfca
+<HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access Denied</H1>
+ 
+You don't have permission to access "http&#58;&#47;&#47;live&#46;kwikmotion&#46;com&#47;ksaquranlive&#47;ksaquran&#46;smil&#47;playlist&#95;dvr&#46;m3u8&#63;" on this server.<P>
+Reference&#32;&#35;18&#46;917b3517&#46;1796211146&#46;c51d3b35
+<P>https&#58;&#47;&#47;errors&#46;edgesuite&#46;net&#47;18&#46;917b3517&#46;1796211146&#46;c51d3b35</P>
+</BODY>
+</HTML>
+segments: 0
+total seconds 0 hours 0.0
+first pdt [] last []
+#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=6852480,BANDWIDTH=6885688,FRAME-RATE=25,RESOLUTION=1920x1080,CODECS="avc1.640028,mp4a.40.2",CLOSED-CAPTIONS=NONE
+#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=1803782,BANDWIDTH=1857064,FRAME-RATE=25,RESOLUTION=854x480,CODECS="avc1.64001e,mp4a.40.2",CLOSED-CAPTIONS=NONE
+#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=1410234,BANDWIDTH=1452864,FRAME-RATE=25,RESOLUTION=640x360,CODECS="avc1.64001e,mp4a.40.2",CLOSED-CAPTIONS=NONE
