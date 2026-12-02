@@ -77,21 +77,25 @@ lshot() { timeout 30 adb exec-out screencap -p > /tmp/l.png && ffmpeg -v error -
 gox() { adb shell am force-stop $P; timeout 40 adb shell "am start -W -n $P/.MainActivity --ez shot true --es open '$1' $3" > /dev/null; sleep ${2:-14}; }
 dump() { timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
 has() { dump; grep -c "$1" /tmp/ui.xml; }
-# 2.10.160: the tajweed mushaf (colours, the switch, the legend), ar/en, zoomed, a light theme, off
+# 2.10.161: the real sky + weather on the home card (each sky, with a weather), the prayer widget's sky, tajweed again
 adb logcat -c; adb logcat -b crash -c
-setpref tajweed 1
-for lg in ar en; do setpref lang $lg
-  for p in 1 3 604; do gox "page/$p" 16; lshot "T-$lg-p$p"; done
+setpref lang ar
+for sw in "dawn 0,14" "sunrise 0,15" "day_clear 0,24" "day_cloudy 3,19" "afternoon 1,21" "sunset 0,18" "dusk 0,16" "night_clear 0,15" "night_clouds 2,16" "night_overcast 3,14" "rain 61,14" "rain_night 63,13" "fog 45,12"; do
+  set -- $sw; gox home 18 "--es sky $1 --es wx $2"; up 1; up 2; lshot "S-ar-$1"
 done
+gox home 18 "--es sky night_clear"; up 1; up 2; lshot "S-ar-night_clear-nowx"
+setpref lang en
+for sw in "afternoon 1,21" "night_clouds 2,16"; do set -- $sw; gox home 18 "--es sky $1 --es wx $2"; up 1; up 2; lshot "S-en-$1"; done
 setpref lang ar
-setpref mushafSize 1.6; gox "page/3" 16; lshot "T-ar-p3-zoom"; up 1; lshot "T-ar-p3-zoom2"; setpref mushafSize 1
-setpref theme marble; gox "page/3" 16; lshot "T-ar-p3-marble"; gox "page/604" 16; lshot "T-ar-p604-marble"; setpref theme dark
-setpref tajweed 0; gox "page/3" 16; lshot "T-ar-p3-off"
-tapText "التجويد"; sleep 3; lshot "T-ar-p3-tapped"
-timeout 30 adb exec-out screencap -p > shots/T-ar-p604-full.png || true
-setpref tajweed 1; gox "page/604" 16; timeout 30 adb exec-out screencap -p > shots/T-ar-p604-full.png
-# the prohibited-time sheet (as after a tap on the pill), Arabic and English
-for lg in ar en; do setpref lang $lg; gox home 18 "--es nahy asr --ez nahysheet true"; sleep 2; lshot "N-sheet-$lg"; done
-setpref lang ar
+# the widgets as drawn (the prayer widget, small and wide) in two skies
+for sw in "night_clear 0,15" "rain 61,14"; do
+  set -- $sw; adb shell rm -f /sdcard/Android/data/$P/files/wshot_*.png
+  gox wshots 22 "--es sky $1 --es wx $2"; lshot "W-$1"
+  adb pull /sdcard/Android/data/$P/files/wshot_0.png shots/W-$1-small.png >/dev/null 2>&1; adb pull /sdcard/Android/data/$P/files/wshot_1.png shots/W-$1-wide.png >/dev/null 2>&1
+done
+# tajweed (2.10.160) still right, and the prohibited-time sheet
+setpref tajweed 1; gox "page/3" 16; lshot "T-ar-p3"; setpref theme marble; gox "page/3" 16; lshot "T-ar-p3-marble"; setpref theme dark
+gox home 18 "--es nahy asr --ez nahysheet true"; sleep 2; lshot "N-sheet-ar"
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
+timeout 60 adb logcat -d | grep -E "BadrWidget|FATAL" | head -40 > shots/widget-log.txt || true
 log "crash lines: $(wc -l < shots/crash.txt)"
