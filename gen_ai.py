@@ -10,10 +10,17 @@ P = {
  'night_clouds': "Night sky with a thin crescent moon in the upper left, soft scattered clouds lit faintly by moonlight, stars visible between the clouds, deep blue-black, calm.",
 }
 os.makedirs('out', exist_ok=True)
+# which image models this key has
+try:
+    ms = [m['id'] for m in json.load(urllib.request.urlopen(urllib.request.Request('https://api.openai.com/v1/models', headers={'Authorization': 'Bearer ' + KEY}), timeout=60))['data']]
+    img = sorted(m for m in ms if 'image' in m or 'dall' in m); print('image models:', img)
+except Exception as e: img = []; print('models ERR', str(e)[:200])
+pref = [m for m in ['gpt-image-2', 'gpt-image-1.5', 'gpt-image-1', 'gpt-image-1-mini', 'dall-e-3'] if m in img] or [m for m in img if m.startswith('gpt-image')] or ['dall-e-3']
+MODEL = pref[0]; print('using', MODEL)
 only = os.environ.get('ONLY', '')
 for k, p in P.items():
     if only and k not in only.split(','): continue
-    body = json.dumps({'model': 'gpt-image-1', 'prompt': BASE + p, 'size': '1536x1024', 'quality': 'high', 'n': 1}).encode()
+    body = json.dumps({**({'model': MODEL, 'prompt': BASE + p, 'size': '1792x1024', 'quality': 'hd', 'response_format': 'b64_json'} if MODEL == 'dall-e-3' else {'model': MODEL, 'prompt': BASE + p, 'size': '1536x1024', 'quality': 'high', 'n': 1})}).encode()
     req = urllib.request.Request('https://api.openai.com/v1/images/generations', data=body, headers={'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json'})
     try:
         r = json.load(urllib.request.urlopen(req, timeout=300))
