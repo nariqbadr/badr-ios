@@ -77,22 +77,18 @@ lshot() { timeout 30 adb exec-out screencap -p > /tmp/l.png && ffmpeg -v error -
 gox() { adb shell am force-stop $P; timeout 40 adb shell "am start -W -n $P/.MainActivity --ez shot true --es open '$1' $3" > /dev/null; sleep ${2:-14}; }
 dump() { timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
 has() { dump; grep -c "$1" /tmp/ui.xml; }
-# 2.10.159: the prayer card in each prohibited time, and the imams page
+# 2.10.160: the tajweed mushaf (colours, the switch, the legend), ar/en, zoomed, a light theme, off
 adb logcat -c; adb logcat -b crash -c
+setpref tajweed 1
 for lg in ar en; do setpref lang $lg
-  for nh in fajr zenith asr none; do gox home 18 "--es nahy $nh"; up 1; up 2; lshot "N-$nh-$lg"; done
-  gox imams 16; lshot "N-imams-$lg"
+  for p in 1 3 604; do gox "page/$p" 16; lshot "T-$lg-p$p"; done
 done
 setpref lang ar
-gox home 18 "--es nahy asr"; up 1; up 2
-dump; B=$(python3 - <<'P2'
-import re
-x=open('/tmp/ui.xml',encoding='utf-8').read()
-for m in re.finditer(r'<node [^>]*>', x):
-    n=m.group(0)
-    if 'وقت نهي' in n:
-        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n); a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
-P2
-); log "pill at $B"; [ -n "$B" ] && adb shell input tap $B; sleep 3; lshot "N-sheet-ar"
+setpref mushafSize 1.6; gox "page/3" 16; lshot "T-ar-p3-zoom"; up 1; lshot "T-ar-p3-zoom2"; setpref mushafSize 1
+setpref theme marble; gox "page/3" 16; lshot "T-ar-p3-marble"; gox "page/604" 16; lshot "T-ar-p604-marble"; setpref theme dark
+setpref tajweed 0; gox "page/3" 16; lshot "T-ar-p3-off"
+tapText "التجويد"; sleep 3; lshot "T-ar-p3-tapped"
+timeout 30 adb exec-out screencap -p > shots/T-ar-p604-full.png || true
+setpref tajweed 1; gox "page/604" 16; timeout 30 adb exec-out screencap -p > shots/T-ar-p604-full.png
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 log "crash lines: $(wc -l < shots/crash.txt)"
