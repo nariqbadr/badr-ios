@@ -14,12 +14,13 @@ struct HomeView: View {
         let d = repo.data
         let s = d?.site
         let all = d?.sortedTracks ?? []
+        ScrollViewReader { sp in
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 banner(s)
                 if s?.liveOn == true && s?.live["showOnHome"].bool(true) == true { LiveStage().reveal() }
                 QuickHead()
-                if s?.sec("prayer") != false { PrayerBand().padding(.top, 12).reveal(0.05) }
+                if s?.sec("prayer") != false { PrayerBand().padding(.top, 12).reveal(0.05).id("prayerBand") }
                 QuickTiles()
                 ResumeCard(all: all)
                 if s?.sec("recitations") != false {
@@ -49,6 +50,9 @@ struct HomeView: View {
             }.padding(.bottom, 28)
         }
         .refreshable { await repo.refresh() }
+        // tests (BZ_NAHY): the prayer card in full view
+        .onAppear { if !PrayerBand.shotNahy.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { sp.scrollTo("prayerBand", anchor: .center) } } }
+        }
     }
 
     @ViewBuilder private func banner(_ s: Site?) -> some View {

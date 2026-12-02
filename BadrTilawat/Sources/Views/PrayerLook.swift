@@ -55,25 +55,37 @@ struct PrayerBand: View {
     @EnvironmentObject var prayers: Prayers
     private var ui: UIState { UIState.shared! }
     @Environment(\.pal) private var c
+    @State private var nahyInfo = false
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            let now = ctx.date, next = prayers.next()
+            // tests (BZ_NAHY=fajr|zenith|asr): the card as it is inside that prohibited time
+            let now = Self.shotNow(ctx.date, prayers)
             let today = prayers.forDay(now)
+            let next = now == ctx.date ? prayers.next() : (today.first { $0.key != "sunrise" && $0.time > now } ?? prayers.next())
             // after the night's prayer the line shows tomorrow (nothing of it has passed yet)
             let tomorrow = next.map { n in !today.contains { $0.time == n.time } } ?? false
             let list = tomorrow ? prayers.forDay(Calendar.current.date(byAdding: .day, value: 1, to: now)!) : today
             let sky = Sky.of(next?.key ?? "fajr")
+            let nahy = tomorrow ? nil : Nahy.at(today, now)
             VStack(spacing: 0) {
                 ZStack(alignment: .top) {
                     SkyBackdrop(sky: sky)
+                    // in a prohibited time the horizon warms
+                    if nahy != nil {
+                        RadialGradient(colors: [Color(hex: 0xFFFF8A48).opacity(0.30), .clear], center: .bottom, startRadius: 0, endRadius: 230)
+                            .blendMode(.screen).allowsHitTesting(false)
+                    }
                     VStack(alignment: .leading, spacing: 10) {
                         place
-                        if let n = next { hero(n, now: now, list: today, sky: sky) }
+                        if let n = next { hero(n, now: now, list: today, sky: sky, nahy: nahy) }
                     }.padding(.horizontal, 18).padding(.top, 14)
                 }
                 .frame(height: 212).clipped()
                 VStack(spacing: 14) {
-                    DayLine(list: list, next: next, pos: tomorrow ? -1 : Self.pos(today, now), acc: sky.acc, now: now)
+                    if let nh = nahy { nahyPill(nh) }
+                    DayLine(list: list, next: next, pos: tomorrow ? -1 : Self.pos(today, now), acc: sky.acc, now: now, glow: nahy?.span)
+                    Text(tr("لا يجوز تأخير الصلاة عن وقتها إلا لعذر شرعي")).font(F.plex(11.5)).foregroundStyle(PrayerSky.muted.opacity(0.85))
+                        .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8).frame(maxWidth: .infinity)
                     HStack(spacing: 8) { ForEach(prayers.extras(now)) { p in SkyExtra(p: p) } }
                 }
                 .padding(.horizontal, 12).padding(.top, 14).padding(.bottom, 14)
@@ -88,6 +100,22 @@ struct PrayerBand: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
         .id(prayers.rev)
+        .sheet(isPresented: $nahyInfo) { NahyInfo().presentationDetents([.medium]).modifier(SheetSkin()) }
+    }
+    /// «ⓘ وقت نهي» and when it lasts: a quiet pill (tap: what is and is not prohibited, on the Shafi'i school)
+    private func nahyPill(_ nh: Nahy) -> some View {
+        VStack(spacing: 6) {
+            Button { nahyInfo = true } label: {
+                HStack(spacing: 7) {
+                    SiteIcon(name: "info", size: 16, color: Color(hex: 0xFFF3DCC6))
+                    Text(tr("وقت نهي")).font(F.plex(14.5, .semibold)).foregroundStyle(Color(hex: 0xFFF3DCC6))
+                }
+                .padding(.horizontal, 16).padding(.vertical, 7)
+                .background(Capsule().fill(Color(hex: 0xFFFFBE8C).opacity(0.08)))
+                .overlay(Capsule().strokeBorder(Color(hex: 0xFFFFD6B4).opacity(0.3), lineWidth: 1))
+            }.buttonStyle(.plain)
+            Text(nh.text).font(F.plex(11.5)).foregroundStyle(PrayerSky.muted).lineLimit(1).minimumScaleFactor(0.75)
+        }.frame(maxWidth: .infinity)
     }
     private var place: some View {
         Button { ui.sheet = .prayer } label: {
@@ -98,7 +126,7 @@ struct PrayerBand: View {
             }.padding(.vertical, 2)
         }.buttonStyle(.plain)
     }
-    private func hero(_ n: PrayerTime, now: Date, list: [PrayerTime], sky: Sky) -> some View {
+    private func hero(_ n: PrayerTime, now: Date, list: [PrayerTime], sky: Sky, nahy: Nahy?) -> some View {
         let left = max(0, Int(n.time.timeIntervalSince(now)))
         return HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 0) {
@@ -111,7 +139,20 @@ struct PrayerBand: View {
                 }
             }
             Spacer(minLength: 8)
-            CountRing(left: left, prog: Self.prog(n, now: now, list: list, prayers: prayers), acc: sky.acc)
+            // the ring says what it counts to when the prohibited time ends with the next prayer («باقٍ على المغرب»)
+            CountRing(left: left, prog: Self.prog(n, now: now, list: list, prayers: prayers), acc: sky.acc,
+                      label: nahy.map { abs($0.to.timeIntervalSince(n.time)) < 60 } == true ? tr("باقٍ على {0}", prayerLabel(n)) : tr("متبقٍ"))
+        }
+    }
+    static let shotNahy = ProcessInfo.processInfo.environment["BZ_NAHY"] ?? ""
+    @MainActor static func shotNow(_ real: Date, _ pr: Prayers) -> Date {
+        guard !shotNahy.isEmpty else { return real }
+        let l = pr.forDay(real); func t(_ k: String) -> Date? { l.first { $0.key == k }?.time }
+        switch shotNahy {
+        case "fajr": return t("fajr")?.addingTimeInterval(600) ?? real
+        case "zenith": return t("dhuhr")?.addingTimeInterval(-180) ?? real
+        case "asr": return t("asr")?.addingTimeInterval(3000) ?? real
+        default: return real
         }
     }
     /// Where the day is now on the six times: 2.5 = halfway between the second and the third (-1: before the first).
@@ -133,6 +174,7 @@ struct PrayerBand: View {
 /// The ring with the time left to the next prayer: it fills as the wait goes.
 struct CountRing: View {
     let left: Int, prog: Double, acc: Color
+    var label = tr("متبقٍ")
     @Environment(\.layoutDirection) private var dir
     var body: some View {
         ZStack {
@@ -141,7 +183,7 @@ struct CountRing: View {
             Circle().trim(from: 0, to: prog).stroke(acc, style: StrokeStyle(lineWidth: 3.2, lineCap: .round))
                 .rotationEffect(.degrees(-90)).scaleEffect(x: dir == .rightToLeft ? -1 : 1, y: 1)
             VStack(spacing: 0) {
-                Text(tr("متبقٍ")).font(F.plex(10.5, .semibold)).foregroundStyle(PrayerSky.muted)
+                Text(label).font(F.plex(10.5, .semibold)).foregroundStyle(PrayerSky.muted).lineLimit(1).minimumScaleFactor(0.7)
                 Text(hms(left)).font(F.amiri(22, bold: true)).foregroundStyle(PrayerSky.light).monospacedDigit()
                     .environment(\.layoutDirection, .leftToRight).minimumScaleFactor(0.7).lineLimit(1)
             }.padding(.horizontal, 8)
@@ -154,11 +196,20 @@ struct CountRing: View {
 /// The day's six times on one line: the passed ones faded, the next one lit, and a dot where the day is now.
 struct DayLine: View {
     let list: [PrayerTime], next: PrayerTime?, pos: Double, acc: Color, now: Date
+    /// the prohibited time on the line (in its own positions, as pos), lit softly
+    var glow: ClosedRange<Double>? = nil
     var body: some View {
         GeometryReader { g in
             let col = g.size.width / CGFloat(max(1, list.count))
             ZStack(alignment: .topLeading) {
                 Capsule().fill(Color.white.opacity(0.12)).frame(width: col * CGFloat(list.count - 1), height: 2).padding(.leading, col / 2).padding(.top, 26)
+                if let gl = glow {
+                    let w = max(8, col * CGFloat(gl.upperBound - gl.lowerBound))
+                    Capsule().fill(Color(hex: 0xFFFF8C46).opacity(0.55)).frame(width: w, height: 9).blur(radius: 5)
+                        .padding(.leading, col / 2 + col * CGFloat(gl.lowerBound)).padding(.top, 22.5)
+                    Capsule().fill(Color(hex: 0xFFFFB27A)).frame(width: w, height: 2)
+                        .padding(.leading, col / 2 + col * CGFloat(gl.lowerBound)).padding(.top, 26)
+                }
                 if pos > 0 {
                     Capsule().fill(acc.opacity(0.85))
                         .frame(width: col * CGFloat(pos), height: 2).padding(.leading, col / 2).padding(.top, 26)
@@ -192,6 +243,57 @@ struct DayLine: View {
             Text(clock(p.time)).font(F.amiri(16, bold: true)).foregroundStyle(on ? PrayerSky.light : PrayerSky.soft.opacity(0.9)).lineLimit(1).minimumScaleFactor(0.7).padding(.top, 2)
         }
         .opacity(past ? 0.55 : 1)
+    }
+}
+
+/// A time in which voluntary prayer is prohibited (makruh on the Shafi'i school): after Fajr until the sun has risen a
+/// spear's length (about a quarter of an hour after sunrise), at the zenith until it passes (a few minutes before Dhuhr;
+/// not on Friday), and after Asr until sunset.
+struct Nahy {
+    let kind: String, to: Date, span: ClosedRange<Double>
+    var text: String {
+        switch kind {
+        case "fajr": return tr("من بعد الفجر حتى ترتفع الشمس")
+        case "zenith": return tr("وقت الاستواء حتى تزول الشمس")
+        default: return tr("من بعد العصر حتى غروب الشمس")
+        }
+    }
+    /// list: the day's six times (fajr, sunrise, dhuhr, asr, maghrib, isha)
+    static func at(_ list: [PrayerTime], _ now: Date) -> Nahy? {
+        func t(_ k: String) -> Date? { list.first { $0.key == k }?.time }
+        func i(_ k: String) -> Double { Double(list.firstIndex { $0.key == k } ?? 0) }
+        guard let fajr = t("fajr"), let sunrise = t("sunrise"), let dhuhr = t("dhuhr"), let asr = t("asr"), let maghrib = t("maghrib") else { return nil }
+        let risen = sunrise.addingTimeInterval(15 * 60), zenith = dhuhr.addingTimeInterval(-7 * 60)
+        if now >= fajr && now < risen {
+            let past = risen.timeIntervalSince(sunrise) / max(60, dhuhr.timeIntervalSince(sunrise))
+            return Nahy(kind: "fajr", to: now < sunrise ? sunrise : risen, span: i("fajr")...(i("sunrise") + past))
+        }
+        if now >= zenith && now < dhuhr && !Friday.isFriday(now) {
+            let w = 7 * 60 / max(60, dhuhr.timeIntervalSince(sunrise))
+            return Nahy(kind: "zenith", to: dhuhr, span: (i("dhuhr") - w)...i("dhuhr"))
+        }
+        if now >= asr && now < maghrib { return Nahy(kind: "asr", to: maghrib, span: i("asr")...i("maghrib")) }
+        return nil
+    }
+}
+
+/// What a prohibited time means, on the Shafi'i school (the sheikh's): what is disliked in it, and what may be prayed.
+struct NahyInfo: View {
+    @Environment(\.pal) private var c
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(tr("وقت نهي")).font(F.amiri(24, bold: true)).foregroundStyle(c.text)
+                Text(tr("تُكره في هذا الوقت صلاة النافلة التي لا سبب لها، على المذهب الشافعي.")).font(F.plex(14.5)).foregroundStyle(c.text)
+                Text(tr("ويجوز فيه قضاء الفائتة، وما له سبب كتحية المسجد وسنة الوضوء وصلاة الجنازة.")).font(F.plex(14.5)).foregroundStyle(c.muted)
+                Text(tr("ولا نهي في حرم مكة، ولا عند الاستواء يوم الجمعة.")).font(F.plex(14.5)).foregroundStyle(c.muted)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("• " + tr("من بعد الفجر حتى ترتفع الشمس")); Text("• " + tr("وقت الاستواء حتى تزول الشمس")); Text("• " + tr("من بعد العصر حتى غروب الشمس"))
+                }.font(F.plex(13.5)).foregroundStyle(c.muted)
+                Text(tr("لا يجوز تأخير الصلاة عن وقتها إلا لعذر شرعي")).font(F.plex(13.5, .semibold)).foregroundStyle(c.gold).padding(.top, 4)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).padding(22).padding(.top, 14)
+        }
     }
 }
 
