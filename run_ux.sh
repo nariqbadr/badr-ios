@@ -77,12 +77,14 @@ lshot() { timeout 30 adb exec-out screencap -p > /tmp/l.png && ffmpeg -v error -
 gox() { adb shell am force-stop $P; timeout 40 adb shell "am start -W -n $P/.MainActivity --ez shot true --es open '$1' $3" > /dev/null; sleep ${2:-14}; }
 dump() { timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
 has() { dump; grep -c "$1" /tmp/ui.xml; }
-# 2.10.157: the swipe on the live card (left, then back right); the eye hides the strip; the medal in silver
+# 2.10.157: the swipe on the live card, both ways, several times
 setpref liveMosque mk; setpref lang ar; setpref liveBarHidden ""
-gox home 30; lshot "S-ar-before"
-adb shell input swipe 950 560 100 560 250; sleep 1; lshot "S-ar-mid"; sleep 5; lshot "S-ar-after"
-adb shell input swipe 100 560 950 560 250; sleep 6; lshot "S-ar-back"
-setpref liveBarHidden 1; gox home 22; lshot "S-ar-eye-hidden"; setpref liveBarHidden ""
-setpref theme silver; gox home 22; lshot "S-ar-silver"; setpref theme dark
+gox home 30; lshot "W-0"
+adb shell input swipe 900 430 150 430 250; sleep 5; lshot "W-1-left"
+adb shell input swipe 900 430 150 430 250; sleep 5; lshot "W-2-left"
+adb shell input swipe 150 430 900 430 250; sleep 5; lshot "W-3-right"
+adb shell input swipe 950 560 100 560 250; sleep 5; lshot "W-4-left-low"
+setpref lang en; gox home 25; lshot "W-5-en"
+adb shell input swipe 900 430 150 430 250; sleep 5; lshot "W-6-en-left"
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 log "crash lines: $(wc -l < shots/crash.txt)"
