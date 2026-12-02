@@ -654,6 +654,8 @@ struct LiveStage: View {
     @State private var drag: CGFloat = 0
     @State private var axis = 0          // a drag's direction, decided once: 1 across (turns the mosque), 2 down (the page scrolls)
     @State private var width: CGFloat = 360
+    /// the glass strip (the prayer, the imam, the countdown) hidden by the eye button: only the stream shows
+    @AppStorage("liveBarHidden") private var barHidden = false
     @StateObject private var ctl = LiveCtl()
     @ObservedObject private var net = Net.shared
     @EnvironmentObject private var audio: AudioPlayer
@@ -669,7 +671,7 @@ struct LiveStage: View {
             VStack(spacing: 0) {
                 top(auto: auto)
                 Spacer(minLength: 0)
-                HaramBar(mosque: mosque, showCount: l?["showPrayer"].bool(true) != false).id(mosque).transition(.opacity)
+                if !barHidden { HaramBar(mosque: mosque, showCount: l?["showPrayer"].bool(true) != false).id(mosque).transition(.opacity.combined(with: .move(edge: .bottom))) }
             }.padding(8)
         }
         .aspectRatio(16 / 9, contentMode: .fit)
@@ -758,6 +760,9 @@ struct LiveStage: View {
             }
             .padding(3).background(Capsule().fill(Color.black.opacity(0.42))).overlay(Capsule().stroke(Color.white.opacity(0.13)))
             Spacer(minLength: 4)
+            glass(barHidden ? "eye" : "eye-off", barHidden ? tr("إظهار تفاصيل الصلاة") : tr("إخفاء تفاصيل الصلاة")) {
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { barHidden.toggle() }
+            }
             if auto {
                 glass(sound ? "volume" : "mute", sound ? tr("كتم الصوت") : tr("تشغيل الصوت")) {
                     sound.toggle()
