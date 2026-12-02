@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""After a prayer is recorded and cut (out/report.json, out/prayer.mp4): publish it.
+  1. guard: the iqama was heard and at least one rak'ah has a surah recognised (≥ 6 words of its ayahs) — else stop
+  2. copies: 480p, the audio (m4a), a poster frame
+  3. storage: archive.org when IA_ACCESS_KEY/IA_SECRET_KEY exist (1080p + 480p + audio + poster, one item per prayer);
+     YouTube when YT_CLIENT_ID/YT_CLIENT_SECRET/YT_REFRESH_TOKEN exist (YouTube's video wins; the archive item stays as a
+     copy and gives the audio). Neither → nothing is published (the results stay on the branch).
+  4. the site: POST to SITE/wp-admin/admin-ajax.php?action=bz_rec&do=publish with X-BZ-Key (secret BZ_REC_KEY); when
+     the audio has no address elsewhere it is sent to the site in pieces first.
+Secrets never printed."""
+import json, os, subprocess, sys, time, urllib.request, urllib.parse, datetime as dt
+sys.path.insert(0, os.path.dirname(__file__))
+import state
+
+OUT = os.environ.get('OUT', 'out')
+SITE = os.environ.get('SITE_URL', 'https://bawazirquran.com').rstrip('/')
+MOSQUE, PRAYER = os.environ['MOSQUE'], os.environ['PRAYER']
+DATE = os.environ.get('PDATE') or dt.datetime.now(dt.timezone(dt.timedelta(hours=3))).date().isoformat()
+KEY = f'{MOSQUE}-{DATE}-{PRAYER}'
+PNAME = {'fajr': 'الفجر', 'maghrib': 'المغرب', 'isha': 'العشاء', 'dhuhr': 'الظهر', 'asr': 'العصر'}
+MNAME = {'mk': 'المسجد الحرام', 'md': 'المسجد النبوي'}
+ORD = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة']
+YT_DAY_MAX = 6
+
+def log(*a): print(time.strftime('%H:%M:%S'), *a, flush=True)
+def http(url, data=None, headers=None, method=None, timeout=120):
+    req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+    with urllib.request.urlopen(req, timeout=timeout) as r: return r.status, r.read(), r.headers
+def sh(*a): subprocess.run(a, check=True)
+
+def surah_names():
+    try: return [s['name'].replace('سُورَةُ ', '').replace('سورة ', '') for s in json.loads(http('https://api.alquran.cloud/v1/meta')[1])['data']['surahs']['references']]
+    except Exception: return []
+
+def imam_key():
+    """the week's imam for this prayer from the site (a day's change first)"""
+    try:
+        d = json.loads(http(f'{SITE}/wp-admin/admin-ajax.php?action=bz&do=data', timeout=60)[1]); im = d['site']['live']['imams']
+        for o in im.get('overrides') or []:
+            if o.get('mosque') == MOSQUE and o.get('date') == DATE and o.get('prayer') == PRAYER and o.get('imam'): return o['imam']
+        w = im.get(MOSQUE) or {}
+        if w.get('from', '') <= DATE <= w.get('to', ''): return ((w.get('slots') or {}).get(PRAYER) or {}).get('imam', '')
+    except Exception as e: log('imam lookup failed:', str(e)[:120])
+    return ''
+
+def hijri():
+    try:
+        d = dt.date.fromisoformat(DATE); h = json.loads(http(f'https://api.aladhan.com/v1/gToH/{d.strftime("%d-%m-%Y")}')[1])['data']['hijri']
+        return f"{h['day']} {h['month']['ar']} {h['year']}"
+    except Exception: return ''
+
+def main():
+    rep = json.load(open(f'{OUT}/report.json'))
+    rk = [r for r in rep.get('rakahs', []) if r.get('surah') and (r.get('matched') or 0) >= 6]
+    if not rep.get('iqama_at_s') or not rk or not os.path.exists(f'{OUT}/prayer.mp4'):
+        log('not published: iqama', bool(rep.get('iqama_at_s')), 'rakahs with a surah', len(rk)); return 0
+    st = state.load()
+    if KEY in st['published']: log('already published', KEY); return 0
+    names = surah_names(); sn = []
+    for r in rk:
+        n = names[r['surah'] - 1] if len(names) >= r['surah'] else ''
+        if n and n not in sn: sn.append(n)
+    ik = imam_key(); hj = hijri()
+    dur = round(sum(r['end'] - max(0, r['start']) for r in rep['rakahs'])) if rep.get('rakahs') else 0
+    # copies
+    sh('ffmpeg', '-loglevel', 'error', '-y', '-i', f'{OUT}/prayer.mp4', '-vf', 'scale=-2:480', '-c:v', 'libx264', '-crf', '27', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', f'{OUT}/prayer-480.mp4')
+    sh('ffmpeg', '-loglevel', 'error', '-y', '-i', f'{OUT}/prayer.mp4', '-vn', '-ac', '1', '-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', f'{OUT}/prayer.m4a')
+    sh('ffmpeg', '-loglevel', 'error', '-y', '-ss', '20', '-i', f'{OUT}/prayer.mp4', '-frames:v', '1', '-vf', 'scale=1280:-2', '-q:v', '3', f'{OUT}/poster.jpg')
+    title = f"صلاة {PNAME[PRAYER]} من {MNAME[MOSQUE]}" + (f" — {'، '.join(sn)}" if sn else '') + f" · {DATE}"
+    chap = []; t0 = 0.0
+    for r in rep['rakahs']:
+        s = names[r['surah'] - 1] if r.get('surah') and len(names) >= r['surah'] else ''
+        mm, ss = divmod(int(t0), 60)
+        chap.append(f"{mm}:{ss:02d} الركعة {ORD[min(3, r['rakah'] - 1)]}" + (f": سورة {s} ({r['from']}–{r['to']})" if s else ''))
+        t0 += r['end'] - max(0, r['start'])
+    desc = f"صلاة {PNAME[PRAYER]} من {MNAME[MOSQUE]} — {hj} الموافق {DATE}\n\n" + '\n'.join(chap) + "\n\nمن تطبيق «بدر التلاوات» — bawazirquran.com"
+    media = {'video_size': os.path.getsize(f'{OUT}/prayer.mp4')}
+    # archive.org
+    if os.environ.get('IA_ACCESS_KEY') and os.environ.get('IA_SECRET_KEY'):
+        try:
+            from internetarchive import upload
+            ident = f'badr-haram-{MOSQUE}-{PRAYER}-{DATE.replace("-", "")}'
+            files = {'prayer.mp4': f'{OUT}/prayer.mp4', 'prayer-480.mp4': f'{OUT}/prayer-480.mp4', 'prayer.m4a': f'{OUT}/prayer.m4a', 'poster.jpg': f'{OUT}/poster.jpg'}
+            meta = {'mediatype': 'movies', 'collection': 'opensource_movies', 'title': title, 'description': desc.replace('\n', '<br>'), 'language': 'ara',
+                    'subject': ['Quran', 'Salah', 'Makkah' if MOSQUE == 'mk' else 'Madinah', 'القرآن الكريم', 'صلوات الحرمين'], 'date': DATE, 'creator': MNAME[MOSQUE]}
+            rs = upload(ident, files=files, metadata=meta, access_key=os.environ['IA_ACCESS_KEY'], secret_key=os.environ['IA_SECRET_KEY'], retries=8, retries_sleep=20, verbose=False)
+            if all(r.status_code == 200 for r in rs):
+                base = f'https://archive.org/download/{ident}/'
+                media.update(video_url=base + 'prayer.mp4', video_480_url=base + 'prayer-480.mp4', audio_url=base + 'prayer.m4a', poster_url=base + 'poster.jpg')
+                log('archive.org ok', ident)
+            else: log('archive.org: some files failed', [r.status_code for r in rs])
+        except Exception as e: log('archive.org failed:', str(e)[:200])
+    else: log('archive.org: no IA_ACCESS_KEY/IA_SECRET_KEY — skipped')
+    # YouTube
+    if all(os.environ.get(k) for k in ('YT_CLIENT_ID', 'YT_CLIENT_SECRET', 'YT_REFRESH_TOKEN')):
+        if st['yt_uploads'].get(DATE, 0) >= YT_DAY_MAX: log('YouTube: the day quota is used —', YT_DAY_MAX)
+        else:
+            try:
+                yid = youtube(title, desc, st); media['youtube_id'] = yid
+                state.update(lambda s: s['yt_uploads'].__setitem__(DATE, s['yt_uploads'].get(DATE, 0) + 1), f'yt upload {KEY}')
+            except Exception as e: log('YouTube failed:', str(e)[:300])
+    else: log('YouTube: no YT_* secrets — skipped')
+    if not (media.get('video_url') or media.get('youtube_id')) and os.environ.get('PUBLISH_AUDIO_ONLY') != '1':
+        log('nothing stored (no archive.org / YouTube) — not published on the site'); return 0
+    # the site
+    body = {'mosque': MOSQUE, 'prayer': PRAYER, 'date': DATE, 'hijri': hj, 'imam_key': ik, 'duration': dur,
+            'rakahs': [{'n': r['rakah'], 'surah': r.get('surah') or 0, 'from': r.get('from') or 0, 'to': r.get('to') or 0, 'at': r.get('at_in_video', 0)} for r in rep['rakahs']], **media}
+    rk_key = os.environ.get('BZ_REC_KEY', '')
+    if not rk_key: log('BZ_REC_KEY missing — the site is not told'); return 0
+    H = {'X-BZ-Key': rk_key}
+    if not body.get('audio_url'):
+        up = KEY.replace('_', '-') + '-' + str(int(time.time())); data = open(f'{OUT}/prayer.m4a', 'rb').read()
+        for i in range(0, len(data), 1500000):
+            http(f'{SITE}/wp-admin/admin-ajax.php?action=bz_rec&do=chunk', data[i:i + 1500000], {**H, 'Content-Type': 'application/octet-stream', 'X-Upload-Id': up, 'X-Part': str(i // 1500000)}, 'POST')
+        body['upload_id'] = up
+    for i in range(4):
+        try:
+            s, b, _ = http(f'{SITE}/wp-admin/admin-ajax.php?action=bz_rec&do=publish', json.dumps(body).encode(), {**H, 'Content-Type': 'application/json'}, 'POST')
+            res = json.loads(b); log('site:', s, res.get('id'), res.get('created')); break
+        except Exception as e: log('site attempt failed:', str(e)[:150]); time.sleep(15 * (i + 1))
+    else: return 1
+    json.dump({'key': KEY, 'site': res, **{k: v for k, v in media.items() if k != 'video_size'}}, open(f'{OUT}/publish.json', 'w'), ensure_ascii=False, indent=1)
+    state.update(lambda s: s['published'].__setitem__(KEY, {'at': dt.datetime.now(dt.timezone.utc).isoformat(), 'site': res.get('id'), 'yt': media.get('youtube_id', ''), 'ia': media.get('video_url', '')}), f'published {KEY}')
+    return 0
+
+def youtube(title, desc, st):
+    tok = json.loads(http('https://oauth2.googleapis.com/token', urllib.parse.urlencode({'client_id': os.environ['YT_CLIENT_ID'], 'client_secret': os.environ['YT_CLIENT_SECRET'],
+        'refresh_token': os.environ['YT_REFRESH_TOKEN'], 'grant_type': 'refresh_token'}).encode(), {'Content-Type': 'application/x-www-form-urlencoded'}, 'POST')[1])['access_token']
+    A = {'Authorization': 'Bearer ' + tok}
+    meta = {'snippet': {'title': title[:100], 'description': desc[:4900], 'categoryId': '27', 'defaultLanguage': 'ar', 'defaultAudioLanguage': 'ar',
+                        'tags': ['القرآن الكريم', 'صلوات الحرمين', MNAME[MOSQUE], 'صلاة ' + PNAME[PRAYER]]},
+            'status': {'privacyStatus': 'public', 'selfDeclaredMadeForKids': False, 'embeddable': True}}
+    s, _, h = http('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', json.dumps(meta).encode(),
+                   {**A, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'video/mp4', 'X-Upload-Content-Length': str(os.path.getsize(f'{OUT}/prayer.mp4'))}, 'POST')
+    loc = h['Location']
+    s, b, _ = http(loc, open(f'{OUT}/prayer.mp4', 'rb').read(), {**A, 'Content-Type': 'video/mp4'}, 'PUT', timeout=1800)
+    v = json.loads(b); yid = v['id']; log('YouTube ok', yid, 'privacy', v.get('status', {}).get('privacyStatus'))
+    # the mosque's playlist (made once, remembered in the state)
+    try:
+        pl = st['playlists'].get(MOSQUE)
+        if not pl:
+            pj = {'snippet': {'title': f'صلوات {MNAME[MOSQUE]}', 'description': f'الصلوات الجهرية من {MNAME[MOSQUE]} — بدر التلاوات', 'defaultLanguage': 'ar'}, 'status': {'privacyStatus': 'public'}}
+            pl = json.loads(http('https://www.googleapis.com/youtube/v3/playlists?part=snippet,status', json.dumps(pj).encode(), {**A, 'Content-Type': 'application/json'}, 'POST')[1])['id']
+            state.update(lambda s: s['playlists'].__setitem__(MOSQUE, pl), f'playlist {MOSQUE}')
+        http('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet', json.dumps({'snippet': {'playlistId': pl, 'position': 0, 'resourceId': {'kind': 'youtube#video', 'videoId': yid}}}).encode(), {**A, 'Content-Type': 'application/json'}, 'POST')
+    except Exception as e: log('playlist failed:', str(e)[:150])
+    return yid
+
+if __name__ == '__main__': sys.exit(main())
