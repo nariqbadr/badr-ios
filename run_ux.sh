@@ -77,16 +77,11 @@ lshot() { timeout 30 adb exec-out screencap -p > /tmp/l.png && ffmpeg -v error -
 gox() { adb shell am force-stop $P; timeout 40 adb shell "am start -W -n $P/.MainActivity --ez shot true --es open '$1' $3" > /dev/null; sleep ${2:-14}; }
 dump() { timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
 has() { dump; grep -c "$1" /tmp/ui.xml; }
-# 2.10.156: the new home (the live card with the imam in gold, the dates, the sky prayer card), a swipe to the other mosque; the live page
-setpref liveMosque mk
-for lg in ar en ur; do
-  setpref lang $lg
-  gox home 22; lshot "H-$lg-home"; up; lshot "H-$lg-home2"
-done
-setpref lang ar
-gox home 22; adb shell input swipe 950 520 120 520 350; sleep 5; lshot "H-ar-swiped"
-setpref liveMosque md; gox home 22; lshot "H-ar-md"; setpref liveMosque mk
-gox live 20; lshot "L-ar-live"; up; lshot "L-ar-live2"; up; lshot "L-ar-live3"
-gox live 6 "--ez radioplay true"; sleep 12; up; lshot "L-ar-radio"
+# 2.10.156: the swipe on the live card turns to the other mosque (left, then back right)
+setpref liveMosque mk; setpref lang ar
+gox home 30; lshot "S-ar-before"
+adb shell input swipe 950 560 100 560 300; sleep 1; lshot "S-ar-mid"; sleep 5; lshot "S-ar-after"
+adb shell input swipe 100 560 950 560 300; sleep 6; lshot "S-ar-back"
+gox home 20; lshot "S-ar-home-again"
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 log "crash lines: $(wc -l < shots/crash.txt)"
