@@ -549,11 +549,9 @@ struct MushafPage: View {
                 let rowH = open ? geo.size.height / 9 : geo.size.height / 15
                 let font = min(byW, rowH / 1.75) * size
                 if size > 1.01 {
-                    // magnified: the printed page drawn `size` times bigger (every line whole and justified as printed),
-                    // moved with one finger inside its frame; the ayah being read is brought into sight by itself
-                    ZoomedPage(size: size, view: geo.size, hi: hi, onFlip: onFlip) {
-                        printed(lines, widths, widest, font, open, geo.size.width * size).frame(width: geo.size.width * size, height: geo.size.height * size)
-                    }
+                    // magnified: the page's words laid again in lines that fit the bigger letters, every line edge to edge
+                    // (letters stretched a little), the page scrolls up and down only — nothing is cut off at the sides
+                    flowed(lines, font, geo.size.width)
                 } else {
                     printed(lines, widths, widest, font, open, geo.size.width)
                 }
@@ -565,6 +563,81 @@ struct MushafPage: View {
         .padding(.horizontal, 30).padding(.top, 30).padding(.bottom, 22)
         .background(MushafLook.paper(c, radius: bare ? 0 : 6))
         .overlay(GoldFrame())
+    }
+    /// A magnified page: the words of each passage (between the surah titles) broken into lines that fit `w`, each line
+    /// justified edge to edge with its letters stretched a little (up to 35%) before the rest is shared between its words;
+    /// the last, shorter line of a passage starts at the right. The ayah being read is brought into sight by itself.
+    @ViewBuilder private func flowed(_ lines: [MushafData.Line], _ font: CGFloat, _ w: CGFloat) -> some View {
+        let blocks = MushafPage.flowBlocks(lines, tokens, font, w)
+        ScrollViewReader { sp in
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: font * 0.55) {
+                    ForEach(Array(blocks.enumerated()), id: \.offset) { _, b in
+                        switch b {
+                        case .title(let s): title(s, font)
+                        case .basmala: Text(MushafData.basmala).font(.custom(MushafData.font, size: font)).foregroundStyle(c.text).frame(maxWidth: .infinity)
+                        case .line(let toks, let sx, let last):
+                            HStack(spacing: last ? font * 0.3 : 0) {
+                                ForEach(Array(toks.enumerated()), id: \.offset) { k, t in
+                                    word(t, font)
+                                    if !last && k < toks.count - 1 { Spacer(minLength: font * 0.12) }
+                                }
+                            }
+                            .backgroundPreferenceValue(HiWords.self) { a in hiBand(a, font) }
+                            .frame(width: last ? nil : w / sx, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
+                            .scaleEffect(x: sx, y: 1, anchor: .center)
+                        }
+                    }
+                }
+                .padding(.vertical, 6)
+                // where to scroll for the ayah being read: a mark as wide as the page at the height of its first words
+                // (scrolled to the word itself, the pages — a sideways scroll of their own — slid toward the page before)
+                .backgroundPreferenceValue(HiWords.self) { a in
+                    GeometryReader { geo in
+                        let top = a.map { geo[$0].minY }.min()
+                        Color.clear.frame(width: geo.size.width, height: 1).offset(y: top ?? 0).id(top == nil ? "nohi\(pg)" : "hi\(pg)")
+                    }
+                }
+            }
+            .onChange(of: hi) { g in follow(sp, g) }
+            .onAppear { follow(sp, hi, delay: 0.35) }
+        }
+    }
+    enum FlowBlock { case title(Int), basmala, line([Tok], CGFloat, Bool) }
+    nonisolated(unsafe) private static var tcache: [String: CGFloat] = [:]
+    static func textW(_ t: String, _ size: CGFloat) -> CGFloat {
+        if let w = tcache[t] { return w * size / 100 }
+        let f = UIFont(name: MushafData.font, size: 100) ?? .systemFont(ofSize: 100)
+        let w = (t as NSString).size(withAttributes: [.font: f]).width
+        tcache[t] = w; return w * size / 100
+    }
+    static func flowBlocks(_ lines: [MushafData.Line], _ tokens: ([MushafData.Seg]) -> [Tok], _ font: CGFloat, _ w: CGFloat) -> [FlowBlock] {
+        var out: [FlowBlock] = [], words: [Tok] = []
+        let sp = textW(" ", font) * 1.1, room = w * 0.985
+        func flush() {
+            guard !words.isEmpty else { return }
+            var line: [Tok] = [], sum: CGFloat = 0
+            func emit(_ end: Bool) {
+                let nat = sum + sp * CGFloat(max(0, line.count - 1))
+                let last = end && nat < w * 0.82
+                out.append(.line(line, last ? 1 : max(1, min(1.35, room / max(1, nat))), last)); line = []; sum = 0
+            }
+            for t in words {
+                let tw = textW(t.w, font)
+                if !line.isEmpty && sum + sp * CGFloat(line.count) + tw > room { emit(false) }
+                line.append(t); sum += tw
+            }
+            emit(true); words = []
+        }
+        for l in lines {
+            switch l {
+            case .title(let s): flush(); out.append(.title(s))
+            case .basmala: flush(); out.append(.basmala)
+            case .words(let segs): words += tokens(segs)
+            }
+        }
+        flush()
+        return out
     }
     /// the page's 15 lines as printed: each line justified edge to edge (short lines centred)
     @ViewBuilder private func printed(_ lines: [MushafData.Line], _ widths: [CGFloat], _ widest: CGFloat, _ font: CGFloat, _ open: Bool, _ lineW: CGFloat) -> some View {
