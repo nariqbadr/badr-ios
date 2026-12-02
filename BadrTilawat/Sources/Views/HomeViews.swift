@@ -749,7 +749,7 @@ struct LiveStage: View {
                     Button { if !on { turn(k == "md" ? 1 : -1, max(width - 8, 1)) } } label: {
                         HStack(spacing: 6) {
                             if on { Circle().fill(Color(hex: 0xFFE5484D)).frame(width: 6, height: 6).opacity(pulse ? 1 : 0.4) }
-                            Text(Haram.mosque(k).short).font(F.plex(11.5, .semibold)).lineLimit(1)
+                            Text(L.rtl ? Haram.mosque(k).short : (k == "md" ? tr("المدينة") : tr("مكة"))).font(F.plex(11.5, .semibold)).lineLimit(1)  // left-to-right: the short names, so the eye, sound and pause fit beside them
                         }
                         .foregroundStyle(on ? Color(hex: 0xFF17140F) : .white.opacity(0.65))
                         .padding(.horizontal, 11).padding(.vertical, 5)
