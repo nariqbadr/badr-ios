@@ -96,6 +96,7 @@ struct MushafView: View {
     @State private var followG = 0
     @State private var lastFollow = 0
     @State private var turnAt = Date.distantPast   // when the mushaf's recitation last moved to a new ayah
+    @State private var full = false                 // «ملء الشاشة»: only the pages, the bars hidden
 
     private var rv: String {
         let opts = ayah.options(1, 1).map(\.value)
@@ -117,6 +118,10 @@ struct MushafView: View {
             // the simulator's screenshots (BZ_HI="page:ayah index on that page:size"): an ayah lit as while reading along
             if let v = ProcessInfo.processInfo.environment["BZ_HI"]?.split(separator: ":").compactMap({ Double($0) }), v.count == 3 {
                 size = v[2]; page = Int(v[0]); try? await Task.sleep(nanoseconds: 1_500_000_000); followG = MushafData.firstG(Int(v[0])) + Int(v[1])
+            }
+            // the simulator's pictures of «ملء الشاشة» (BZ_MFULL="page:size")
+            if let v = ProcessInfo.processInfo.environment["BZ_MFULL"]?.split(separator: ":").compactMap({ Double($0) }), v.count == 2 {
+                size = v[1]; page = Int(v[0]); try? await Task.sleep(nanoseconds: 1_200_000_000); full = true
             }
             // the simulator's test of reading along (BZ_MPLAY="surah:ayah:size"): the mushaf recites from there, and every quarter
             // second the ayah heard, the page shown and the voice's state go to Documents/mplay.txt
@@ -172,6 +177,7 @@ struct MushafView: View {
                     UserDefaults.standard.set(marks.sorted().map(String.init).joined(separator: ","), forKey: "mushafMarks")
                 }
                 Chip(text: nil, icon: "scroll") { tafsir = true }
+                Chip(text: nil, icon: "expand") { full = true }.accessibilityLabel(tr("ملء الشاشة"))
             }.padding(.horizontal, 12).padding(.vertical, 6)
             // the search, wide: a surah or an ayah, and the mushaf turns to it
             Button { search = true } label: {
@@ -212,6 +218,7 @@ struct MushafView: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .environment(\.layoutDirection, .leftToRight)
+            .modifier(PinchSize(size: $size))
             // what each colour means, always in sight under the page while the colours are on
             if tajweed { TajweedLegend().padding(.horizontal, 14).padding(.top, 2) }
             HStack(spacing: 4) {
@@ -226,6 +233,13 @@ struct MushafView: View {
                      onTrack: { ms in menu = nil; player.seek(max(0, Double(ms - 80) / 1000)); lastFollow = 0 },
                      onMark: { p in if !marks.contains(p) { marks.append(p) }; UserDefaults.standard.set(marks.sorted().map(String.init).joined(separator: ","), forKey: "mushafMarks"); ui.say(tr("حُفظت علامة على هذه الصفحة")); menu = nil })
                 .presentationDetents([.medium, .large])
+        }
+        .fullScreenCover(isPresented: $full) {
+            MushafFull(page: $page, size: $size, tajweed: tajweed, hi: ma.current > 0 ? ma.current : followG,
+                       playing: ma.current > 0 && ayah.playing,
+                       onPlay: { if ma.current > 0 { if ayah.playing { ma.stop() } else { ma.play(ma.current, rv) } } else { player.pause(); ma.play(MushafData.firstG(page), rv) } },
+                       onClose: { full = false })
+                .environment(\.pal, c)
         }
         .bzSheet(isPresented: $jump) { MushafJump(page: page) { p in jump = false; page = p }.presentationDetents([.large]) }
         .bzSheet(isPresented: $tafsir) { PageTafsirSheet(page: page).presentationDetents([.medium, .large]) }
@@ -289,6 +303,93 @@ struct MushafView: View {
         let hits = line.filter { $0[0] == s0 && $0[1] == a0 }
         let pos = Int(player.currentTime * 1000)
         return (hits.first { $0[2] >= pos - 1000 } ?? hits.first)?[2]
+    }
+}
+
+/// Two fingers on the pages: apart to enlarge the ayat, together to make them smaller (1…2.6, as the A+ / A− buttons).
+/// While the fingers move the page is only scaled (smooth); the new size is set when they lift.
+struct PinchSize: ViewModifier {
+    @Binding var size: Double
+    @State private var k: CGFloat = 1
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(k)
+            .simultaneousGesture(MagnificationGesture()
+                .onChanged { v in k = min(2.6 / max(1, size), max(1 / max(1, size), v)) }
+                .onEnded { v in
+                    let n = min(2.6, max(1, size * Double(v)))
+                    k = 1; size = (n * 5).rounded() / 5      // the same steps as A+ / A−
+                })
+            .animation(.easeOut(duration: 0.15), value: k == 1)
+    }
+}
+
+/// «ملء الشاشة»: the pages alone over the whole screen (no bars, no clock); a tap shows or hides the few controls
+/// (leave, the surah and page, listen, the size); two fingers enlarge or shrink the ayat; the pages still swipe.
+struct MushafFull: View {
+    @Binding var page: Int
+    @Binding var size: Double
+    let tajweed: Bool, hi: Int, playing: Bool
+    let onPlay: () -> Void, onClose: () -> Void
+    @Environment(\.pal) private var c
+    @State private var chrome = true
+    @State private var hide: Task<Void, Never>?
+    var body: some View {
+        let fg = MushafData.firstG(page), fs = MushafData.sa(fg).0
+        ZStack {
+            c.bg2.ignoresSafeArea()
+            TabView(selection: $page) {
+                ForEach((1...604).reversed(), id: \.self) { p in
+                    MushafPage(pg: p, size: size, hi: hi, tajweed: tajweed) { _ in toggle() }
+                        .modifier(PageFit(on: size <= 1.01))
+                        .padding(.horizontal, 8).padding(.vertical, 6).tag(p)
+                        .environment(\.layoutDirection, .rightToLeft)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .environment(\.layoutDirection, .leftToRight)
+            .modifier(PinchSize(size: $size))
+            .contentShape(Rectangle()).onTapGesture { toggle() }
+            if chrome {
+                VStack(spacing: 0) {
+                    HStack(spacing: 10) {
+                        Button(action: onClose) { Ico(name: "close", size: 20, color: c.gold).frame(width: 44, height: 44).background(Circle().fill(c.surface.opacity(0.92))).overlay(Circle().stroke(c.line)) }
+                            .buttonStyle(.plain).accessibilityLabel(tr("الخروج من ملء الشاشة"))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(tr("سورة {0}", Quran.surahs[fs - 1])).font(F.plex(15, .semibold)).foregroundStyle(c.text).lineLimit(1)
+                            Text(tr(" · ص {0} · ج {1}", page.ar, MushafData.juzOf(fg).ar).trimmingCharacters(in: CharacterSet(charactersIn: " ·"))).font(F.plex(12)).foregroundStyle(c.muted).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                        Button(action: { onPlay(); keep() }) { Ico(name: playing ? "pause" : "play", size: 20, color: c.onGold).frame(width: 44, height: 44).background(Circle().fill(c.goldBrush)) }
+                            .buttonStyle(.plain).accessibilityLabel(tr(playing ? "إيقاف" : "استمع"))
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(RoundedRectangle(cornerRadius: 22).fill(c.surface.opacity(0.9)).shadow(color: .black.opacity(0.12), radius: 10, y: 3))
+                    .padding(.horizontal, 12).padding(.top, 6)
+                    Spacer()
+                    HStack(spacing: 4) {
+                        Button(tr("أ−")) { size = max(1, size - 0.2); keep() }.disabled(size <= 1).foregroundStyle(c.gold).frame(width: 48, height: 40)
+                        Text(tr("حجم الخط")).font(F.plex(12)).foregroundStyle(c.muted)
+                        Button(tr("أ+")) { size = min(2.6, size + 0.2); keep() }.foregroundStyle(c.gold).frame(width: 48, height: 40)
+                    }
+                    .font(F.plex(16, .bold)).padding(.horizontal, 10)
+                    .background(Capsule().fill(c.surface.opacity(0.9)).shadow(color: .black.opacity(0.12), radius: 10, y: 3))
+                    .padding(.bottom, 10)
+                }
+                .environment(\.layoutDirection, L.dir)
+                .transition(.opacity)
+            }
+        }
+        .statusBarHidden(true)
+        .persistentSystemOverlays(.hidden)
+        .onAppear { keep() }
+        .onDisappear { hide?.cancel() }
+    }
+    private func toggle() { withAnimation(.easeInOut(duration: 0.2)) { chrome.toggle() }; if chrome { keep() } }
+    /// the controls fade away by themselves a few seconds after the last touch
+    private func keep() {
+        hide?.cancel()
+        hide = Task { try? await Task.sleep(nanoseconds: 3_500_000_000); if !Task.isCancelled { await MainActor.run { withAnimation(.easeInOut(duration: 0.3)) { chrome = false } } } }
     }
 }
 

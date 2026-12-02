@@ -85,6 +85,11 @@ jobs:
             for k in $(seq -w 1 28); do sleep 1; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 640 -s format jpeg -s formatOptions 55 /tmp/p.png --out "shots/P-$k.jpg" >/dev/null 2>&1 || true; done
             sleep 30
             D=$(xcrun simctl get_app_container "$UDID" com.bawazirquran.app data 2>/dev/null); cp "$D/Documents/mplay.txt" shots/ 2>/dev/null || echo "no mplay.txt" >> shots/runs.txt
+            # «ملء الشاشة» (2.10.191): the controls in sight, then faded away (a tap brings them back); Arabic and English, page size 1 and enlarged
+            FS() { SIMCTL_CHILD_BZ_LANG=$1 SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="tajweed=true,theme=$3" SIMCTL_CHILD_BZ_MFULL=$2 SIMCTL_CHILD_BZ_ROUTE=mushaf T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+              sleep 9; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 900 -s format jpeg -s formatOptions 70 /tmp/p.png --out "shots/F-$1-${2//:/_}-$3-a.jpg" >/dev/null 2>&1 || true
+              sleep 6; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 900 -s format jpeg -s formatOptions 70 /tmp/p.png --out "shots/F-$1-${2//:/_}-$3-b.jpg" >/dev/null 2>&1 || true; }
+            FS ar 591:1 default; FS ar 592:1.6 default; FS en 591:1 dark
             exit 0
           fi
           # [ux]: the mushaf small, middle and large (pages 1, 2, 50, 604), the designer's reciters, the suggested accounts and
