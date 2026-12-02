@@ -77,18 +77,16 @@ lshot() { timeout 30 adb exec-out screencap -p > /tmp/l.png && ffmpeg -v error -
 gox() { adb shell am force-stop $P; timeout 40 adb shell "am start -W -n $P/.MainActivity --ez shot true --es open '$1' $3" > /dev/null; sleep ${2:-14}; }
 dump() { timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
 has() { dump; grep -c "$1" /tmp/ui.xml; }
-# the widgets in four languages (drawn as the home screen draws them), and the wird's time, the designer's ayah numbers and reciters
-for lg in ar en fr ur; do
+# 2.10.156: the new home (the live card with the imam in gold, the dates, the sky prayer card), a swipe to the other mosque; the live page
+setpref liveMosque mk
+for lg in ar en ur; do
   setpref lang $lg
-  gox wshots 25; for i in $(seq 0 16); do adb pull /sdcard/Android/data/$P/files/wshot_$i.png shots/W-$lg-$i.png >/dev/null 2>&1; done
-  gox "#wird" 12; lshot "U-$lg-wird"
-  gox makerimage 3 "--ez recsheet true"; sleep 14; lshot "U-$lg-maker-reciters"
-done
-# the screens that were cut or turned in the longer languages
-for lg in en ru fr; do
-  setpref lang $lg
-  for k in drawer prayerSettings about "#wird" makerimage; do gox "$k" 13; lshot "V-$lg-$k"; done
+  gox home 22; lshot "H-$lg-home"; up; lshot "H-$lg-home2"
 done
 setpref lang ar
+gox home 22; adb shell input swipe 950 520 120 520 350; sleep 5; lshot "H-ar-swiped"
+setpref liveMosque md; gox home 22; lshot "H-ar-md"; setpref liveMosque mk
+gox live 20; lshot "L-ar-live"; up; lshot "L-ar-live2"; up; lshot "L-ar-live3"
+gox live 6 "--ez radioplay true"; sleep 12; up; lshot "L-ar-radio"
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 log "crash lines: $(wc -l < shots/crash.txt)"
