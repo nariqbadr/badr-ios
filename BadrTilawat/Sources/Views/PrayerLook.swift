@@ -270,7 +270,7 @@ struct Nahy {
             let past = risen.timeIntervalSince(sunrise) / max(60, dhuhr.timeIntervalSince(sunrise))
             return Nahy(kind: "fajr", to: now < sunrise ? sunrise : risen, span: i("fajr")...(i("sunrise") + past))
         }
-        if now >= zenith && now < dhuhr && !Friday.isFriday(now) {
+        if now >= zenith && now < dhuhr && Calendar.current.component(.weekday, from: now) != 6 {
             let w = 7 * 60 / max(60, dhuhr.timeIntervalSince(sunrise))
             return Nahy(kind: "zenith", to: dhuhr, span: (i("dhuhr") - w)...i("dhuhr"))
         }
