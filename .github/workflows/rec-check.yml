@@ -1,0 +1,20 @@
+name: rec-check
+on: { push: { branches: [rec-check] } }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Are the recorder's settings there? (nothing secret is printed)
+        env:
+          K: ${{ secrets.BZ_REC_KEY }}
+          EN: ${{ vars.REC_ENABLED }}
+          YI: ${{ secrets.YT_CLIENT_ID }}
+          YS: ${{ secrets.YT_CLIENT_SECRET }}
+          YR: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: |
+          echo "BZ_REC_KEY: $([ -n "$K" ] && echo "set (${#K} chars)" || echo MISSING)"
+          echo "REC_ENABLED: '${EN}'"
+          echo "YT_CLIENT_ID: $([ -n "$YI" ] && echo set || echo MISSING)  YT_CLIENT_SECRET: $([ -n "$YS" ] && echo set || echo MISSING)  YT_REFRESH_TOKEN: $([ -n "$YR" ] && echo set || echo MISSING)"
+          # does the key open the site's upload door? (a wrong key gets 401; the site without 2.22.8+ gets 400 "0")
+          code=$(curl -s -o /tmp/r.txt -w "%{http_code}" -X POST -H "X-BZ-Key: $K" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz_rec&do=ping")
+          echo "site answer: $code $(head -c 200 /tmp/r.txt)"
