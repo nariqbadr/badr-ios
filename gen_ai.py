@@ -9,9 +9,8 @@ BASE = ("Ultra-realistic wide-angle photograph of the skyline of Masjid al-Haram
         "nothing on the right or left that is taller than the minarets. ")
 NOMOON = "There is no moon in the sky. "
 P = {
- 'scene_night':  NOMOON + "Night before dawn: deep blue-black sky with soft scattered clouds faintly lit, stars between the clouds; the minarets and the clock tower lit with warm white and green lights, the clock face glowing.",
- 'scene_afternoon': "Late afternoon: warm golden sunlight from the right, light scattered clouds, the sun low in the upper right; the minarets lit by the golden light.",
- 'scene_sunset': "Sunset at Maghrib: the sun just setting behind the buildings at the right, sky glowing orange, crimson and violet with clouds lit from below; the minarets and the tower in deep silhouette with their first lights on.",
+ 'scene_rain_day':   NOMOON + "Rainy afternoon: heavy dark grey rain clouds covering the sky, visible streaks of falling rain across the whole frame, wet air and mist softening the buildings, cold diffuse light; the minarets' lights on, the clock face glowing, wet reflective surfaces.",
+ 'scene_rain_night': NOMOON + "Rainy night: thick low clouds lit orange-grey by the city lights, visible streaks of rain falling in front of the lights, mist around the tower; the minarets and the clock tower lit in warm white and green, glowing halos in the rain.",
 }
 os.makedirs('out', exist_ok=True)
 # which image models this key has
