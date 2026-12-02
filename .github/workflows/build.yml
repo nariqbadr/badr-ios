@@ -87,6 +87,11 @@ jobs:
               SIMCTL_CHILD_BZ_LANG=$lg SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="liveBarHidden=1" SIMCTL_CHILD_BZ_ROUTE=home T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
               shot "E-$lg-hidden" 22
             done
+            # the medal and the strip in the person's colour: silver, then emerald
+            for th in silver emerald; do
+              SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="liveBarHidden=0,theme=$th,themeChosen=1" SIMCTL_CHILD_BZ_ROUTE=home T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+              shot "E-ar-$th" 22
+            done
             exit 0
           fi
           # [langs]: every language, the same screens (the ayah numbers in the mushaf at pages 1 and 50 among them), then stop
