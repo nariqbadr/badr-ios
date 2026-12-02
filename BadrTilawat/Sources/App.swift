@@ -61,7 +61,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         for kv in (ProcessInfo.processInfo.environment["BZ_SET"] ?? "").split(separator: ",") {
             // numbers as numbers («mushafSize=2.6» is read as a number by the mushaf)
             let p = kv.split(separator: "=", maxSplits: 1).map(String.init)
-            if p.count == 2 { if let i = Int(p[1]) { UserDefaults.standard.set(i, forKey: p[0]) } else if let d = Double(p[1]) { UserDefaults.standard.set(d, forKey: p[0]) } else { UserDefaults.standard.set(p[1], forKey: p[0]) } }
+            // («tajweed=true»: a switch; «theme=silver»: set on the store too — it was read before this ran, and the site's default
+            // theme replaced a theme not chosen by hand, so the screenshots' themes never showed)
+            if p.count == 2 {
+                if p[1] == "true" || p[1] == "false" { UserDefaults.standard.set(p[1] == "true", forKey: p[0]) }
+                else if let i = Int(p[1]) { UserDefaults.standard.set(i, forKey: p[0]) } else if let d = Double(p[1]) { UserDefaults.standard.set(d, forKey: p[0]) } else { UserDefaults.standard.set(p[1], forKey: p[0]) }
+                if p[0] == "theme" { let t = p[1]; Task { @MainActor in Store.shared.theme = t } }
+            }
         }
         if ProcessInfo.processInfo.environment["BZ_EXISTING"] == "1" { UserDefaults.standard.set(true, forKey: "onboarded"); UserDefaults.standard.removeObject(forKey: "wnSeen"); UserDefaults.standard.removeObject(forKey: "wnInstall") }
         Repo.shared.event("view")

@@ -5,7 +5,7 @@ import UIKit
 /// (Resources/mushaf.json — the same data as the website and the Android app). A line is a surah title, the basmala, or ayah pieces.
 enum MushafData {
     enum Line { case title(Int), basmala, words([Seg]) }
-    struct Seg { let g: Int; let text: String; let end: Bool }
+    struct Seg { let g: Int; let text: String; let end: Bool; var li = 0; var si = 0 }
     nonisolated(unsafe) private(set) static var pages: [[Line]] = []
     nonisolated(unsafe) private(set) static var pageStart: [Int] = []
     nonisolated(unsafe) private(set) static var juzStart: [Int] = []
@@ -20,13 +20,14 @@ enum MushafData {
               let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return }
         func ints(_ k: String) -> [Int] { (o[k] as? [Any] ?? []).map { ($0 as? NSNumber)?.intValue ?? 0 } }
         pageStart = ints("p"); juzStart = ints("j"); quarterStart = ints("r")
+        // each piece keeps its place on the page (line, piece): the tajweed colours are kept by it (Resources/tajweed.json)
         pages = (o["pages"] as? [[Any]] ?? []).map { pg in
-            pg.compactMap { ln -> Line? in
+            pg.enumerated().compactMap { li, ln -> Line? in
                 guard let a = ln as? [Any] else { return nil }
                 if let f = a.first as? String { return f == "h" ? .title((a[1] as? NSNumber)?.intValue ?? 1) : .basmala }
-                return .words(a.compactMap { sg in
+                return .words(a.enumerated().compactMap { si, sg in
                     guard let x = sg as? [Any], x.count >= 3 else { return nil }
-                    return Seg(g: (x[0] as? NSNumber)?.intValue ?? 0, text: x[1] as? String ?? "", end: (x[2] as? NSNumber)?.intValue == 1)
+                    return Seg(g: (x[0] as? NSNumber)?.intValue ?? 0, text: x[1] as? String ?? "", end: (x[2] as? NSNumber)?.intValue == 1, li: li, si: si)
                 })
             }
         }
@@ -88,6 +89,7 @@ struct MushafView: View {
     @State private var search = false
     @State private var menu: Int?
     @AppStorage("mushafSize") private var size = 1.0
+    @AppStorage("tajweed") private var tajweed = false
     @State private var line: [[Int]] = []      // [surah, ayah, start, end, first word] of the recitation playing
     @State private var lineId = ""
     @State private var followG = 0
@@ -168,6 +170,7 @@ struct MushafView: View {
                     store.ayahReciter = v; if ma.current > 0 { ma.play(ma.current, v) }
                 }
                 Spacer()
+                TajweedToggle(on: $tajweed)
             }.padding(.horizontal, 12).padding(.vertical, 2)
             if ma.current > 0 {
                 let (ps, pa) = MushafData.sa(ma.current)
@@ -181,7 +184,7 @@ struct MushafView: View {
             // pages: the next page is to the left, as in a printed mushaf
             TabView(selection: $page) {
                 ForEach((1...604).reversed(), id: \.self) { p in
-                    MushafPage(pg: p, size: size, hi: ma.current > 0 ? ma.current : (menu ?? followG)) { g in menu = g }
+                    MushafPage(pg: p, size: size, hi: ma.current > 0 ? ma.current : (menu ?? followG), tajweed: tajweed) { g in menu = g }
                         .modifier(PageFit(on: size <= 1.01))
                         .padding(.horizontal, 10).padding(.vertical, 8).tag(p)
                         .environment(\.layoutDirection, .rightToLeft)
@@ -189,6 +192,8 @@ struct MushafView: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .environment(\.layoutDirection, .leftToRight)
+            // what each colour means, always in sight under the page while the colours are on
+            if tajweed { TajweedLegend().padding(.horizontal, 14).padding(.top, 2) }
             HStack(spacing: 4) {
                 Button(tr("أ−")) { size = max(1, size - 0.2) }.disabled(size <= 1).foregroundStyle(c.gold).frame(width: 44, height: 32)
                 Text(tr("حجم الخط")).font(F.plex(11)).foregroundStyle(c.faint)
@@ -278,7 +283,7 @@ private struct PageFit: ViewModifier {
 
 /// One printed page: header, the 15 lines justified edge to edge, page number. [hi]: the ayah being read or chosen.
 struct MushafPage: View {
-    let pg: Int; let size: Double; let hi: Int; let onAyah: (Int) -> Void
+    let pg: Int; let size: Double; let hi: Int; var tajweed = false; let onAyah: (Int) -> Void
     @Environment(\.pal) private var c
     var body: some View {
         let lines = MushafData.pages[pg - 1]
@@ -353,15 +358,30 @@ struct MushafPage: View {
         .background(RoundedRectangle(cornerRadius: 20).fill(c.dark ? c.surface.opacity(0.85) : Color(hex: 0xFFFFFCF4)))
         .overlay(RoundedRectangle(cornerRadius: 20).stroke(c.lineSoft))
     }
-    struct Tok { let g: Int; let k: Int; let w: String; let mark: Bool; let first: Bool }
+    /// [runs]: the tajweed colours on this word (UTF-16 ranges in it, and the rule)
+    struct Tok { let g: Int; let k: Int; let w: String; let mark: Bool; let first: Bool; var runs: [(Int, Int, String)] = [] }
     /// [first]: the ayah's first word here (not the first word of each of its printed lines)
     private func tokens(_ segs: [MushafData.Seg]) -> [Tok] {
         var prev = -1
         return segs.flatMap { sg -> [Tok] in
-            var ws = sg.text.split(separator: " ").map(String.init).filter { !$0.isEmpty }
-            if sg.end { ws.append(MushafData.endMark(sg.g)) }
+            // the words with where each starts in the piece (UTF-16, as the tajweed ranges are counted)
+            var ws: [(String, Int)] = [], at = 0
+            for w in sg.text.split(separator: " ", omittingEmptySubsequences: false) {
+                if !w.isEmpty { ws.append((String(w), at)) }
+                at += w.utf16.count + 1
+            }
+            let runs = tajweed ? Tajweed.runs(pg, sg.li, sg.si) : []
+            var toks = ws.enumerated().map { i, w -> Tok in
+                let a = w.1, b = w.1 + w.0.utf16.count
+                let mine = runs.compactMap { r -> (Int, Int, String)? in
+                    let x = max(r.0, a), y = min(r.1, b); return x < y ? (x - a, y - a, r.2) : nil
+                }
+                return Tok(g: sg.g, k: i, w: w.0, mark: false, first: false, runs: mine)
+            }
+            if sg.end { toks.append(Tok(g: sg.g, k: toks.count, w: MushafData.endMark(sg.g), mark: true, first: false)) }
             let start = sg.g != prev; prev = sg.g
-            return ws.enumerated().map { Tok(g: sg.g, k: $0.offset, w: $0.element, mark: sg.end && $0.offset == ws.count - 1, first: start && $0.offset == 0) }
+            if start, !toks.isEmpty { let t = toks[0]; toks[0] = Tok(g: t.g, k: t.k, w: t.w, mark: t.mark, first: true, runs: t.runs) }
+            return toks
         }
     }
     private func follow(_ sp: ScrollViewProxy, _ g: Int, delay: Double = 0.05) {
@@ -371,7 +391,9 @@ struct MushafPage: View {
     private func word(_ t: Tok, _ font: CGFloat) -> some View {
         // the ayah being read: gold words on a gold band (as on the site), the band reaching over the gaps between words
         // (the band itself is drawn once per line under the ayah's words — see hiBand — one piece, not a box per word)
-        Text(t.w).font(.custom(MushafData.font, size: font)).foregroundStyle(t.g == hi ? c.gold2 : t.mark ? c.gold : c.text).lineLimit(1).fixedSize()
+        // tajweed: the word with its letters in their colours (the ayah being read stays all gold, the end marks uncoloured)
+        Text(t.runs.isEmpty || t.g == hi ? AttributedString(t.w) : Tajweed.coloured(t.w, t.runs, dark: c.dark))
+            .font(.custom(MushafData.font, size: font)).foregroundStyle(t.g == hi ? c.gold2 : t.mark ? c.gold : c.text).lineLimit(1).fixedSize()
             .anchorPreference(key: HiWords.self, value: .bounds) { t.g == hi && hi > 0 ? [$0] : [] }
             .animation(.easeOut(duration: 0.35), value: t.g == hi)
             .contentShape(Rectangle()).onTapGesture { onAyah(t.g) }
