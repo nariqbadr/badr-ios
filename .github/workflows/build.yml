@@ -80,13 +80,16 @@ jobs:
           # the box of accounts like one (signed in), the daily wird, in Arabic and English; then stop
           if [ "$UX" = true ]; then
             shot() { sleep ${2:-12}; T 20 xcrun simctl io "$UDID" screenshot /tmp/l.png >/dev/null 2>&1 && sips -Z 1100 -s format jpeg -s formatOptions 62 /tmp/l.png --out "shots/U-$1.jpg" >/dev/null 2>&1 || echo "$1 no shot" >> shots/runs.txt; }
-            # 2.10.187: the prayer page's cards in the sky of each prayer
-            for lg in ar en; do
-              SIMCTL_CHILD_BZ_LANG=$lg SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_ROUTE=prayer T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
-              shot "P-$lg-prayer" 20
+            # full sweep: every screen, Arabic and English, three themes; the app must still be running after each
+            L() { SIMCTL_CHILD_BZ_LANG=$1 SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="theme=${3:-dark}" SIMCTL_CHILD_BZ_ROUTE=$2 T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "$1 $2 launch hung" >> shots/runs.txt; }
+            alive() { a=$( (T 20 xcrun simctl spawn "$UDID" launchctl list || true) | grep -c UIKitApplication:com.bawazirquran.app || true); echo "$1 running=$a" >> shots/runs.txt; }
+            for r in home recitations quran prayer prayerSettings adhkar community library fiqh live liveMd about timeline mushaf search surah imams imamsMd reciter collection player drawer wird watch read friday fadail maker lang; do
+              L ar $r; shot "S-ar-$r" 14; alive "ar $r"
             done
-            SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_ROUTE=home T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
-            shot "P-ar-home" 20
+            for r in home recitations quran prayer adhkar live drawer imams library; do L en $r; shot "S-en-$r" 14; alive "en $r"; done
+            for t in silver marble dawn; do for r in home prayer recitations; do L ar $r $t; shot "S-th-$t-$r" 14; done; done
+            T 60 xcrun simctl spawn "$UDID" log show --last 60m --predicate 'process == "BadrTilawat" AND (messageType == fault OR eventMessage CONTAINS "Fatal")' > shots/faults.txt 2>&1 || true
+            ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i badr > shots/crashes.txt || true
             exit 0
           fi
           # [langs]: every language, the same screens (the ayah numbers in the mushaf at pages 1 and 50 among them), then stop
