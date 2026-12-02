@@ -87,15 +87,15 @@ jobs:
             D=$(xcrun simctl get_app_container "$UDID" com.bawazirquran.app data 2>/dev/null); cp "$D/Documents/mplay.txt" shots/ 2>/dev/null || echo "no mplay.txt" >> shots/runs.txt
             # «ملء الشاشة» (2.10.191): the controls in sight, then faded away (a tap brings them back); Arabic and English, page size 1 and enlarged
             FS() { SIMCTL_CHILD_BZ_LANG=$1 SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="tajweed=true,theme=$3" SIMCTL_CHILD_BZ_MFULL=$2 SIMCTL_CHILD_BZ_ROUTE=mushaf T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
-              sleep 9; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 900 -s format jpeg -s formatOptions 70 /tmp/p.png --out "shots/F-$1-${2//:/_}-$3-a.jpg" >/dev/null 2>&1 || true
-              sleep 6; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 900 -s format jpeg -s formatOptions 70 /tmp/p.png --out "shots/F-$1-${2//:/_}-$3-b.jpg" >/dev/null 2>&1 || true; }
+              sleep 26; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 900 -s format jpeg -s formatOptions 70 /tmp/p.png --out "shots/F-$1-${2//:/_}-$3-a.jpg" >/dev/null 2>&1 || true
+              sleep 7; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 900 -s format jpeg -s formatOptions 70 /tmp/p.png --out "shots/F-$1-${2//:/_}-$3-b.jpg" >/dev/null 2>&1 || true; }
             FS ar 591:1 default; FS ar 592:1.6 default; FS ar 293:2.5 dark; FS en 591:1 dark; FS en 293:2 default
             # the prayer page's cards on their photographed skies (2.10.191), light and dark, scrolled down to the timeline
             for th in default dark; do SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="theme=$th" SIMCTL_CHILD_BZ_ROUTE=prayer T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
-              sleep 14; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 900 -s format jpeg -s formatOptions 70 /tmp/p.png --out "shots/PR-$th-a.jpg" >/dev/null 2>&1 || true
+              sleep 24; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 900 -s format jpeg -s formatOptions 70 /tmp/p.png --out "shots/PR-$th-a.jpg" >/dev/null 2>&1 || true
               xcrun simctl io "$UDID" swipe 200 700 200 150 >/dev/null 2>&1 || true; sleep 2
               T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 900 -s format jpeg -s formatOptions 70 /tmp/p.png --out "shots/PR-$th-b.jpg" >/dev/null 2>&1 || true; done
-            exit 0
+            [ "$LANGS" = true ] && LGS="ar en ur fr" || exit 0
           fi
           # [ux]: the mushaf small, middle and large (pages 1, 2, 50, 604), the designer's reciters, the suggested accounts and
           # the box of accounts like one (signed in), the daily wird, in Arabic and English; then stop
@@ -127,7 +127,7 @@ jobs:
           fi
           # [langs]: every language, the same screens (the ayah numbers in the mushaf at pages 1 and 50 among them), then stop
           if [ "$LANGS" = true ]; then
-            for lg in ar en ur hi bn id tr fr ms fa ru; do
+            for lg in ${LGS:-ar en ur hi bn id tr fr ms fa ru}; do
               for r in home recitations reciter prayer prayerSettings adhkar quran mushaf@1 mushaf@50 surah quranSearch community drawer wird about friday maker library; do
                 rt=${r%@*}; pg=1; [ "$r" != "$rt" ] && pg=${r#*@}
                 SIMCTL_CHILD_BZ_LANG=$lg SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="mushafPage=$pg" SIMCTL_CHILD_BZ_ROUTE=$rt T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "$lg $r launch hung" >> shots/runs.txt
