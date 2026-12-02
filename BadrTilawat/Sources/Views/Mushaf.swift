@@ -337,12 +337,12 @@ struct MushafFull: View {
     var body: some View {
         let fg = MushafData.firstG(page), fs = MushafData.sa(fg).0
         ZStack {
-            c.bg2.ignoresSafeArea()
+            // the whole screen is the page, as in the Quran apps: the 15 lines spread from top to bottom
+            (c.dark ? c.surface : Color(hex: 0xFFFFFCF4)).ignoresSafeArea()
             TabView(selection: $page) {
                 ForEach((1...604).reversed(), id: \.self) { p in
-                    MushafPage(pg: p, size: size, hi: hi, tajweed: tajweed) { _ in toggle() }
-                        .modifier(PageFit(on: size <= 1.01))
-                        .padding(.horizontal, 8).padding(.vertical, 6).tag(p)
+                    MushafPage(pg: p, size: size, hi: hi, tajweed: tajweed, bare: true) { _ in toggle() }
+                        .tag(p)
                         .environment(\.layoutDirection, .rightToLeft)
                 }
             }
@@ -404,7 +404,10 @@ private struct PageFit: ViewModifier {
 
 /// One printed page: header, the 15 lines justified edge to edge, page number. [hi]: the ayah being read or chosen.
 struct MushafPage: View {
-    let pg: Int; let size: Double; let hi: Int; var tajweed = false; let onAyah: (Int) -> Void
+    let pg: Int; let size: Double; let hi: Int; var tajweed = false
+    /// «ملء الشاشة»: the page is the whole screen — no card, no frame
+    var bare = false
+    let onAyah: (Int) -> Void
     @Environment(\.pal) private var c
     var body: some View {
         let lines = MushafData.pages[pg - 1]
@@ -484,9 +487,9 @@ struct MushafPage: View {
             }
             Text(pg.ar).font(F.plex(12.5, .medium)).foregroundStyle(c.gold).padding(.horizontal, 12).padding(.vertical, 2).background(Capsule().fill(c.gold.opacity(0.12))).padding(.top, 4)
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 20).fill(c.dark ? c.surface.opacity(0.85) : Color(hex: 0xFFFFFCF4)))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(c.lineSoft))
+        .padding(.horizontal, bare ? 12 : 14).padding(.vertical, bare ? 4 : 10)
+        .background(RoundedRectangle(cornerRadius: bare ? 0 : 20).fill(bare ? Color.clear : c.dark ? c.surface.opacity(0.85) : Color(hex: 0xFFFFFCF4)))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(bare ? Color.clear : c.lineSoft))
     }
     /// [runs]: the tajweed colours on this word (UTF-16 ranges in it, and the rule)
     struct Tok { let g: Int; let k: Int; let w: String; let mark: Bool; let first: Bool; var runs: [(Int, Int, String)] = [] }
