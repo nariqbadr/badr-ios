@@ -75,6 +75,9 @@ struct ImamMedal: View {
                 // the face sits in the upper part of most photos: the crop keeps the top
                 Image(uiImage: img).resizable().scaledToFill().frame(width: size, height: size, alignment: .top).clipped()
                     .grayscale(1).contrast(1.35).brightness(0.04).blendMode(.multiply)
+            } else if photo == nil || photo?.isEmpty == true {
+                // no imam named yet: the app's emblem engraved in the gold
+                Image("Logo").renderingMode(.template).resizable().scaledToFit().padding(size * 0.2).foregroundStyle(Color(hex: 0xD95A3E14))
             } else {
                 Text(initial).font(F.amiri(size * 0.42, bold: true)).foregroundStyle(Color(hex: 0xFF5A3E14))
             }
