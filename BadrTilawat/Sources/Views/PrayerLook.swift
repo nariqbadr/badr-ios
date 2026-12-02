@@ -48,61 +48,181 @@ func hms(_ left: Int) -> String { String(format: "%02d:%02d:%02d", left / 3600, 
 
 // MARK: the home card
 
-/// The prayer card on the home screen: it wears the next prayer's colour; its name and the time left, the day's six times, then duha and the night.
+/// The prayer card on the home screen: the sky at the next prayer's time over the Haram's skyline, the prayer's name and
+/// a ring with the time left; under the horizon the day's six times on one line (passed, next, and where the day is now),
+/// then duha and the night.
 struct PrayerBand: View {
     @EnvironmentObject var prayers: Prayers
     private var ui: UIState { UIState.shared! }
     @Environment(\.pal) private var c
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            let list = prayers.forDay(ctx.date), next = prayers.next(), ex = prayers.extras(ctx.date)
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    Button { ui.sheet = .prayer } label: {
-                        HStack(spacing: 5) {
-                            SiteIcon(name: "pin", size: 17, color: c.gold2)
-                            Text(prayers.place.isEmpty ? tr("حدّد مدينتك") : prayers.place).font(F.plex(13.5, .semibold)).foregroundStyle(PrayerSky.light).lineLimit(1)
-                            SiteIcon(name: "chev-d", size: 17, color: PrayerSky.muted)
-                        }.padding(.vertical, 4)
-                    }.buttonStyle(.plain)
-                    Spacer()
-                    Text(Prayers.hijri()).font(F.plex(12.5)).foregroundStyle(PrayerSky.muted).lineLimit(1)
+            let now = ctx.date, next = prayers.next()
+            let today = prayers.forDay(now)
+            // after the night's prayer the line shows tomorrow (nothing of it has passed yet)
+            let tomorrow = next.map { n in !today.contains { $0.time == n.time } } ?? false
+            let list = tomorrow ? prayers.forDay(Calendar.current.date(byAdding: .day, value: 1, to: now)!) : today
+            let sky = Sky.of(next?.key ?? "fajr")
+            VStack(spacing: 0) {
+                ZStack(alignment: .top) {
+                    SkyBackdrop(sky: sky)
+                    VStack(alignment: .leading, spacing: 10) {
+                        place
+                        if let n = next { hero(n, now: now, list: today, sky: sky) }
+                    }.padding(.horizontal, 18).padding(.top, 14)
                 }
-                if let n = next {
-                    let left = max(0, Int(n.time.timeIntervalSince(ctx.date)))
-                    HStack(alignment: .bottom) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(tr("الصلاة القادمة")).font(F.plex(12.5, .semibold)).foregroundStyle(PrayerSky.muted)
-                            Text(prayerLabel(n)).font(F.amiri(38)).foregroundStyle(PrayerSky.light).lineLimit(1)
-                        }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 0) {
-                            Text(tr("المتبقي")).font(F.plex(12.5, .semibold)).foregroundStyle(PrayerSky.muted)
-                            Text(hms(left)).font(F.amiri(30)).foregroundStyle(PrayerSky.light).monospacedDigit().environment(\.layoutDirection, .leftToRight)
-                        }
-                    }
+                .frame(height: 212).clipped()
+                VStack(spacing: 14) {
+                    DayLine(list: list, next: next, pos: tomorrow ? -1 : Self.pos(today, now), acc: sky.acc, now: now)
+                    HStack(spacing: 8) { ForEach(prayers.extras(now)) { p in SkyExtra(p: p) } }
                 }
-                HStack(spacing: 2) {
-                    ForEach(list) { p in
-                        let on = p.key == next?.key && p.time == next?.time, past = !on && p.time < ctx.date
-                        VStack(spacing: 2) {
-                            Text(prayerLabel(p)).font(F.plex(11.5, on ? .bold : .medium)).foregroundStyle(on ? c.gold2 : PrayerSky.muted).lineLimit(1)
-                            Text(clock(p.time)).font(F.amiri(17)).foregroundStyle(PrayerSky.soft).lineLimit(1)
-                        }.frame(maxWidth: .infinity).padding(.vertical, 8)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(on ? PrayerSky.light.opacity(0.12) : .clear)).opacity(past ? 0.55 : 1)
-                    }
-                }.padding(4).background(RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(0.18)))
-                HStack(spacing: 8) {
-                    ForEach(ex) { p in ExtraChip(p: p) }
-                }
+                .padding(.horizontal, 12).padding(.top, 14).padding(.bottom, 14)
+                .background(LinearGradient(colors: [.black.opacity(0.25), .black.opacity(0.05)], startPoint: .top, endPoint: .bottom))
             }
-            .padding(16)
-            .background(RoundedRectangle(cornerRadius: 26).fill(PrayerSky.card(next?.key ?? "asr", strong: true)))
-            .overlay(RoundedRectangle(cornerRadius: 26).strokeBorder(Color.white.opacity(0.08)))
+            .background(sky.ground)
+            .clipShape(RoundedRectangle(cornerRadius: 28))
+            .overlay(RoundedRectangle(cornerRadius: 28).strokeBorder(Color.white.opacity(0.09)))
+            .shadow(color: .black.opacity(0.45), radius: 16, y: 10)
             .contentShape(Rectangle()).onTapGesture { ui.go(.prayer) }
+            .animation(.easeInOut(duration: 0.8), value: next?.key)
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
         .id(prayers.rev)
+    }
+    private var place: some View {
+        Button { ui.sheet = .prayer } label: {
+            HStack(spacing: 5) {
+                SiteIcon(name: "pin", size: 16, color: c.gold2)
+                Text(prayers.place.isEmpty ? tr("حدّد مدينتك") : prayers.place).font(F.plex(13.5, .semibold)).foregroundStyle(PrayerSky.light).lineLimit(1)
+                SiteIcon(name: "chev-d", size: 16, color: PrayerSky.muted)
+            }.padding(.vertical, 2)
+        }.buttonStyle(.plain)
+    }
+    private func hero(_ n: PrayerTime, now: Date, list: [PrayerTime], sky: Sky) -> some View {
+        let left = max(0, Int(n.time.timeIntervalSince(now)))
+        return HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(tr("الصلاة القادمة")).font(F.plex(12, .semibold)).foregroundStyle(PrayerSky.muted)
+                Text(prayerLabel(n)).font(F.amiri(44, bold: true)).foregroundStyle(PrayerSky.light).lineLimit(1).minimumScaleFactor(0.6)
+                    .shadow(color: .black.opacity(0.35), radius: 9, y: 2)
+                HStack(spacing: 4) {
+                    Text(tr("الأذان")).font(F.plex(12.5, .medium)).foregroundStyle(PrayerSky.muted)
+                    Text(Fmt.time(n.time)).font(F.amiri(15, bold: true)).foregroundStyle(PrayerSky.light)
+                }
+            }
+            Spacer(minLength: 8)
+            CountRing(left: left, prog: Self.prog(n, now: now, list: list, prayers: prayers), acc: sky.acc)
+        }
+    }
+    /// Where the day is now on the six times: 2.5 = halfway between the second and the third (-1: before the first).
+    static func pos(_ list: [PrayerTime], _ now: Date) -> Double {
+        guard let i = list.lastIndex(where: { $0.time <= now }) else { return -1 }
+        guard i + 1 < list.count else { return Double(list.count - 1) }
+        let a = list[i].time, b = list[i + 1].time
+        return Double(i) + min(1, max(0, now.timeIntervalSince(a) / b.timeIntervalSince(a)))
+    }
+    /// How much of the wait between the last prayer and the next has gone (the ring).
+    @MainActor static func prog(_ n: PrayerTime, now: Date, list: [PrayerTime], prayers: Prayers) -> Double {
+        let prev = list.filter { $0.key != "sunrise" && $0.time <= now }.last?.time
+            ?? prayers.forDay(Calendar.current.date(byAdding: .day, value: -1, to: now)!).last?.time ?? now
+        let all = n.time.timeIntervalSince(prev)
+        return all > 0 ? min(1, max(0, now.timeIntervalSince(prev) / all)) : 0
+    }
+}
+
+/// The ring with the time left to the next prayer: it fills as the wait goes.
+struct CountRing: View {
+    let left: Int, prog: Double, acc: Color
+    @Environment(\.layoutDirection) private var dir
+    var body: some View {
+        ZStack {
+            Circle().fill(Color.black.opacity(0.18))
+            Circle().stroke(Color.white.opacity(0.14), lineWidth: 3)
+            Circle().trim(from: 0, to: prog).stroke(acc, style: StrokeStyle(lineWidth: 3.2, lineCap: .round))
+                .rotationEffect(.degrees(-90)).scaleEffect(x: dir == .rightToLeft ? -1 : 1, y: 1)
+            VStack(spacing: 0) {
+                Text(tr("متبقٍ")).font(F.plex(10.5, .semibold)).foregroundStyle(PrayerSky.muted)
+                Text(hms(left)).font(F.amiri(22, bold: true)).foregroundStyle(PrayerSky.light).monospacedDigit()
+                    .environment(\.layoutDirection, .leftToRight).minimumScaleFactor(0.7).lineLimit(1)
+            }.padding(.horizontal, 8)
+        }
+        .frame(width: 106, height: 106)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The day's six times on one line: the passed ones faded, the next one lit, and a dot where the day is now.
+struct DayLine: View {
+    let list: [PrayerTime], next: PrayerTime?, pos: Double, acc: Color, now: Date
+    var body: some View {
+        GeometryReader { g in
+            let col = g.size.width / CGFloat(max(1, list.count))
+            ZStack(alignment: .topLeading) {
+                Capsule().fill(Color.white.opacity(0.12)).frame(width: col * CGFloat(list.count - 1), height: 2).padding(.leading, col / 2).padding(.top, 26)
+                if pos > 0 {
+                    Capsule().fill(acc.opacity(0.85))
+                        .frame(width: col * CGFloat(pos), height: 2).padding(.leading, col / 2).padding(.top, 26)
+                }
+                HStack(spacing: 0) {
+                    ForEach(Array(list.enumerated()), id: \.element.id) { i, p in node(p, i).frame(width: col) }
+                }
+                if pos >= 0 && pos < Double(list.count - 1) {
+                    Circle().fill(acc).frame(width: 9, height: 9).shadow(color: acc, radius: 6)
+                        .background(Circle().fill(acc.opacity(0.2)).frame(width: 17, height: 17))
+                        .padding(.leading, col / 2 + col * CGFloat(pos) - 4.5).padding(.top, 22.5)
+                }
+            }
+        }
+        .frame(height: 60)
+    }
+    private func node(_ p: PrayerTime, _ i: Int) -> some View {
+        let on = p.key == next?.key && p.time == next?.time, past = !on && Double(i) <= pos
+        return VStack(spacing: 0) {
+            Text(prayerLabel(p)).font(F.plex(11.5, on ? .bold : .medium)).foregroundStyle(on ? PrayerSky.light : PrayerSky.muted).lineLimit(1).minimumScaleFactor(0.7).frame(height: 18)
+            ZStack {
+                if on {
+                    Circle().fill(PrayerSky.light).frame(width: 13, height: 13)
+                        .background(Circle().fill(PrayerSky.light.opacity(0.16)).frame(width: 23, height: 23)).shadow(color: PrayerSky.light.opacity(0.6), radius: 8)
+                } else if past {
+                    Circle().fill(Color.white.opacity(0.45)).frame(width: 9, height: 9)
+                } else {
+                    Circle().fill(Color(hex: 0xFF0D0F17)).frame(width: 9, height: 9).overlay(Circle().strokeBorder(Color.white.opacity(0.35), lineWidth: 1.5))
+                }
+            }.frame(height: 18)
+            Text(clock(p.time)).font(F.amiri(16, bold: true)).foregroundStyle(on ? PrayerSky.light : PrayerSky.soft.opacity(0.9)).lineLimit(1).minimumScaleFactor(0.7).padding(.top, 2)
+        }
+        .opacity(past ? 0.55 : 1)
+    }
+}
+
+/// Duha / the night's prayer under the day line: quiet glass with the sun or the moon.
+struct SkyExtra: View {
+    let p: PrayerTime
+    var body: some View {
+        let duha = p.key == "duha"
+        HStack(spacing: 10) {
+            if duha { SunIcon(color: Color(hex: 0xFFE9C98A)) } else { MoonIcon() }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(duha ? p.name : tr("{0} · الثلث الأخير", p.name)).font(F.plex(11)).foregroundStyle(PrayerSky.muted).lineLimit(1).minimumScaleFactor(0.75)
+                Text(Fmt.time(p.time)).font(F.amiri(16, bold: true)).foregroundStyle(PrayerSky.light).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 9)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.045)))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.white.opacity(0.07)))
+    }
+}
+
+/// The small moon of the night's prayer.
+struct MoonIcon: View {
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Crescent(color: Color(hex: 0xFFCFC6F0)).frame(width: 22, height: 22).offset(x: 3, y: 3)
+            Circle().fill(.white).frame(width: 2, height: 2).offset(x: 2, y: 4)
+            Circle().fill(.white).frame(width: 1.4, height: 1.4).offset(x: 7, y: 1)
+        }
+        .frame(width: 26, height: 26).environment(\.layoutDirection, .leftToRight)
     }
 }
 

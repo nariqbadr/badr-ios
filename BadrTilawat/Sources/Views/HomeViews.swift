@@ -99,7 +99,7 @@ struct QuickHead: View {
                         .fixedSize()
                     }
                 }
-                Text([Prayers.hijri(), String(prayers.place.split(separator: tr("،")).first ?? "")].filter { !$0.isEmpty }.joined(separator: " · ")).font(F.plex(12.5)).foregroundStyle(c.muted).lineLimit(1)
+                DatesRow().padding(.top, 4)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }.buttonStyle(.plain).padding(.horizontal, 16).padding(.top, 14)
         // «بيوت الله»: the nearest mosque and the walk to it
@@ -637,8 +637,9 @@ struct SurahSpan: Hashable { let n: Int, f: Int, t: Int }
 
 extension Array { subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil } }
 
-/// The live stream on the home page (like the site): plays by itself without sound; a button turns the sound on;
-/// the next prayer's countdown in the corner; a tap opens the live page.
+/// The live stream on the home page (like the site): plays by itself without sound, framed in its own colours.
+/// On it: the two mosques to switch between, pause and sound; under it a glass strip with the imam (struck in gold in an
+/// eight-pointed star) and the countdown. A swipe turns to the other mosque (the picture slides with depth); a tap opens the live page.
 struct LiveStage: View {
     @Environment(\.tabActive) private var active
     @EnvironmentObject var repo: Repo
@@ -650,71 +651,38 @@ struct LiveStage: View {
     @State private var pulse = false
     @State private var mosque = Haram.chosen
     @State private var started = false
+    @State private var drag: CGFloat = 0
+    @State private var axis = 0          // a drag's direction, decided once: 1 across (turns the mosque), 2 down (the page scrolls)
+    @State private var width: CGFloat = 360
     @StateObject private var ctl = LiveCtl()
     @ObservedObject private var net = Net.shared
     @EnvironmentObject private var audio: AudioPlayer
     /// a recitation or a video is playing (and the stream's sound is off): the stream does not start by itself
     private var busy: Bool { !sound && (audio.playing || VideoEngine.shared.playing) }
+    private var other: String { mosque == "md" ? "mk" : "md" }
     var body: some View {
         let l = repo.data?.site.live
         let src = Haram.src(mosque)
         let auto = l?["autoplayHome"].bool(true) ?? true
         ZStack {
-            c.surface3
-            // the video player is made only once the opening has gone (making it is heavy and made the logo stutter)
-            if auto && started && !src.embed.isEmpty { LiveEmbed(id: src.embed, ctl: ctl, play: !busy).id("\(mosque)-\(net.back)").onAppear { ctl.sound = sound }.onChange(of: sound) { ctl.sound = $0 } }
-            RemoteImage(raw: src.poster).opacity(poster || !auto || (busy && !ctl.playing) ? 1 : 0).animation(.easeOut(duration: 0.6), value: poster)
-            LinearGradient(stops: [.init(color: .black.opacity(0.35), location: 0), .init(color: .clear, location: 0.5), .init(color: .black.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom)
-                .contentShape(Rectangle()).onTapGesture { ui.path.append(.liveAt(mosque)) }
-            VStack {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 6) { Circle().fill(Color(hex: 0xFFE5484D)).frame(width: 8, height: 8).opacity(pulse ? 1 : 0.35); Text(tr("مباشر")).font(F.plex(12, .bold)).foregroundStyle(.white) }
-                            .padding(.horizontal, 10).padding(.vertical, 5).background(Capsule().fill(Color(hex: 0xCC000000)))
-                        MosqueChips(mosque: $mosque, onDark: true).onChange(of: mosque) { _ in poster = true; DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { poster = false } }
-                    }
-                    Spacer()
-                    if l?["showPrayer"].bool(true) != false {
-                        TimelineView(.periodic(from: .now, by: 1)) { tl in HaramStateBox(st: Haram.state(mosque, tl.date)).frame(maxWidth: 170) }
-                    }
-                }.padding(12)
-                Spacer()
-                HStack(alignment: .center, spacing: 12) {
-                    // the player's own state: ⏸ while the stream plays, ▶ when it is stopped (it showed ▶ while playing)
-                    if auto && started {
-                        Button { ctl.toggle() } label: { SiteIcon(name: ctl.playing ? "pause" : "play", size: 28, color: c.onGold).frame(width: 46, height: 46).background(Circle().fill(c.goldBrush)) }
-                            .buttonStyle(.plain).accessibilityLabel(ctl.playing ? tr("إيقاف مؤقت") : tr("تشغيل"))
-                    } else {
-                        SiteIcon(name: "play", size: 28, color: c.onGold).frame(width: 46, height: 46).background(Circle().fill(c.goldBrush))
-                    }
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(src.title).font(F.plex(16, .semibold)).foregroundStyle(.white).lineLimit(1)
-                        // who leads the prayer: from a while before the adhan (the dashboard's «before», 0 = always), with its time, until the prayer ends
-                        TimelineView(.periodic(from: .now, by: 30)) { tl in
-                            if let n = Haram.next(mosque, tl.date), let p = n.imam {
-                                let left = n.at.timeIntervalSince(tl.date), bm = Haram.beforeMin, during = left <= 0
-                                let name = n.key == "jumuah" ? tr("الجمعة") : Haram.prayerName(n.key)
-                                if during || bm == 0 || left <= Double(bm * 60) {
-                                    Text(during ? tr("يؤم صلاة {0} الآن: الشيخ {1}", name, p.name) : tr("يؤم صلاة {0} الساعة {1}: الشيخ {2}", name, Haram.clock(n.at), p.name))
-                                        .font(F.plex(12.5)).foregroundStyle(Color(hex: 0xFFE3C88D)).lineLimit(1)
-                                } else { Text(Haram.mosque(mosque).city).font(F.plex(12.5)).foregroundStyle(.white.opacity(0.8)) }
-                            } else { Text(Haram.mosque(mosque).city).font(F.plex(12.5)).foregroundStyle(.white.opacity(0.8)) }
-                        }
-                    }
-                    Spacer()
-                    if auto {
-                        Button {
-                            sound.toggle()
-                            if sound { AdhanPlayer.shared.stop(); AudioPlayer.shared.pause(); AyahPlayer.shared.stop(); ctl.js("cmd('unMute');cmd('setVolume',[100]);cmd('playVideo')") } else { ctl.js("cmd('mute')") }
-                        } label: { SiteIcon(name: sound ? "volume" : "mute", size: 20, color: .white).frame(width: 42, height: 42).background(Circle().fill(Color(hex: 0xAA000000))) }
-                            .accessibilityLabel(sound ? tr("كتم الصوت") : tr("تشغيل الصوت"))
-                    }
-                }.padding(14).allowsHitTesting(true)
-            }
+            stage(src: src, auto: auto)
+            VStack(spacing: 0) {
+                top(auto: auto)
+                Spacer(minLength: 0)
+                HaramBar(mosque: mosque, showCount: l?["showPrayer"].bool(true) != false).id(mosque).transition(.opacity)
+            }.padding(8)
         }
         .aspectRatio(16 / 9, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 24)).overlay(RoundedRectangle(cornerRadius: 24).stroke(c.line))
+        .clipShape(RoundedRectangle(cornerRadius: 24))
+        .padding(4)
+        // the frame takes the stream's own colours
+        .background { RemoteImage(raw: src.poster).blur(radius: 26).saturation(1.7).overlay(Color.black.opacity(0.18)).id(mosque).transition(.opacity) }
+        .clipShape(RoundedRectangle(cornerRadius: 28))
+        .overlay(RoundedRectangle(cornerRadius: 28).strokeBorder(Color.white.opacity(0.12)))
+        .shadow(color: .black.opacity(0.5), radius: 16, y: 10)
+        .background(GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { width = $0 } })
         .padding(.horizontal, 16).padding(.vertical, 8)
+        .onChange(of: mosque) { _ in poster = true; DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { poster = false } }
         .onAppear { mosque = Haram.chosen; withAnimation(.easeInOut(duration: 0.9).repeatForever()) { pulse = true }; DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { poster = false } }
         .onChange(of: phase) { p in ctl.js(p == .active && active && !busy ? "cmd('playVideo')" : "cmd('pauseVideo')") }
         .onChange(of: active) { a in ctl.js(a && phase == .active && !busy ? "cmd('playVideo')" : "cmd('pauseVideo')"); if a && !started { DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { started = true } } }
@@ -722,6 +690,134 @@ struct LiveStage: View {
         .onReceive(AudioPlayer.shared.$playing) { on in if on && !sound { ctl.js("cmd('pauseVideo')"); ctl.playing = false } }
         .onAppear { if active && !started { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { started = true } } }
         .onDisappear { ctl.js("cmd('pauseVideo')") }
+    }
+
+    /// The picture: the stream (or its poster) sliding slower than the other mosque's poster coming in — depth while swiping.
+    private func stage(src: Haram.Src, auto: Bool) -> some View {
+        let w = max(width - 8, 1)
+        return ZStack {
+            ZStack {
+                c.surface3
+                // the video player is made only once the opening has gone (making it is heavy and made the logo stutter)
+                if auto && started && !src.embed.isEmpty { LiveEmbed(id: src.embed, ctl: ctl, play: !busy).id("\(mosque)-\(net.back)").onAppear { ctl.sound = sound }.onChange(of: sound) { ctl.sound = $0 } }
+                RemoteImage(raw: src.poster).opacity(poster || !auto || (busy && !ctl.playing) ? 1 : 0).animation(.easeOut(duration: 0.6), value: poster)
+            }
+            .offset(x: drag * 0.45)
+            if drag != 0 { RemoteImage(raw: Haram.src(other).poster).offset(x: (drag < 0 ? w : -w) + drag) }
+            LinearGradient(stops: [.init(color: .black.opacity(0.38), location: 0), .init(color: .clear, location: 0.3), .init(color: .clear, location: 0.5), .init(color: .black.opacity(0.55), location: 1)], startPoint: .top, endPoint: .bottom)
+                .contentShape(Rectangle())
+                .onTapGesture { ui.path.append(.liveAt(mosque)) }
+                .gesture(swipe(w), including: Haram.madinahOn ? .all : .none)
+        }
+        .clipped()
+        .environment(\.layoutDirection, .leftToRight)
+    }
+    private func swipe(_ w: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 14)
+            .onChanged { v in
+                if axis == 0 { axis = abs(v.translation.width) > abs(v.translation.height) ? 1 : 2 }
+                if axis == 1 { drag = v.translation.width }
+            }
+            .onEnded { v in
+                defer { axis = 0 }
+                guard axis == 1 else { return }
+                let t = v.translation.width, p = v.predictedEndTranslation.width
+                if abs(t) > w * 0.3 || abs(p) > w * 0.45 { turn(t < 0 ? -1 : 1, w) }
+                else { withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { drag = 0 } }
+            }
+    }
+    /// Slides the other mosque in (from the side it was pulled from), then shows it.
+    private func turn(_ side: CGFloat, _ w: CGFloat) {
+        let to = other
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { drag = side * w }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            var t = Transaction(); t.disablesAnimations = true
+            withTransaction(t) { poster = true; drag = 0 }
+            withAnimation(.easeInOut(duration: 0.35)) { mosque = to }
+            Haram.choose(to)
+        }
+    }
+    /// Over the picture: the two mosques (the one playing marked live), then pause and sound.
+    private func top(auto: Bool) -> some View {
+        HStack(spacing: 6) {
+            HStack(spacing: 0) {
+                ForEach(Haram.madinahOn ? ["mk", "md"] : ["mk"], id: \.self) { k in
+                    let on = k == mosque
+                    Button { if !on { turn(k == "md" ? 1 : -1, max(width - 8, 1)) } } label: {
+                        HStack(spacing: 6) {
+                            if on { Circle().fill(Color(hex: 0xFFE5484D)).frame(width: 6, height: 6).opacity(pulse ? 1 : 0.4) }
+                            Text(Haram.mosque(k).short).font(F.plex(11.5, .semibold)).lineLimit(1)
+                        }
+                        .foregroundStyle(on ? Color(hex: 0xFF17140F) : .white.opacity(0.65))
+                        .padding(.horizontal, 11).padding(.vertical, 5)
+                        .background(Capsule().fill(on ? Color(hex: 0xEBF4ECD8) : .clear))
+                    }.buttonStyle(.plain)
+                    .accessibilityLabel(on ? tr("{0}، يُعرض الآن", Haram.mosque(k).short) : Haram.mosque(k).short)
+                }
+            }
+            .padding(3).background(Capsule().fill(Color.black.opacity(0.42))).overlay(Capsule().stroke(Color.white.opacity(0.13)))
+            Spacer(minLength: 4)
+            if auto {
+                glass(sound ? "volume" : "mute", sound ? tr("كتم الصوت") : tr("تشغيل الصوت")) {
+                    sound.toggle()
+                    if sound { AdhanPlayer.shared.stop(); AudioPlayer.shared.pause(); AyahPlayer.shared.stop(); ctl.js("cmd('unMute');cmd('setVolume',[100]);cmd('playVideo')") } else { ctl.js("cmd('mute')") }
+                }
+                if started { glass(ctl.playing ? "pause" : "play", ctl.playing ? tr("إيقاف مؤقت") : tr("تشغيل")) { ctl.toggle() } }
+            }
+        }
+    }
+    private func glass(_ icon: String, _ label: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            SiteIcon(name: icon, size: 16, color: .white).frame(width: 32, height: 32)
+                .background(Circle().fill(Color.black.opacity(0.42))).overlay(Circle().stroke(Color.white.opacity(0.13)))
+        }.buttonStyle(.plain).accessibilityLabel(label)
+    }
+}
+
+/// The glass strip at the foot of the live card: the imam of the coming prayer (or the mosque) and the countdown.
+struct HaramBar: View {
+    let mosque: String
+    var showCount = true
+    @Environment(\.pal) private var c
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { tl in
+            let now = tl.date, st = Haram.state(mosque, now), n = Haram.next(mosque, now), m = Haram.mosque(mosque)
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let n, let p = n.imam {
+                        let name = n.key == "jumuah" ? tr("الجمعة") : Haram.prayerName(n.key)
+                        let iq = n.at.addingTimeInterval(TimeInterval((n.key == "jumuah" ? Haram.khutbahMin : Haram.iqamaMin(mosque, n.key)) * 60))
+                        Text(tr("يؤم صلاة {0} · الإقامة {1}", name, Haram.clock(iq))).font(F.plex(10.5, .medium)).foregroundStyle(PrayerSky.light.opacity(0.7)).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(tr("الشيخ {0}", p.name)).font(F.amiri(15.5, bold: true)).foregroundStyle(PrayerSky.light).lineLimit(1).minimumScaleFactor(0.75)
+                    } else {
+                        Text(m.city).font(F.plex(10.5, .medium)).foregroundStyle(PrayerSky.light.opacity(0.7)).lineLimit(1)
+                        Text(m.name).font(F.amiri(16, bold: true)).foregroundStyle(PrayerSky.light).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 4)
+                if showCount && !st.value.isEmpty {
+                    let ticking = st.kind == "next" || st.kind == "wait"
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text(st.kind == "next" ? tr("الأذان بعد") : st.kind == "wait" ? tr("الإقامة بعد") : st.label)
+                            .font(F.plex(10.5, .medium)).foregroundStyle(Color(hex: 0xD9E3C88D)).lineLimit(1).minimumScaleFactor(0.75)
+                        Text(st.value).font(F.amiri(ticking ? 19 : 15.5, bold: true)).foregroundStyle(PrayerSky.light).monospacedDigit().lineLimit(1)
+                            .environment(\.layoutDirection, ticking ? .leftToRight : L.dir)
+                    }
+                    .padding(.leading, 10)
+                    .overlay(alignment: .leading) { Rectangle().fill(Color.white.opacity(0.14)).frame(width: 1) }
+                }
+            }
+            .padding(.vertical, 7).padding(.trailing, 12).padding(.leading, 62)
+            .background(RoundedRectangle(cornerRadius: 18).fill(.ultraThinMaterial).environment(\.colorScheme, .dark))
+            .background(RoundedRectangle(cornerRadius: 18).fill(Color(hex: 0x8C100E0B)))
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color(hex: 0x38E3C88D)))
+            .overlay(alignment: .bottomLeading) {
+                ImamMedal(photo: n?.imam?.photo, initial: String((n?.imam?.nameAr ?? m.name).replacingOccurrences(of: "أ.د. ", with: "").replacingOccurrences(of: "د. ", with: "").prefix(1)), size: 46)
+                    .padding(.leading, 8).padding(.bottom, 4)
+            }
+            .accessibilityElement(children: .combine)
+        }
     }
 }
 
