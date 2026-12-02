@@ -790,6 +790,12 @@ struct HaramBar: View {
                         let iq = n.at.addingTimeInterval(TimeInterval((n.key == "jumuah" ? Haram.khutbahMin : Haram.iqamaMin(mosque, n.key)) * 60))
                         Text(tr("يؤم صلاة {0} · الإقامة {1}", name, Haram.clock(iq))).font(F.plex(10.5, .medium)).foregroundStyle(PrayerSky.light.opacity(0.7)).lineLimit(1).minimumScaleFactor(0.8)
                         Text(tr("الشيخ {0}", p.name)).font(F.amiri(15.5, bold: true)).foregroundStyle(PrayerSky.light).lineLimit(1).minimumScaleFactor(0.75)
+                    } else if let n {
+                        // the week's imams not published yet: still about the prayer
+                        let name = n.key == "jumuah" ? tr("الجمعة") : Haram.prayerName(n.key)
+                        let iq = n.at.addingTimeInterval(TimeInterval((n.key == "jumuah" ? Haram.khutbahMin : Haram.iqamaMin(mosque, n.key)) * 60))
+                        Text(tr("صلاة {0} · الإقامة {1}", name, Haram.clock(iq))).font(F.plex(10.5, .medium)).foregroundStyle(PrayerSky.light.opacity(0.7)).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(tr("لم يُعلن الإمام بعد")).font(F.amiri(15.5, bold: true)).foregroundStyle(PrayerSky.light.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.75)
                     } else {
                         Text(m.city).font(F.plex(10.5, .medium)).foregroundStyle(PrayerSky.light.opacity(0.7)).lineLimit(1)
                         Text(m.name).font(F.amiri(16, bold: true)).foregroundStyle(PrayerSky.light).lineLimit(1)
