@@ -90,6 +90,11 @@ jobs:
               sleep 9; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 900 -s format jpeg -s formatOptions 70 /tmp/p.png --out "shots/F-$1-${2//:/_}-$3-a.jpg" >/dev/null 2>&1 || true
               sleep 6; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 900 -s format jpeg -s formatOptions 70 /tmp/p.png --out "shots/F-$1-${2//:/_}-$3-b.jpg" >/dev/null 2>&1 || true; }
             FS ar 591:1 default; FS ar 592:1.6 default; FS en 591:1 dark
+            # the prayer page's cards on their photographed skies (2.10.191), light and dark, scrolled down to the timeline
+            for th in default dark; do SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="theme=$th" SIMCTL_CHILD_BZ_ROUTE=prayer T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+              sleep 14; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 900 -s format jpeg -s formatOptions 70 /tmp/p.png --out "shots/PR-$th-a.jpg" >/dev/null 2>&1 || true
+              xcrun simctl io "$UDID" swipe 200 700 200 150 >/dev/null 2>&1 || true; sleep 2
+              T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 900 -s format jpeg -s formatOptions 70 /tmp/p.png --out "shots/PR-$th-b.jpg" >/dev/null 2>&1 || true; done
             exit 0
           fi
           # [ux]: the mushaf small, middle and large (pages 1, 2, 50, 604), the designer's reciters, the suggested accounts and

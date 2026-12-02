@@ -380,6 +380,26 @@ struct PrayerTimeline: View {
             .background(alignment: .leading) { Rectangle().fill(c.gold.opacity(0.22)).frame(width: 1.5).padding(.vertical, 18).padding(.leading, rail / 2 - 0.75) }
         }
     }
+    /// the prayer's sky: its photograph (the moon at tonight's phase on the night's), darker on the words' side
+    private func photo(_ key: String) -> some View {
+        ZStack {
+            SkyPhotoView(key: Self.photoKey(key), moonDay: SkyPick.hijriDay(now), moonAt: CGPoint(x: L.rtl ? 0.36 : 0.64, y: 0.3), moonR: 0.045)
+            LinearGradient(colors: [.black.opacity(0.45), .black.opacity(0.12), .clear], startPoint: L.rtl ? .trailing : .leading, endPoint: L.rtl ? UnitPoint(x: 0.3, y: 0.5) : UnitPoint(x: 0.7, y: 0.5))
+                .environment(\.layoutDirection, .leftToRight)
+            LinearGradient(colors: [.clear, .black.opacity(0.22)], startPoint: .top, endPoint: .bottom)
+        }
+        .allowsHitTesting(false)
+    }
+    /// which photograph each prayer wears: the sky at its time
+    static func photoKey(_ k: String) -> String {
+        switch k {
+        case "fajr": return "dawn"
+        case "asr": return "afternoon"
+        case "maghrib": return "sunset"
+        case "isha": return "night_clear"
+        default: return "day_clear"
+        }
+    }
     private func dot() -> some View {
         Circle().fill(c.bg).frame(width: 11, height: 11).overlay(Circle().strokeBorder(c.gold.opacity(0.45), lineWidth: 1.5)).frame(width: rail)
     }
@@ -410,8 +430,8 @@ struct PrayerTimeline: View {
                 bell(p)
             }
             .padding(.horizontal, 18).padding(.vertical, 14)
-            // the sky of the prayer's time over the Haram, as on the home card
-            .background(SkyBackdrop(sky: sky, compact: true).clipShape(RoundedRectangle(cornerRadius: 22)))
+            // the photographed sky of the prayer's time, as on the home card (it was a drawn sky over the Haram)
+            .background(photo(p.key).clipShape(RoundedRectangle(cornerRadius: 22)))
             .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color.white.opacity(0.09)))
             .saturation(past ? 0.55 : 1)
         }.opacity(past ? 0.66 : 1)
@@ -433,7 +453,7 @@ struct PrayerTimeline: View {
                 bell(p, big: true)
             }
             .padding(.horizontal, 18).padding(.vertical, 20)
-            .background(SkyBackdrop(sky: sky, compact: true).clipShape(RoundedRectangle(cornerRadius: 24)))
+            .background(photo(p.key).clipShape(RoundedRectangle(cornerRadius: 24)))
             .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(sky.acc.opacity(0.55), lineWidth: 1.2))
             .shadow(color: sky.acc.opacity(0.25), radius: 14, y: 6)
         }
