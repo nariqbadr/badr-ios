@@ -55,9 +55,12 @@ struct ImamMedal: View {
     var initial: String = "؟"
     var size: CGFloat = 46
     @State private var img: UIImage?
+    /// the metal follows the person's colour (gold with emerald, silver with silver, …)
+    @Environment(\.pal) private var c
+    private var ink: Color { c.gold.mix(.black, 0.62) }
     var body: some View {
         ZStack {
-            EightStar().fill(LinearGradient(colors: [Color(hex: 0xFFF3DDA4), Color(hex: 0xFF9C7535)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            EightStar().fill(LinearGradient(colors: [c.gold.mix(.white, 0.5), c.gold.mix(.black, 0.3)], startPoint: .topLeading, endPoint: .bottomTrailing))
                 .frame(width: size + 6, height: size + 6)
             face.frame(width: size, height: size).clipShape(EightStar())
         }
@@ -70,23 +73,23 @@ struct ImamMedal: View {
     }
     private var face: some View {
         ZStack {
-            RadialGradient(colors: [Color(hex: 0xFFF6E3B0), Color(hex: 0xFFD4AE63), Color(hex: 0xFF8E6B2E)], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: size * 0.8)
+            RadialGradient(colors: [c.gold.mix(.white, 0.55), c.gold, c.gold.mix(.black, 0.38)], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: size * 0.8)
             if let img {
                 // the face sits in the upper part of most photos: the crop keeps the top
                 Image(uiImage: img).resizable().scaledToFill().frame(width: size, height: size, alignment: .top).clipped()
                     .grayscale(1).contrast(1.35).brightness(0.04).blendMode(.multiply)
             } else if photo == nil || photo?.isEmpty == true {
                 // no imam named yet: the app's emblem engraved in the gold
-                Image("Logo").renderingMode(.template).resizable().scaledToFit().padding(size * 0.2).foregroundStyle(Color(hex: 0xD95A3E14))
+                Image("Logo").renderingMode(.template).resizable().scaledToFit().padding(size * 0.2).foregroundStyle(ink.opacity(0.85))
             } else {
-                Text(initial).font(F.amiri(size * 0.42, bold: true)).foregroundStyle(Color(hex: 0xFF5A3E14))
+                Text(initial).font(F.amiri(size * 0.42, bold: true)).foregroundStyle(ink)
             }
             // the fine engraved rings of a coin
             Canvas { ctx, sz in
                 let c = CGPoint(x: sz.width / 2, y: sz.height * 0.6)
                 var r: CGFloat = 2.3
                 while r < sz.width {
-                    ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)), with: .color(Color(hex: 0x215A3C14)), lineWidth: 0.6)
+                    ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)), with: .color(ink.opacity(0.13)), lineWidth: 0.6)
                     r += 2.6
                 }
             }.blendMode(.multiply)

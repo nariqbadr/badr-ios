@@ -811,7 +811,7 @@ struct HaramBar: View {
                     let ticking = st.kind == "next" || st.kind == "wait"
                     VStack(alignment: .trailing, spacing: 0) {
                         Text(st.kind == "next" ? tr("الأذان بعد") : st.kind == "wait" ? tr("الإقامة بعد") : st.label)
-                            .font(F.plex(10.5, .medium)).foregroundStyle(Color(hex: 0xD9E3C88D)).lineLimit(1).minimumScaleFactor(0.75)
+                            .font(F.plex(10.5, .medium)).foregroundStyle(c.gold.mix(.white, 0.35).opacity(0.9)).lineLimit(1).minimumScaleFactor(0.75)
                         Text(st.value).font(F.amiri(ticking ? 19 : 15.5, bold: true)).foregroundStyle(PrayerSky.light).monospacedDigit().lineLimit(1)
                             .environment(\.layoutDirection, ticking ? .leftToRight : L.dir)
                     }
@@ -822,7 +822,7 @@ struct HaramBar: View {
             .padding(.vertical, 7).padding(.trailing, 12).padding(.leading, 62)
             .background(RoundedRectangle(cornerRadius: 18).fill(.ultraThinMaterial).environment(\.colorScheme, .dark))
             .background(RoundedRectangle(cornerRadius: 18).fill(Color(hex: 0x8C100E0B)))
-            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color(hex: 0x38E3C88D)))
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(c.gold.mix(.white, 0.35).opacity(0.25)))
             .overlay(alignment: .bottomLeading) {
                 ImamMedal(photo: n?.imam?.photo, initial: String((n?.imam?.nameAr ?? m.name).replacingOccurrences(of: "أ.د. ", with: "").replacingOccurrences(of: "د. ", with: "").prefix(1)), size: 46)
                     .padding(.leading, 8).padding(.bottom, 4)
