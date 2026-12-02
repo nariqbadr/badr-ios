@@ -83,7 +83,7 @@ struct Shots: View {
             if let x = try? JSONEncoder().encode(SkyPick.Wx(code: code, t: 18, feel: 17, hi: 23, lo: 12, at: Date().timeIntervalSince1970)) { Shared.d.set(x, forKey: "w_wx") }
             let sp = WSky.pal(k)
             func sky<V: View>(_ v: V, _ w: CGFloat, _ h: CGFloat) -> some View {
-                ZStack { SkyPhotoView(key: k, moonDay: 22, small: true); LinearGradient(colors: [.black.opacity(0.28), .black.opacity(0.08), .black.opacity(0.32)], startPoint: .top, endPoint: .bottom); v.padding(16) }
+                ZStack { SkyPhotoView(key: k, moonDay: 22, small: true, moonAt: w < 200 ? CGPoint(x: 0.12, y: 0.5) : CGPoint(x: 0.5, y: 0.45), moonR: w < 200 ? 0.06 : 0.035); LinearGradient(colors: [.black.opacity(0.28), .black.opacity(0.08), .black.opacity(0.32)], startPoint: .top, endPoint: .bottom); v.padding(16) }
                     .frame(width: w, height: h).clipShape(RoundedRectangle(cornerRadius: 22)).environment(\.layoutDirection, WL.dir)
             }
             save("S-\(k)-small", sky(NextSmall(d: PDay(now), p: sp).overlay(alignment: .topTrailing) { WxCorner(at: now).offset(x: 4, y: -4) }.shadow(color: .black.opacity(0.4), radius: 3), 170, 170))

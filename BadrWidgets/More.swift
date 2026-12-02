@@ -423,11 +423,13 @@ enum WSky {
 /// the sky as the widget's background, darker where the words are
 struct SkyCard: ViewModifier {
     let at: Date
+    @Environment(\.widgetFamily) private var fam
     func body(content: Content) -> some View {
         let k = WSky.key(at)
         content.containerBackground(for: .widget) {
             ZStack {
-                SkyPhotoView(key: k, moonDay: SkyPick.hijriDay(at), small: true)
+                // the moon clear of the words: beside the prayer's name on the small one, between the rows on the medium one
+                SkyPhotoView(key: k, moonDay: SkyPick.hijriDay(at), small: true, moonAt: fam == .systemSmall ? CGPoint(x: 0.12, y: 0.5) : CGPoint(x: 0.5, y: 0.45), moonR: fam == .systemSmall ? 0.06 : 0.035)
                 LinearGradient(colors: [.black.opacity(0.28), .black.opacity(0.08), .black.opacity(0.32)], startPoint: .top, endPoint: .bottom)
             }
         }
@@ -439,7 +441,7 @@ struct WxCorner: View {
     var body: some View {
         if let w = WSky.wx {
             HStack(spacing: 3) {
-                Image(systemName: SkyPick.symbol(w.code, night: SkyPick.isNight(SkyPick.slot(WSky.times(at), at)))).symbolRenderingMode(.multicolor).font(.system(size: 11))
+                Image(systemName: SkyPick.symbol(w.code, night: SkyPick.nightKey(WSky.key(at)))).font(.system(size: 11, weight: .medium)).foregroundStyle(.white)
                 Text(Int(w.t.rounded()).ar + "°").font(plex(11.5, .semibold)).foregroundStyle(.white)
             }
             .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(.black.opacity(0.22)))

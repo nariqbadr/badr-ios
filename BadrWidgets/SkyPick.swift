@@ -76,17 +76,19 @@ enum SkyPick {
         default: return "صافٍ"
         }
     }
-    /// the weather's symbol (SF Symbols), the moon on a clear night
+    /// the weather's symbol (SF Symbols, outlined in white as on the website), the moon on a clear night
     static func symbol(_ code: Int, night: Bool) -> String {
         switch cls(code) {
-        case "partly": return night ? "cloud.moon.fill" : "cloud.sun.fill"
-        case "overcast": return (71...77).contains(code) || code == 85 || code == 86 ? "snowflake" : "cloud.fill"
-        case "fog": return "cloud.fog.fill"
-        case "rain": return (95...99).contains(code) ? "cloud.bolt.rain.fill" : "cloud.rain.fill"
-        default: return night ? "moon.stars.fill" : "sun.max.fill"
+        case "partly": return night ? "cloud.moon" : "cloud.sun"
+        case "overcast": return (71...77).contains(code) || code == 85 || code == 86 ? "snowflake" : "cloud"
+        case "fog": return "cloud.fog"
+        case "rain": return (95...99).contains(code) ? "cloud.bolt.rain" : "cloud.rain"
+        default: return night ? "moon" : "sun.max"
         }
     }
     static func isNight(_ slot: String) -> Bool { ["dusk", "night"].contains(slot) }
+    /// a night picture (the weather's symbol shows the moon, not the sun)
+    static func nightKey(_ key: String) -> Bool { key.hasPrefix("night") || key == "dusk" || key == "rain_night" }
     /// the lit part of the moon on this Hijri day, in a circle of radius r at c (waxing: lit on the right)
     static func moonLit(day: Int, c: CGPoint, r: CGFloat) -> Path {
         let f = (Double(max(1, min(30, day))) - 0.5) / 29.53, k = CGFloat(cos(2 * .pi * f)), waxing = f < 0.5
@@ -111,6 +113,9 @@ struct SkyPhotoView: View {
     var moonDay: Int = 15
     /// the widget's smaller copies («wsky-…»)
     var small = false
+    /// where the moon is (fractions of the width and the height) and its radius (fraction of the width)
+    var moonAt = CGPoint(x: 0.52, y: 0.17)
+    var moonR: CGFloat = 0.033
     var body: some View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height
@@ -119,7 +124,7 @@ struct SkyPhotoView: View {
                     Image(uiImage: img).resizable().scaledToFill().frame(width: w, height: h, alignment: .bottom).clipped()
                 } else { SkyPick.ground(key) }
                 if SkyPick.moonOn(key) && SkyPick.litFraction(moonDay) >= 0.04, let moon = SkyImages.image("moon", small: small, ext: "png") {
-                    let r = max(9, w * 0.033), c = CGPoint(x: w * 0.52, y: h * 0.17)
+                    let r = max(9, w * moonR), c = CGPoint(x: w * moonAt.x, y: h * moonAt.y)
                     Canvas { ctx, _ in
                         ctx.fill(Path(ellipseIn: CGRect(x: c.x - r * 3.2, y: c.y - r * 3.2, width: r * 6.4, height: r * 6.4)),
                                  with: .radialGradient(Gradient(colors: [Color(red: 0.91, green: 0.93, blue: 0.99).opacity(0.28), .clear]), center: c, startRadius: 0, endRadius: r * 3.2))

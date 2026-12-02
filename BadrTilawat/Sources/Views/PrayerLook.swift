@@ -78,8 +78,8 @@ struct PrayerBand: View {
                 ZStack(alignment: .top) {
                     SkyPhotoView(key: key, moonDay: SkyPick.hijriDay(now))
                     // the words stay readable on a bright sky: darker at the top and on the words' side
-                    LinearGradient(colors: [.black.opacity(0.22), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.4)).allowsHitTesting(false)
-                    LinearGradient(colors: [.black.opacity(0.25), .clear], startPoint: L.rtl ? .trailing : .leading, endPoint: L.rtl ? UnitPoint(x: 0.45, y: 0.5) : UnitPoint(x: 0.55, y: 0.5))
+                    LinearGradient(colors: [.black.opacity(0.3), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.45)).allowsHitTesting(false)
+                    LinearGradient(colors: [.black.opacity(0.42), .black.opacity(0.12), .clear], startPoint: L.rtl ? .trailing : .leading, endPoint: L.rtl ? UnitPoint(x: 0.35, y: 0.5) : UnitPoint(x: 0.65, y: 0.5))
                         .environment(\.layoutDirection, .leftToRight).allowsHitTesting(false)
                     // in a prohibited time the horizon warms
                     if nahy != nil {
@@ -87,16 +87,16 @@ struct PrayerBand: View {
                             .blendMode(.screen).allowsHitTesting(false)
                     }
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack(alignment: .top) {
+                        HStack(alignment: .center) {
                             place
                             Spacer(minLength: 8)
-                            if let w = weather.now { WxChip(w: w, night: SkyPick.isNight(slot)) }
+                            if let w = weather.now { WxChip(w: w, night: SkyPick.nightKey(key)) }
                         }
                         if let n = next { hero(n, now: now, list: today, acc: acc, nahy: nahy) }
                     }.padding(.horizontal, 16).padding(.top, 12)
-                    .shadow(color: .black.opacity(0.45), radius: 5, y: 1)
+                    .shadow(color: .black.opacity(0.55), radius: 6, y: 1)
                 }
-                .frame(height: 226).clipped()
+                .frame(height: 216).clipped()
                 VStack(spacing: 14) {
                     if let nh = nahy { nahyPill(nh) }
                     DayLine(list: list, next: next, pos: tomorrow ? -1 : Self.pos(today, now), acc: acc, now: now, glow: nahy?.span)
@@ -154,11 +154,11 @@ struct PrayerBand: View {
         let left = max(0, Int(n.time.timeIntervalSince(now)))
         return HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(tr("الصلاة القادمة")).font(F.plex(12, .semibold)).foregroundStyle(PrayerSky.muted)
+                Text(tr("الصلاة القادمة")).font(F.plex(12, .semibold)).foregroundStyle(PrayerSky.soft)
                 Text(prayerLabel(n)).font(F.amiri(44, bold: true)).foregroundStyle(PrayerSky.light).lineLimit(1).minimumScaleFactor(0.6)
                     .shadow(color: .black.opacity(0.35), radius: 9, y: 2)
                 HStack(spacing: 4) {
-                    Text(tr("الأذان")).font(F.plex(12.5, .medium)).foregroundStyle(PrayerSky.muted)
+                    Text(tr("الأذان")).font(F.plex(12.5, .medium)).foregroundStyle(PrayerSky.soft)
                     Text(Fmt.time(n.time)).font(F.amiri(15, bold: true)).foregroundStyle(PrayerSky.light)
                 }
             }
@@ -202,8 +202,8 @@ struct CountRing: View {
     @Environment(\.layoutDirection) private var dir
     var body: some View {
         ZStack {
-            Circle().fill(Color.black.opacity(0.18))
-            Circle().stroke(Color.white.opacity(0.14), lineWidth: 3)
+            Circle().fill(Color.black.opacity(0.26))
+            Circle().stroke(Color.white.opacity(0.16), lineWidth: 3)
             Circle().trim(from: 0, to: prog).stroke(acc, style: StrokeStyle(lineWidth: 3.2, lineCap: .round))
                 .rotationEffect(.degrees(-90)).scaleEffect(x: dir == .rightToLeft ? -1 : 1, y: 1)
             VStack(spacing: 0) {

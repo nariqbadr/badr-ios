@@ -51,22 +51,21 @@ import WidgetKit
     }
 }
 
-/// The weather on the card: the condition's symbol and the temperature, the day's highest and lowest under it — on glass.
+/// The weather on the card, in the place row: the condition's symbol and the temperature, the day's highest and lowest — on glass.
 struct WxChip: View {
     let w: SkyPick.Wx; let night: Bool
     var body: some View {
-        HStack(spacing: 7) {
-            Image(systemName: SkyPick.symbol(w.code, night: night)).symbolRenderingMode(.multicolor).font(.system(size: 17))
-            VStack(alignment: .leading, spacing: -1) {
-                Text(Int(w.t.rounded()).ar + "°").font(F.plex(18, .medium)).foregroundStyle(.white).monospacedDigit()
-                Text(tr(SkyPick.text(w.code))).font(F.plex(9.5)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                Text("↑" + Int(w.hi.rounded()).ar + "°").font(F.plex(9.5, .medium)).foregroundStyle(.white.opacity(0.85))
-                Text("↓" + Int(w.lo.rounded()).ar + "°").font(F.plex(9.5, .medium)).foregroundStyle(.white.opacity(0.7))
+        // (as on the website) the condition's symbol and the temperature, then the day's highest and lowest, tiny, one over the other;
+        // the condition's words are read out, not shown
+        HStack(spacing: 6) {
+            Image(systemName: SkyPick.symbol(w.code, night: night)).font(.system(size: 15, weight: .medium)).foregroundStyle(.white)
+            Text(Int(w.t.rounded()).ar + "°").font(F.plex(16, .medium)).foregroundStyle(.white).monospacedDigit()
+            VStack(alignment: .leading, spacing: -2) {
+                Text("↑" + Int(w.hi.rounded()).ar + "°").font(F.plex(8.5, .medium)).foregroundStyle(.white.opacity(0.85))
+                Text("↓" + Int(w.lo.rounded()).ar + "°").font(F.plex(8.5, .medium)).foregroundStyle(.white.opacity(0.7))
             }
         }
-        .padding(.horizontal, 10).padding(.vertical, 5)
+        .padding(.horizontal, 9).padding(.vertical, 3)
         .background(RoundedRectangle(cornerRadius: 14).fill(Color(red: 20 / 255, green: 24 / 255, blue: 40 / 255).opacity(0.34)))
         .background(.ultraThinMaterial.opacity(0.55), in: RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.16)))
