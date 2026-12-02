@@ -81,11 +81,11 @@ has() { dump; grep -c "$1" /tmp/ui.xml; }
 adb logcat -c; adb logcat -b crash -c
 setpref lang ar
 for sw in "dawn 0,14" "sunrise 0,15" "day_clear 0,24" "day_cloudy 3,19" "afternoon 1,21" "sunset 0,18" "dusk 0,16" "night_clear 0,15" "night_clouds 2,16" "night_overcast 3,14" "rain 61,14" "rain_night 63,13" "fog 45,12"; do
-  set -- $sw; gox home 18 "--es sky $1 --es wx $2"; up 1; up 2; lshot "S-ar-$1"
+  set -- $sw; gox home 18 "--es sky $1 --es wx $2"; up 1; lshot "S-ar-$1"
 done
-gox home 18 "--es sky night_clear"; up 1; up 2; lshot "S-ar-night_clear-nowx"
+gox home 18 "--es sky night_clear"; up 1; lshot "S-ar-night_clear-nowx"
 setpref lang en
-for sw in "afternoon 1,21" "night_clouds 2,16"; do set -- $sw; gox home 18 "--es sky $1 --es wx $2"; up 1; up 2; lshot "S-en-$1"; done
+for sw in "afternoon 1,21" "night_clouds 2,16"; do set -- $sw; gox home 18 "--es sky $1 --es wx $2"; up 1; lshot "S-en-$1"; done
 setpref lang ar
 # the widgets as drawn (the prayer widget, small and wide) in two skies
 for sw in "night_clear 0,15" "rain 61,14"; do
