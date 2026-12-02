@@ -17,7 +17,7 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let lm = CLLocationManager()
     private var locCont: CheckedContinuation<CLLocation?, Never>?
 
-    override private init() { super.init(); lm.delegate = self; lm.desiredAccuracy = kCLLocationAccuracyHundredMeters }
+    override private init() { super.init(); lm.delegate = self; lm.desiredAccuracy = kCLLocationAccuracyBest }   // the street right, not only the city (it was ±100 m and more)
 
     var place: String { Store.shared.str("place") }
     var hasPlace: Bool { Store.shared.double("lat") != nil }
@@ -93,9 +93,19 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
             for _ in 0..<60 where lm.authorizationStatus == .notDetermined { try? await Task.sleep(nanoseconds: 500_000_000) }
         }
         if authorized, let loc = await withCheckedContinuation({ (c: CheckedContinuation<CLLocation?, Never>) in locCont?.resume(returning: nil); locCont = c; lm.requestLocation() }) {
-            // the same spot (within a kilometre): nothing to compute again
-            if let la = Store.shared.double("lat"), let lo = Store.shared.double("lon"), Store.shared.str("placeBy") == "gps", !Store.shared.str("place").isEmpty,
-               loc.distance(from: CLLocation(latitude: la, longitude: lo)) < 1000 { return true }
+            // the same spot (within a kilometre): the times stay as they are; but moved more than a street away, the place's
+            // coordinates and its street follow the phone (they kept an earlier fix up to a kilometre off, the wrong street)
+            if let la = Store.shared.double("lat"), let lo = Store.shared.double("lon"), Store.shared.str("placeBy") == "gps", !Store.shared.str("place").isEmpty {
+                let d = loc.distance(from: CLLocation(latitude: la, longitude: lo))
+                if d < 1000 {
+                    if d > 60 && loc.horizontalAccuracy >= 0 && loc.horizontalAccuracy < 100 {
+                        Store.shared.set("lat", loc.coordinate.latitude); Store.shared.set("lon", loc.coordinate.longitude)
+                        if let pm = try? await CLGeocoder().reverseGeocodeLocation(loc, preferredLocale: L.locale).first { _ = placeName(pm) }
+                        rev += 1
+                    }
+                    return true
+                }
+            }
             await save(loc.coordinate.latitude, loc.coordinate.longitude, by: "gps"); return true
         }
         // the internet's guess (often a town away) only when there is no place yet, or the one there is was a guess too
