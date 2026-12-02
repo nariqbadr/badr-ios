@@ -1,0 +1,28 @@
+name: rec-fetch
+on: push
+permissions: { contents: write, actions: read }
+jobs:
+  f:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: get the recording's results
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          RUN=$(cat tools/run.txt)
+          mkdir -p res && gh run download "$RUN" -R "${{ github.repository }}" -n rec -D res || true
+          ls -la res
+      - name: who is on screen (the channel's lower third), every 20 s of each rak'ah
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg tesseract-ocr tesseract-ocr-ara >/dev/null
+          mkdir -p res/ocr
+          for v in res/rakah*.mp4; do [ -f "$v" ] || continue; b=$(basename "$v" .mp4)
+            ffmpeg -loglevel error -i "$v" -vf "fps=1/20,crop=iw:ih*0.2:0:ih*0.78,scale=iw*3:-1" "res/ocr/$b-%02d.png"
+          done
+          for f in res/ocr/*.png; do echo "== $f"; tesseract "$f" - -l ara --psm 6 2>/dev/null | tr -s '\n' ' '; echo; done > res/ocr.txt
+          cat res/ocr.txt | head -80
+      - name: publish (branch rec-results)
+        run: |
+          cd res && git init -q && git config user.email a@b && git config user.name bot
+          find . -name "*.mp4" -size +60M -delete
+          git checkout -q -b rec-results && git add -A && git commit -qm "results of run $(cat ../tools/run.txt)" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:rec-results
