@@ -1,6 +1,8 @@
 import SwiftUI
 
 /// «إذاعة القرآن الكريم» from Saudi Arabia: a live stream played by the recitations' player (lock screen, background, sleep timer).
+extension Notification.Name { static let radioOn = Notification.Name("radioOn") }
+
 enum Radio {
     static let id = "live:radio"
     /// the dashboard's settings («مباشر ← روابط البث والإذاعة»)
@@ -19,37 +21,54 @@ enum Radio {
     @MainActor static func toggle() {
         let p = AudioPlayer.shared
         if isCurrent { p.toggle() } else { AdhanPlayer.shared.stop(); p.play(track()) }
+        // the stream above goes quiet while the radio plays
+        if p.playing { NotificationCenter.default.post(name: .radioOn, object: nil) }
     }
 }
 
-/// «الحرم المكي · المسجد النبوي · إذاعة القرآن» on the live page.
-struct LiveChips: View {
-    @Binding var mosque: String
-    @Binding var radio: Bool
+/// One of the two mosques under the player: its picture with «مباشر», its city and name, and what is happening there now.
+struct MosquePick: View {
+    let k: String, on: Bool, pick: () -> Void
     @Environment(\.pal) private var c
     var body: some View {
-        let items: [(String, String)] = [("mk", tr("الحرم المكي"))] + (Haram.madinahOn ? [("md", tr("المسجد النبوي"))] : []) + (Radio.on ? [("radio", tr("إذاعة القرآن"))] : [])
-        if items.count > 1 {
-            HStack(spacing: 4) {
-                ForEach(items, id: \.0) { k, label in
-                    let on = k == "radio" ? radio : (!radio && mosque == k)
-                    Button {
-                        withAnimation(.easeOut(duration: 0.25)) {
-                            if k == "radio" { radio = true } else { radio = false; Haram.choose(k); mosque = k }
-                            UserDefaults.standard.set(radio, forKey: "liveRadio")
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            if k == "radio" { Circle().fill(Color(hex: 0xFFE5534B)).frame(width: 7, height: 7) }
-                            Text(label).font(F.plex(12.5, .bold)).lineLimit(1).fixedSize()
-                        }
-                        .foregroundStyle(on ? c.onGold : c.text)
-                        .padding(.horizontal, 12).padding(.vertical, 7)
-                        .background(Capsule().fill(on ? AnyShapeStyle(c.goldBrush) : AnyShapeStyle(Color.clear)))
-                    }.buttonStyle(.plain)
+        let src = Haram.src(k), m = Haram.mosque(k)
+        Button(action: pick) {
+            VStack(alignment: .leading, spacing: 6) {
+                ZStack {
+                    Color(hex: 0xFF0B1714)
+                    if !src.poster.isEmpty { RemoteImage(raw: src.poster) }
+                    LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.45)], startPoint: .top, endPoint: .bottom)
+                    if !on { SiteIcon(name: "play", size: 16, color: .white).frame(width: 36, height: 36).background(Circle().fill(.white.opacity(0.2))) }
                 }
-            }.padding(4).background(Capsule().fill(c.surface)).overlay(Capsule().stroke(c.line))
-        }
+                .aspectRatio(16 / 10, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(alignment: .topLeading) {
+                    HStack(spacing: 4) { Circle().fill(.white).frame(width: 5, height: 5); Text(tr("مباشر")).font(F.plex(10.5, .bold)) }
+                        .foregroundStyle(.white).padding(.horizontal, 7).padding(.vertical, 2).background(Capsule().fill(Color(hex: 0xFFE5534B))).padding(6)
+                }
+                .overlay(alignment: .bottomLeading) {
+                    if on { Text(tr("يُعرض الآن")).font(F.plex(10.5, .semibold)).foregroundStyle(.white).padding(.horizontal, 7).padding(.vertical, 2).background(Capsule().fill(.black.opacity(0.6))).padding(6) }
+                }
+                Text(m.city).font(F.plex(11.5, .semibold)).foregroundStyle(c.gold)
+                Text(m.name).font(F.amiri(18, bold: true)).foregroundStyle(c.text).lineLimit(1).minimumScaleFactor(0.8)
+                TimelineView(.periodic(from: .now, by: 1)) { tl in
+                    let st = Haram.state(k, tl.date)
+                    Text(st.kind == "now" ? st.label : "\(st.label) \(st.value)").font(F.plex(11)).foregroundStyle(c.muted).lineLimit(2).monospacedDigit()
+                }
+            }
+            .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 18).fill(c.surface))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(on ? c.gold : c.line, lineWidth: on ? 1.5 : 1))
+            .shadow(color: on ? c.gold.opacity(0.25) : .clear, radius: 12, y: 6)
+        }.buttonStyle(.plain).disabled(on)
+    }
+}
+
+/// A small heading with a hairline after it («إذاعة القرآن الكريم ———»).
+struct SectionLine: View {
+    let title: String
+    @Environment(\.pal) private var c
+    var body: some View {
+        HStack(spacing: 10) { Text(title).font(F.plex(14, .bold)).foregroundStyle(c.muted); Rectangle().fill(c.line).frame(height: 1) }.padding(.top, 10)
     }
 }
 
@@ -64,42 +83,42 @@ struct RadioCard: View {
         let mine = p.current?.id == Radio.id
         let playing = mine && p.playing
         let wait = playing && clk.buffering
-        VStack(spacing: 14) {
-            Image("RadioArt").resizable().scaledToFit()
-                .clipShape(RoundedRectangle(cornerRadius: 22))
-                .overlay(RoundedRectangle(cornerRadius: 22).stroke(.white.opacity(0.05)))
-                .shadow(color: .black.opacity(0.45), radius: 24, y: 16)
-                .scaleEffect(playing && !wait ? 1.0 : 0.97).animation(.easeOut(duration: 0.6), value: playing && !wait)
-                .frame(maxWidth: 340).padding(.bottom, 6)
-            HStack(spacing: 10) {
-                HStack(spacing: 6) {
-                    LiveDot(on: playing && !wait)
-                    Text(tr("على الهواء")).font(F.plex(12, .bold))
-                }.foregroundStyle(Color(hex: 0xFFE5534B)).padding(.horizontal, 11).padding(.vertical, 4)
-                    .background(Capsule().fill(Color(hex: 0xFFE5534B).opacity(0.1))).overlay(Capsule().stroke(Color(hex: 0xFFE5534B).opacity(0.28)))
-                Text(tr(cfg.sub)).font(F.plex(13)).foregroundStyle(c.muted)
-            }
-            Text(tr(cfg.title)).font(F.amiri(34, bold: true)).foregroundStyle(c.text).multilineTextAlignment(.center)
-            Text(stateText(playing: playing, wait: wait)).font(F.plex(14)).foregroundStyle(c.muted).multilineTextAlignment(.center)
-            RadioWave(playing: playing && !wait).frame(height: 56).padding(.vertical, 2)
-            HStack(spacing: 18) {
-                Menu {
-                    ForEach([0, 15, 30, 60, 120], id: \.self) { m in
-                        Button(sleepLabel(m)) { p.sleep(m) }
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 14) {
+                Image("RadioArt").resizable().scaledToFit().frame(width: 96, height: 96)
+                    .clipShape(RoundedRectangle(cornerRadius: 14)).shadow(color: .black.opacity(0.4), radius: 10, y: 6)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        HStack(spacing: 5) { LiveDot(on: playing && !wait); Text(tr("على الهواء")).font(F.plex(11, .bold)) }
+                            .foregroundStyle(Color(hex: 0xFFE5534B)).padding(.horizontal, 9).padding(.vertical, 3)
+                            .background(Capsule().fill(Color(hex: 0xFFE5534B).opacity(0.1))).overlay(Capsule().stroke(Color(hex: 0xFFE5534B).opacity(0.28)))
+                        Text(tr(cfg.sub)).font(F.plex(11.5)).foregroundStyle(c.muted).lineLimit(1).minimumScaleFactor(0.8)
                     }
-                } label: { roundIcon("timer", on: p.sleepAt != nil) }.accessibilityLabel(tr("إيقاف تلقائي"))
+                    Text(tr(cfg.title)).font(F.amiri(24, bold: true)).foregroundStyle(c.text).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(stateText(playing: playing, wait: wait)).font(F.plex(12.5)).foregroundStyle(c.muted).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 0)
+            }
+            RadioWave(playing: playing && !wait).frame(height: 36)
+            HStack(spacing: 10) {
                 Button { Radio.toggle() } label: {
                     ZStack {
-                        Circle().fill(c.goldBrush).frame(width: 74, height: 74).shadow(color: c.gold.opacity(0.45), radius: 14, y: 8)
-                        if wait { ProgressView().tint(c.onGold) } else { SiteIcon(name: playing ? "pause" : "play", size: 28, color: c.onGold) }
+                        Circle().fill(c.goldBrush).frame(width: 56, height: 56).shadow(color: c.gold.opacity(0.4), radius: 10, y: 6)
+                        if wait { ProgressView().tint(c.onGold) } else { SiteIcon(name: playing ? "pause" : "play", size: 24, color: c.onGold) }
                     }
                 }.buttonStyle(.plain).accessibilityLabel(playing ? tr("إيقاف الإذاعة") : tr("تشغيل الإذاعة"))
+                Menu {
+                    ForEach([0, 15, 30, 60, 120], id: \.self) { m in Button(sleepLabel(m)) { p.sleep(m) } }
+                } label: {
+                    HStack(spacing: 8) { SiteIcon(name: "timer", size: 18, color: p.sleepAt != nil ? c.gold : c.muted); Text(p.sleepAt != nil ? stateText(playing: true, wait: false) : tr("بدون إيقاف")).font(F.plex(13, .medium)).foregroundStyle(c.text).lineLimit(1).minimumScaleFactor(0.7) }
+                        .frame(maxWidth: .infinity).frame(height: 44).overlay(Capsule().stroke(c.line))
+                }.accessibilityLabel(tr("إيقاف تلقائي"))
                 ShareLink(item: URL(string: Repo.site + "live")!) { roundIcon("share", on: false) }
             }
         }
-        .padding(.vertical, 22).padding(.horizontal, 18).frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 28).fill(c.surface))
-        .overlay(RoundedRectangle(cornerRadius: 28).stroke(c.line))
+        .padding(14).frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 24).fill(c.surface))
+        .overlay(RoundedRectangle(cornerRadius: 24).stroke(c.line))
     }
     private func roundIcon(_ n: String, on: Bool) -> some View {
         SiteIcon(name: n, size: 20, color: on ? c.gold : c.muted).frame(width: 46, height: 46).overlay(Circle().stroke(c.line))

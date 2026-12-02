@@ -101,27 +101,23 @@ struct HaramLiveView: View {
     @State private var mosque = Haram.chosen
     @State private var sound = true
     @State private var key = 0
-    @State private var radio = UserDefaults.standard.bool(forKey: "liveRadio") && Radio.on
-    var body: some View {
-        if radio { radioPage } else { streamPage }
-    }
-    /// «إذاعة القرآن الكريم»
-    private var radioPage: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                LiveChips(mosque: $mosque, radio: $radio)
-                RadioCard()
-                Text(tr("يستمر الاستماع والتطبيق في الخلفية، ويظهر التحكم على شاشة القفل.")).font(F.plex(12.5)).foregroundStyle(c.muted).multilineTextAlignment(.center)
-            }.padding(16)
-        }
-    }
+    var body: some View { streamPage }
     private var streamPage: some View {
         let src = Haram.src(mosque), m = Haram.mosque(mosque)
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 LiveEmbedFull(id: src.embed, ctl: ctl).id("\(mosque)\(key)").onAppear { ctl.sound = sound }.onChange(of: sound) { ctl.sound = $0 }.aspectRatio(16 / 9, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 22)).overlay(RoundedRectangle(cornerRadius: 22).stroke(c.line))
-                HStack { Spacer(); LiveChips(mosque: $mosque, radio: $radio); Spacer() }
+                // the two mosques as cards (the one playing framed in gold), then the radio under them
+                if Haram.madinahOn {
+                    HStack(spacing: 10) {
+                        ForEach(["mk", "md"], id: \.self) { k in MosquePick(k: k, on: k == mosque) { Haram.choose(k); withAnimation(.easeOut(duration: 0.25)) { mosque = k } } }
+                    }
+                }
+                if Radio.on {
+                    SectionLine(title: tr(Radio.cfg.title))
+                    RadioCard()
+                }
                 VStack(spacing: 2) {
                     Text(tr("البث المباشر · {0}", m.city)).font(F.plex(12)).foregroundStyle(c.gold)
                     Text(m.name).font(F.amiri(28, bold: true)).foregroundStyle(c.text)
@@ -142,7 +138,7 @@ struct HaramLiveView: View {
                     .overlay(RoundedRectangle(cornerRadius: 16).stroke(st.kind == "next" ? c.line : c.gold.opacity(0.6)))
                 }
                 HStack(spacing: 8) {
-                    Chip(text: sound ? tr("كتم الصوت") : tr("تشغيل الصوت"), icon: sound ? "mute" : "volume") { sound.toggle(); if sound { AdhanPlayer.shared.stop() }; ctl.js(sound ? "cmd('unMute');cmd('setVolume',[100]);cmd('playVideo')" : "cmd('mute')") }
+                    Chip(text: sound ? tr("كتم الصوت") : tr("تشغيل الصوت"), icon: sound ? "mute" : "volume") { sound.toggle(); if sound { AdhanPlayer.shared.stop(); if Radio.isCurrent && AudioPlayer.shared.playing { AudioPlayer.shared.pause() } }; ctl.js(sound ? "cmd('unMute');cmd('setVolume',[100]);cmd('playVideo')" : "cmd('mute')") }
                     Chip(text: tr("إعادة تحميل"), icon: "refresh") { key += 1 }
                     Chip(text: "YouTube", icon: "external") { if let u = URL(string: src.url) { UIApplication.shared.open(u) } }
                 }
@@ -195,7 +191,8 @@ struct HaramLiveView: View {
                 }
             }.padding(16)
         }
-        .onAppear { if !start.isEmpty { mosque = start; Haram.choose(start) }; if !Radio.isCurrent { AudioPlayer.shared.pause() }; AyahPlayer.shared.stop() }
+        .onAppear { if !start.isEmpty { mosque = start; Haram.choose(start) }; if !Radio.isCurrent { AudioPlayer.shared.pause() } else if AudioPlayer.shared.playing { sound = false }; AyahPlayer.shared.stop() }
+        .onReceive(NotificationCenter.default.publisher(for: .radioOn)) { _ in if sound { sound = false; ctl.js("cmd('mute')") } }
     }
 }
 
