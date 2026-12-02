@@ -1,0 +1,76 @@
+name: haram-rec
+# The loud prayers of the two Harams (Fajr, Maghrib, Isha in Makkah and Madinah): recorded from the official stream, cut,
+# made into one video, stored (archive.org and/or YouTube) and published on the site — every prayer, automatically.
+# The schedule runs only when the repository variable REC_ENABLED is 1; a manual run (Run workflow) always works.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+    inputs:
+      mosque: { description: 'mk = Makkah, md = Madinah', type: choice, options: [mk, md], default: mk }
+      prayer: { description: 'the prayer', type: choice, options: [fajr, maghrib, isha], default: maghrib }
+      now: { description: 'start recording now (not 3 min before the adhan)', type: boolean, default: false }
+permissions: { contents: write }
+jobs:
+  plan:
+    if: github.event_name == 'workflow_dispatch' || vars.REC_ENABLED == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      list: ${{ steps.p.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: haram-rec }
+      - id: p
+        run: python3 rec/plan.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          IN_MOSQUE: ${{ inputs.mosque }}
+          IN_PRAYER: ${{ inputs.prayer }}
+          IN_NOW: ${{ inputs.now }}
+  rec:
+    needs: plan
+    if: needs.plan.outputs.list != '' && needs.plan.outputs.list != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        item: ${{ fromJson(needs.plan.outputs.list) }}
+    env:
+      MOSQUE: ${{ matrix.item.mosque }}
+      PRAYER: ${{ matrix.item.prayer }}
+      PDATE: ${{ matrix.item.date }}
+      GITHUB_TOKEN: ${{ github.token }}
+      SITE_URL: ${{ vars.SITE_URL || 'https://bawazirquran.com' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: haram-rec }
+      - name: tools
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null
+          pip install -q faster-whisper rapidfuzz matplotlib numpy internetarchive
+      - name: record
+        run: python3 rec/rec.py record --mosque "$MOSQUE" --prayer "$PRAYER" --minutes "${{ matrix.item.minutes }}" ${{ matrix.item.now && '--now' || '' }}
+      - name: analyze
+        run: python3 rec/rec.py analyze --mosque "$MOSQUE" --prayer "$PRAYER"
+      - name: publish
+        run: python3 rec/publish.py
+        env:
+          BZ_REC_KEY: ${{ secrets.BZ_REC_KEY }}
+          IA_ACCESS_KEY: ${{ secrets.IA_ACCESS_KEY }}
+          IA_SECRET_KEY: ${{ secrets.IA_SECRET_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      - name: keep the log (branch rec-log)
+        if: always()
+        run: |
+          K="$MOSQUE-$PDATE-$PRAYER"; mkdir -p /tmp/stage && cp out/report.json out/transcript.json out/publish.json out/*.png /tmp/stage/ 2>/dev/null || true
+          mkdir -p /tmp/l && cd /tmp/l && git init -q && git config user.email rec@users.noreply.github.com && git config user.name haram-rec
+          R="https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+          for i in 1 2 3 4 5; do
+            if git fetch -q "$R" rec-log 2>/dev/null; then git checkout -q -f -B rec-log FETCH_HEAD; else git checkout -q --orphan rec-log 2>/dev/null || true; fi
+            mkdir -p "$K" && cp /tmp/stage/* "$K/" 2>/dev/null; git add -A && git commit -qm "log $K" || true
+            git push -q "$R" HEAD:rec-log && break; sleep $((i*3))
+          done
