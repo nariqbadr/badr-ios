@@ -577,9 +577,9 @@ struct MushafPage: View {
                                 case .basmala: Text(MushafData.basmala).font(.custom(MushafData.font, size: font)).foregroundStyle(c.text).lineLimit(1)
                                 case .words(let segs):
                                     let short = widths[i] > 0 && widths[i] <= widest * 0.55
-                                    // a line shorter than the widest is drawn a little wider (its letters stretched sideways, up to 18%)
+                                    // a line shorter than the widest is drawn a little wider (its letters stretched sideways, up to 35%)
                                     // before the rest is shared between its words: in print the letters are lengthened, the words never stand far apart
-                                    let sx = open || short || widths[i] <= 0 ? 1 : min(1.18, widest / widths[i])
+                                    let sx = open || short || widths[i] <= 0 ? 1 : min(1.35, widest / widths[i])
                                     HStack(spacing: open || short ? font * 0.28 : 0) {
                                         let toks = tokens(segs)
                                         ForEach(Array(toks.enumerated()), id: \.offset) { k, t in
