@@ -77,12 +77,18 @@ lshot() { timeout 30 adb exec-out screencap -p > /tmp/l.png && ffmpeg -v error -
 gox() { adb shell am force-stop $P; timeout 40 adb shell "am start -W -n $P/.MainActivity --ez shot true --es open '$1' $3" > /dev/null; sleep ${2:-14}; }
 dump() { timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
 has() { dump; grep -c "$1" /tmp/ui.xml; }
-# 2.10.158: the prayer page's cards in the sky of each prayer
+# full sweep: every screen, both languages, three themes; crashes and ANRs
+adb logcat -c; adb logcat -b crash -c
+R="home recitations quran prayer adhkar community library fiqh live about timeline mushaf search imams reciter collection player drawer #theme #prayer #qibla watch readtrack wird kahf friday fadail"
 setpref lang ar
-gox prayer 22; lshot "P-ar-1"; up; lshot "P-ar-2"; up; lshot "P-ar-3"
+for r in $R; do n=$(echo "$r" | tr -d '#/'); gox "$r" 16; lshot "S-ar-$n"; log "ar $r ok pid=$(adb shell pidof $P | tr -d '\r')"; done
+gox home 18; up; lshot "S-ar-home2"; up; lshot "S-ar-home3"; up; lshot "S-ar-home4"
+gox prayer 18; up; lshot "S-ar-prayer2"; up; lshot "S-ar-prayer3"
 setpref lang en
-gox prayer 22; lshot "P-en-1"; up; lshot "P-en-2"
-setpref lang ar; gox home 20; lshot "P-ar-home"
-timeout 30 adb logcat -d -s BZSWIPE > shots/swipe-log.txt 2>&1 || true
+for r in home recitations quran prayer adhkar live drawer imams library; do gox "$r" 16; lshot "S-en-$r"; log "en $r ok pid=$(adb shell pidof $P | tr -d '\r')"; done
+setpref lang ar
+for t in silver marble dawn; do setpref theme $t; gox home 18; lshot "S-th-$t-home"; gox prayer 16; lshot "S-th-$t-prayer"; gox recitations 14; lshot "S-th-$t-rec"; done
+setpref theme dark
 timeout 60 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
-log "crash lines: $(wc -l < shots/crash.txt)"
+timeout 60 adb logcat -d | grep -E "FATAL|ANR in|AndroidRuntime|Exception" | grep -v "^--" | head -200 > shots/errors.txt || true
+log "crash lines: $(wc -l < shots/crash.txt)  error lines: $(wc -l < shots/errors.txt)"
