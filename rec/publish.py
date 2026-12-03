@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """After a prayer is recorded and cut (out/report.json, out/prayer.mp4): publish it.
-  1. guard: the iqama was heard and at least one rak'ah has a surah recognised (≥ 6 words of its ayahs) — else stop
+  1. guard: the iqama was heard and the rak'ahs' surahs recognised (each in ≥ 2 pieces, ≥ 4 in all) — else stop
   2. copies: 480p, the audio (m4a), a poster frame
   3. storage: archive.org when IA_ACCESS_KEY/IA_SECRET_KEY exist (1080p + 480p + audio + poster, one item per prayer);
      YouTube when YT_CLIENT_ID/YT_CLIENT_SECRET/YT_REFRESH_TOKEN exist (YouTube's video wins; the archive item stays as a
@@ -51,7 +51,10 @@ def hijri():
 
 def main():
     rep = json.load(open(f'{OUT}/report.json'))
-    rk = [r for r in rep.get('rakahs', []) if r.get('surah') and (r.get('matched') or 0) >= 6]
+    # a rak'ah counts with its surah heard in 2 pieces or more, and 4 or more in all: Maghrib's short surahs (الكافرون، الإخلاص)
+    # are only 2–3 pieces each (3 Dec: both Maghribs were cut right and held back by «6 in one rak'ah»)
+    rk = [r for r in rep.get('rakahs', []) if r.get('surah') and (r.get('matched') or 0) >= 2]
+    if sum(r.get('matched') or 0 for r in rk) < 4: rk = []
     if not rep.get('iqama_at_s') or not rk or not os.path.exists(f'{OUT}/prayer.mp4'):
         log('not published: iqama', bool(rep.get('iqama_at_s')), 'rakahs with a surah', len(rk)); return 0
     st = state.load()
