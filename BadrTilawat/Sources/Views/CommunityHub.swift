@@ -58,7 +58,7 @@ struct RichText: View {
             })
     }
     private var attr: AttributedString {
-        let rx = try! NSRegularExpression(pattern: "(https?://[^\\s]+[^\\s.,،؛:!?)\\]])|(^|[^\\w&])@([a-zA-Z0-9_]{3,20})|(^|[^\\p{L}\\p{N}_&])#([\\p{L}\\p{N}_]{2,40})")
+        let rx = try! NSRegularExpression(pattern: "(https?://[^\\s]+[^\\s.,،؛:!?)\\]])|(^|[^\\w&])@([a-zA-Z0-9_]{3,20})|(^|[^\\p{L}\\p{N}_&])#([\\p{L}\\p{M}\\p{N}_]{2,50})")
         let ns = t as NSString
         var out = AttributedString(); var i = 0
         for m in rx.matches(in: t, range: NSRange(location: 0, length: ns.length)) {

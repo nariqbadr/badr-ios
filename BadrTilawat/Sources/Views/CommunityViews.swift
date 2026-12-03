@@ -150,7 +150,7 @@ struct ComposeView: View {
     private var isEmpty: Bool { trim(text).isEmpty && atts.isEmpty && poll == nil && parts.allSatisfy { trim($0).isEmpty } }
     private var over: Bool { ulen(text) > 280 || parts.contains { ulen($0) > 280 } }
     private func trim(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
-    var body: some View {
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if cm.me == nil {
@@ -171,6 +171,9 @@ struct ComposeView: View {
         }
         .animation(.easeOut(duration: 0.2), value: sugPeople.count * 100 + sugTags.count)
         .background(Backdrop()).navigationTitle(reply > 0 ? tr("ردّ") : quote > 0 ? tr("اقتباس") : tr("منشور جديد")).navigationBarTitleDisplayMode(.inline)
+    }
+    private var live: some View {
+        page
         .task {
             await cm.loadMe()
             // tests (BZ_ROUTE=heldsheet): the notice of a post kept back, as the poster sees it
@@ -187,27 +190,33 @@ struct ComposeView: View {
             // left another way (a tab, the swipe): kept as a draft rather than lost
             if !decided && !isEmpty && pending == nil && review == nil && held == nil { saveDraft(); decided = true; ui.say(tr("حُفظ في المسودات")) }
         }
-        .task(id: "\(focus ?? -1)|" + (token ?? "")) { await suggest(token) }
-        .onChange(of: pick) { items in
-            guard !items.isEmpty else { return }
-            loadingPick = true
-            Task {
-                var l: [Att] = []
-                for it in items { if let d = try? await it.loadTransferable(type: Data.self), let img = UIImage(data: d) { l.append(Att(image: img)) } }
-                pick = []; loadingPick = false
-                if l.isEmpty { err = Community.errors["type_not_allowed"] } else { pending = PendingBox(items: Array(l.prefix(max(1, 4 - atts.count)))) }
-            }
+        .task(id: suggestKey) { await suggest(token) }
+        .onChange(of: pick) { picked($0) }
+        .onChange(of: pickVideo) { pickedVideo($0) }
+    }
+    private var suggestKey: String { "\(focus ?? -1)|" + (token ?? "") }
+    private func picked(_ items: [PhotosPickerItem]) {
+        guard !items.isEmpty else { return }
+        loadingPick = true
+        Task {
+            var l: [Att] = []
+            for it in items { if let d = try? await it.loadTransferable(type: Data.self), let img = UIImage(data: d) { l.append(Att(image: img)) } }
+            pick = []; loadingPick = false
+            if l.isEmpty { err = Community.errors["type_not_allowed"] } else { pending = PendingBox(items: Array(l.prefix(max(1, 4 - atts.count)))) }
         }
-        .onChange(of: pickVideo) { it in
-            guard let it else { return }
-            pickVideo = nil; loadingPick = true
-            Task {
-                defer { loadingPick = false }
-                guard let mv = try? await it.loadTransferable(type: PickedMovie.self) else { err = Community.msg(CmError(code: "type_not_allowed", data: nil)); return }
-                let a = Att(video: mv.url); await a.loadThumb()
-                pending = PendingBox(items: [a])
-            }
+    }
+    private func pickedVideo(_ it: PhotosPickerItem?) {
+        guard let it else { return }
+        pickVideo = nil; loadingPick = true
+        Task {
+            defer { loadingPick = false }
+            guard let mv = try? await it.loadTransferable(type: PickedMovie.self) else { err = Community.msg(CmError(code: "type_not_allowed", data: nil)); return }
+            let a = Att(video: mv.url); await a.loadThumb()
+            pending = PendingBox(items: [a])
         }
+    }
+    private var covered: some View {
+        live
         // picked: seen first, attached only with ✓
         .fullScreenCover(item: $pending) { box in
             MediaPreview(items: box.items, confirm: true, allowAlt: cm.has("alt"), onConfirm: { pending = nil; attach(box.items) },
@@ -219,6 +228,9 @@ struct ComposeView: View {
             MediaPreview(items: atts, confirm: false, start: b.v, allowAlt: cm.has("alt"), onConfirm: {}, onCancel: { review = nil }, onRemove: { remove($0) })
                 .environmentObject(cm).environment(\.pal, c)
         }
+    }
+    var body: some View {
+        covered
         .bzSheet(isPresented: $auth) { AuthSheet() }
         .bzSheet(isPresented: $showDrafts) { DraftsSheet { d in showDrafts = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { openDraft(d) } }.presentationDetents([.medium, .large]) }
         .confirmationDialog(tr("حفظ كمسودة؟"), isPresented: $askLeave, titleVisibility: .visible) {
@@ -249,16 +261,7 @@ struct ComposeView: View {
             VStack(alignment: .leading, spacing: 10) {
                 TextField(reply > 0 ? tr("اكتب ردّك…") : poll != nil ? tr("اكتب سؤالك…") : tr("بماذا تفكر؟"), text: $text, axis: .vertical)
                     .font(F.plex(16)).lineLimit(4...12).focused($focus, equals: 0).disabled(chainId > 0)
-                if !atts.isEmpty || loadingPick {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(Array(atts.enumerated()), id: \.element.id) { k, a in
-                                AttThumb(a: a, showAlt: cm.has("alt"), open: { focus = nil; review = IntBox(v: k) }, remove: { withAnimation(.easeOut(duration: 0.25)) { remove(a) } }, retry: { send(a) })
-                            }
-                            if loadingPick { ProgressView().tint(c.gold).frame(width: 118, height: 118).background(RoundedRectangle(cornerRadius: 16).fill(c.surface2)) }
-                        }.padding(.vertical, 2)
-                    }
-                }
+                if !atts.isEmpty || loadingPick { attachRow }
                 if poll != nil {
                     PollEditor(options: Binding(get: { poll ?? ["", ""] }, set: { poll = $0 }), hours: $hours) { withAnimation(.easeOut(duration: 0.25)) { poll = nil } }
                         .transition(.opacity.combined(with: .move(edge: .top)))
@@ -267,10 +270,27 @@ struct ComposeView: View {
         }
         .background(alignment: .topLeading) { if !parts.isEmpty { threadLine(top: 48) } }
         if !att.isEmpty { PostEmbed(e: att) }
+        partsList
+        if cm.has("threads") && parts.count < 24 && !trim(text).isEmpty { addPart }
+        if let err { Text(err).font(F.plex(13)).foregroundStyle(c.danger).fixedSize(horizontal: false, vertical: true) }
+        bar
+    }
+    private var attachRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(atts.enumerated()), id: \.element.id) { k, a in
+                    AttThumb(a: a, showAlt: cm.has("alt"), open: { focus = nil; review = IntBox(v: k) }, remove: { withAnimation(.easeOut(duration: 0.25)) { remove(a) } }, retry: { send(a) })
+                }
+                if loadingPick { ProgressView().tint(c.gold).frame(width: 118, height: 118).background(RoundedRectangle(cornerRadius: 16).fill(c.surface2)) }
+            }.padding(.vertical, 2)
+        }
+    }
+    private func partText(_ k: Int) -> Binding<String> { Binding(get: { parts[safe: k] ?? "" }, set: { v in if k < parts.count { parts[k] = v } }) }
+    private var partsList: some View {
         ForEach(parts.indices, id: \.self) { k in
             HStack(alignment: .top, spacing: 10) {
                 Avatar(m: cm.me, size: 32).padding(.horizontal, 5)
-                TextField(tr("أضف منشورًا آخر…"), text: Binding(get: { parts[safe: k] ?? "" }, set: { v in if k < parts.count { parts[k] = v } }), axis: .vertical)
+                TextField(tr("أضف منشورًا آخر…"), text: partText(k), axis: .vertical)
                     .font(F.plex(15.5)).lineLimit(2...8).focused($focus, equals: k + 1).disabled(k < chainDone)
                 VStack(spacing: 6) {
                     Button { withAnimation(.easeOut(duration: 0.22)) { if k < parts.count { _ = parts.remove(at: k) } } } label: { Ico(name: "close", size: 13, color: c.muted).frame(width: 28, height: 28) }
@@ -281,13 +301,24 @@ struct ComposeView: View {
             .background(alignment: .topLeading) { if k < parts.count - 1 { threadLine(top: 38) } }
             .transition(.opacity.combined(with: .move(edge: .top)))
         }
-        if cm.has("threads") && parts.count < 24 && !trim(text).isEmpty {
-            Button { withAnimation(.easeOut(duration: 0.25)) { parts.append("") }; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { focus = parts.count } } label: {
-                HStack(spacing: 8) { Ico(name: "plus", size: 16, color: c.gold).frame(width: 30, height: 30).background(Circle().stroke(c.gold.opacity(0.5))); Text(tr("إضافة منشور")).font(F.plex(14, .semibold)).foregroundStyle(c.gold) }
-                    .padding(.leading, 6)
-            }.buttonStyle(.plain)
-        }
-        if let err { Text(err).font(F.plex(13)).foregroundStyle(c.danger).fixedSize(horizontal: false, vertical: true) }
+    }
+    private var addPart: some View {
+        Button { withAnimation(.easeOut(duration: 0.25)) { parts.append("") }; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { focus = parts.count } } label: {
+            HStack(spacing: 8) { Ico(name: "plus", size: 16, color: c.gold).frame(width: 30, height: 30).background(Circle().stroke(c.gold.opacity(0.5))); Text(tr("إضافة منشور")).font(F.plex(14, .semibold)).foregroundStyle(c.gold) }
+                .padding(.leading, 6)
+        }.buttonStyle(.plain)
+    }
+    private var publishTitle: String {
+        if busy { return progress.isEmpty ? tr("لحظات…") : progress }
+        if reply > 0 { return tr("ردّ") }
+        return parts.isEmpty ? tr("نشر") : tr("نشر الكل")
+    }
+    /// the characters of the field being written
+    private var count: Int {
+        guard let f = focus, f > 0 else { return ulen(text) }
+        return ulen(parts[safe: f - 1] ?? "")
+    }
+    private var bar: some View {
         HStack(spacing: 4) {
             let noMedia = poll != nil
             if cm.allowImages {
@@ -304,11 +335,9 @@ struct ComposeView: View {
                     .buttonStyle(.plain).disabled(!atts.isEmpty).opacity(!atts.isEmpty ? 0.4 : 1).accessibilityLabel(tr("استطلاع"))
             }
             Spacer(minLength: 6)
-            let n = focus.map { $0 > 0 ? ulen(parts[safe: $0 - 1] ?? "") : ulen(text) } ?? ulen(text)
-            CharRing(count: n)
+            CharRing(count: count)
             Rectangle().fill(c.line).frame(width: 1, height: 26).padding(.horizontal, 6)
-            GoldButton(title: busy ? (progress.isEmpty ? tr("لحظات…") : progress) : (reply > 0 ? tr("ردّ") : parts.isEmpty ? tr("نشر") : tr("نشر الكل"))) { publish() }
-                .opacity(over ? 0.5 : 1).disabled(over)
+            GoldButton(title: publishTitle) { publish() }.opacity(over ? 0.5 : 1).disabled(over)
         }
     }
     /// the line joining a thread's avatars
@@ -327,7 +356,8 @@ struct ComposeView: View {
             do {
                 if Demo.on {
                     if a.kind == "video" { cm.videoPct = 42; return }
-                    try await Task.sleep(nanoseconds: a === atts.last && atts.count > 1 ? 60_000_000_000 : 900_000_000)
+                    let slow = atts.count > 1 && a === atts.last
+                    try await Task.sleep(nanoseconds: slow ? 60_000_000_000 : 900_000_000)
                     a.media = CMedia(type: a.kind, url: "", path: "", w: 0, h: 0); a.state = 1; return
                 }
                 let m: CMedia
