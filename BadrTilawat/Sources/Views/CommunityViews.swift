@@ -241,7 +241,9 @@ struct ComposeView: View {
             Button(tr("إلغاء"), role: .cancel) {}
         } message: { Text(tr("يُحفظ على هذا الجهاز وتجده في «المسودات» عند كتابة منشور جديد.")) }
         // «حسنًا» leaves the composer; «اسحبه وعدّل الكلام» takes the post back and keeps its text here
-        .sheet(item: $held, onDismiss: { if !heldBack { keepHeldRest(); decided = true; ui.leaveGuard = nil; if !ui.path.isEmpty { ui.path.removeLast() } }; heldBack = false; heldRest = [] }) { h in
+        // (left after the notice: the post went to the review with its media already sent, so the picked video's copy in tmp
+        // is deleted as after a post that went out — it stayed there, up to the size of the video)
+        .sheet(item: $held, onDismiss: { if !heldBack { keepHeldRest(); drop(atts); decided = true; ui.leaveGuard = nil; if !ui.path.isEmpty { ui.path.removeLast() } }; heldBack = false; heldRest = [] }) { h in
             HeldSheet(preview: h.preview) { held = nil } onEdit: {
                 Task { do { try await cm.withdraw(h.id); heldBack = true; decided = false; chainId = 0; chainDone = 0; held = nil; ui.say(tr("سُحب المنشور — عدّله وانشره من جديد")) } catch { ui.say(Community.msg(error)) } }
             }.presentationDetents([.medium, .large]).modifier(SheetSkin())
@@ -436,7 +438,9 @@ struct ComposeView: View {
         if let d = draftId { Drafts.remove(d); draftId = nil }
         drop(atts)
     }
-    private func leave() { decided = true; ui.leaveGuard = nil; if !ui.path.isEmpty { ui.path.removeLast() } }
+    /// (the uploads still running stop: a Task outlives its view, and a video of up to 500 MB went on being sent after
+    /// «حفظ» had kept it as a draft — it is sent again when the draft is opened)
+    private func leave() { for a in atts { a.task?.cancel() }; decided = true; ui.leaveGuard = nil; if !ui.path.isEmpty { ui.path.removeLast() } }
     /// the bar's back button and the swipe: a composer with something in it asks first
     private func guardLeave() -> Bool {
         if decided || isEmpty || busy { return false }
@@ -460,6 +464,7 @@ struct ComposeView: View {
         let here = embed == "new" ? "" : embed
         if d.embed != here {
             if !isEmpty { saveDraft() }
+            for a in atts { a.task?.cancel() }
             decided = true; ui.leaveGuard = nil; Drafts.pendingLoad = d.id
             if !ui.path.isEmpty { ui.path[ui.path.count - 1] = .compose(d.embed.isEmpty ? "new" : d.embed) }
             return

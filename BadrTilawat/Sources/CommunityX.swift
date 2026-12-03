@@ -98,7 +98,9 @@ extension Community {
     /// accounts for «@» in the composer (the site's own search)
     func mentionPeople(_ q: String) async -> [Member] {
         if Demo.on { return Demo.people.filter { q.isEmpty || $0.handle.lowercased().hasPrefix(q.lowercased()) || $0.name.contains(q) } }
-        return (try? await api("c_search", query: ["q": q, "before": "0"]))?["people"].array.map(Member.init) ?? []
+        // (with its «@»: c_search answers nothing under 2 characters and takes the «@» off for the names, so «@m» finds
+        // people from the first letter)
+        return (try? await api("c_search", query: ["q": "@" + q, "before": "0"]))?["people"].array.map(Member.init) ?? []
     }
 }
 enum TrendCache {
@@ -112,9 +114,16 @@ enum TrendCache {
     private var pending: [Int] = []
     private var sent = Set<Int>()
     private var task: Task<Void, Never>?
+    /// a batch is on its way: its task is not cancelled (that cancelled the request, and the loop then took every id still
+    /// waiting off the list without sending it: views seen while one was being sent were lost)
+    private var sending = false
     func add(_ id: Int) {
         guard Community.shared.has("views"), id > 0, !sent.contains(id) else { return }
         sent.insert(id); pending.append(id)
+        if !sending { schedule() }
+    }
+    /// the next batch, 2 s after the last one seen (at once with 50 waiting)
+    private func schedule() {
         task?.cancel()
         task = Task { [weak self] in
             try? await Task.sleep(nanoseconds: (self?.pending.count ?? 0) >= 50 ? 0 : 2_000_000_000)
@@ -123,11 +132,15 @@ enum TrendCache {
         }
     }
     private func flush() async {
-        while !pending.isEmpty {
-            let ids = Array(pending.prefix(50)); pending.removeFirst(ids.count)
-            if Demo.on { continue }
+        sending = true
+        let all = pending; pending.removeAll()
+        for k in stride(from: 0, to: all.count, by: 50) where !Demo.on {
+            let ids = all[k..<min(k + 50, all.count)]
             _ = try? await Community.shared.api("c_view", form: ["ids": ids.map(String.init).joined(separator: ",")], retry: false)
         }
+        sending = false
+        // the ones seen meanwhile: their own batch, after the same quiet time
+        if !pending.isEmpty { schedule() }
     }
 }
 /// where a card is on screen (read without redrawing it)
