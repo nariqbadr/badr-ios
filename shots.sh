@@ -9,7 +9,7 @@ noanr() { for i in 1 2 3; do if adb shell dumpsys window windows | grep -q "Appl
 run() { adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity --ez shot true "$@" > /dev/null; }
 run; sleep 50; noanr
 for th in dark parchment; do
-  run --es theme $th --es open "\\#prayer"; sleep 28; noanr; adb exec-out screencap -p > shots/settings-$th.png
+  run --es theme $th --es open "'#prayer'"; sleep 28; noanr; adb exec-out screencap -p > shots/settings-$th.png
   adb shell dumpsys window | grep -m1 mCurrentFocus >> shots/focus.txt
 done
 run --es theme dark --es open prayer; sleep 28; noanr; adb exec-out screencap -p > shots/prayer-tab.png
