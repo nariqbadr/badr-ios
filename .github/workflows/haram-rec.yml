@@ -54,8 +54,10 @@ jobs:
       - uses: actions/checkout@v4
         with: { ref: haram-rec }
       - name: tools
+        timeout-minutes: 8
         run: |
-          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null
+          # (3 Dec: apt hung 20 min twice in haram-redo — here it would eat the minutes before the adhan) a static ffmpeg first
+          (curl -fsSL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz | tar -xJ -C /tmp && sudo cp /tmp/ffmpeg-*-static/ffmpeg /tmp/ffmpeg-*-static/ffprobe /usr/local/bin/) || (sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null)
           pip install -q faster-whisper rapidfuzz matplotlib numpy internetarchive
       - name: record
         run: python3 rec/rec.py record --mosque "$MOSQUE" --prayer "$PRAYER" --minutes "${{ matrix.item.minutes }}" ${{ matrix.item.now && '--now' || '' }}
