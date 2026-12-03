@@ -28,8 +28,10 @@ struct BadrApp: App {
                 .tint(Themes.get(store.theme).gold)
         }
         .onChange(of: phase) { p in
+            // «تلاوة جديدة»: the next background check
+            if p == .background { NewTracks.schedule() }
             if p == .active {
-                Task { await repo.refresh(); if let t = repo.data?.site.defaultTheme { store.applyDefaultTheme(t) } }
+                Task { await repo.refresh(); if let t = repo.data?.site.defaultTheme { store.applyDefaultTheme(t) }; NewTracks.seed() }
                 // the place follows the phone each time the app opens or comes back (a guess from the internet is replaced; a city chosen by hand stays)
                 if RootView.shot == nil { Task { await Prayers.shared.relocateIfStale() } }
                 Repo.shared.event("heartbeat")
@@ -54,6 +56,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask { AppDelegate.orientation }
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        NewTracks.register()
         // (the simulator's check of the first open after an update) someone who already had the app
         // tests: the welcome done at the first opening (as «سماح ومتابعة» or «لاحقًا» leaves it)
         if ProcessInfo.processInfo.environment["BZ_ONBOARDED"] == "1" { UserDefaults.standard.set(true, forKey: "onboarded") }
@@ -120,6 +123,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 }
             }
             else if let k = info["iqama"] as? String { UIState.shared?.adhan = AdhanKey(key: k, iqama: true) }
+            // «تلاوة جديدة»: a video opens its page, a recitation plays
+            else if let id = info["track"] as? String {
+                Task { @MainActor in
+                    for _ in 0..<30 where UIState.shared == nil || Repo.shared.data == nil { try? await Task.sleep(nanoseconds: 100_000_000) }
+                    guard let ui = UIState.shared, let t = Repo.shared.track(id) else { UIState.shared?.go(.recitations); return }
+                    if t.isVideo { ui.openWatch(t.id) } else { AudioPlayer.shared.play(t); ui.playerOpen = true }
+                }
+            }
             else if info["open"] as? String == "wird" { UIState.shared?.sheet = .wird }
             else if info["open"] as? String == "mosques", mosquesOn { UIState.shared?.path = [.mosques] }
             else if let o = info["open"] as? String, o.hasPrefix("live/") { UIState.shared?.path = [.liveAt(String(o.dropFirst(5)))] }
