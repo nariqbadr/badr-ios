@@ -142,31 +142,37 @@ struct DatesRow: View {
     @Environment(\.pal) private var c
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { tl in
-            let d = tl.date
-            HStack(alignment: .center, spacing: 10) {
-                Text(fmt(d, "EEEE", hijri: false)).font(F.amiri(21, bold: true)).foregroundStyle(c.gold2).lineLimit(1).fixedSize()
-                LinearGradient(colors: [c.gold2.opacity(0), c.gold2.opacity(0.5), c.gold2.opacity(0)], startPoint: .top, endPoint: .bottom).frame(width: 1, height: 32)
-                HStack(spacing: 7) {
+            // 2.10.193: in languages with long month names (French: «joumada ath-thania», «décembre») the row was wider than
+            // the screen and pushed the whole home page sideways; it now takes the first form that fits: whole, without
+            // «الموافق», then a little smaller
+            ViewThatFits(in: .horizontal) {
+                row(tl.date, 1, true); row(tl.date, 1, false); row(tl.date, 0.85, false); row(tl.date, 0.72, false)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+    private func row(_ d: Date, _ k: CGFloat, _ soit: Bool) -> some View {
+            HStack(alignment: .center, spacing: 10 * k) {
+                Text(fmt(d, "EEEE", hijri: false)).font(F.amiri(21 * k, bold: true)).foregroundStyle(c.gold2).lineLimit(1).fixedSize()
+                LinearGradient(colors: [c.gold2.opacity(0), c.gold2.opacity(0.5), c.gold2.opacity(0)], startPoint: .top, endPoint: .bottom).frame(width: 1, height: 32 * k)
+                HStack(spacing: 7 * k) {
                     MoonPhase(day: Int(fmt(d, "d", hijri: true, latin: true)) ?? 15)
-                    Text(fmt(d, "d", hijri: true)).font(F.amiri(29, bold: true)).foregroundStyle(c.gold2).fixedSize()
+                    Text(fmt(d, "d", hijri: true)).font(F.amiri(29 * k, bold: true)).foregroundStyle(c.gold2).fixedSize()
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(fmt(d, "MMMM", hijri: true)).font(F.plex(12.5, .semibold)).foregroundStyle(c.text.opacity(0.92)).lineLimit(1)
-                        Text(fmt(d, "y", hijri: true) + tr(" هـ")).font(F.plex(10.5, .medium)).foregroundStyle(c.muted).lineLimit(1)
+                        Text(fmt(d, "MMMM", hijri: true)).font(F.plex(12.5 * k, .semibold)).foregroundStyle(c.text.opacity(0.92)).lineLimit(1)
+                        Text(fmt(d, "y", hijri: true) + tr(" هـ")).font(F.plex(10.5 * k, .medium)).foregroundStyle(c.muted).lineLimit(1)
                     }.fixedSize()
                 }
-                Text(tr("الموافق")).font(F.plex(10.5)).foregroundStyle(c.muted.opacity(0.85)).lineLimit(1).fixedSize()
-                HStack(spacing: 7) {
-                    Text(fmt(d, "d", hijri: false)).font(F.amiri(29, bold: true)).foregroundStyle(c.text).fixedSize()
+                if soit { Text(tr("الموافق")).font(F.plex(10.5 * k)).foregroundStyle(c.muted.opacity(0.85)).lineLimit(1).fixedSize() }
+                HStack(spacing: 7 * k) {
+                    Text(fmt(d, "d", hijri: false)).font(F.amiri(29 * k, bold: true)).foregroundStyle(c.text).fixedSize()
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(fmt(d, "MMMM", hijri: false)).font(F.plex(12.5, .semibold)).foregroundStyle(c.text.opacity(0.92)).lineLimit(1)
-                        Text(L.ar ? fmt(d, "y", hijri: false) + " م" : tr("{0} ميلادي", fmt(d, "y", hijri: false))).font(F.plex(10.5, .medium)).foregroundStyle(c.muted).lineLimit(1)
+                        Text(fmt(d, "MMMM", hijri: false)).font(F.plex(12.5 * k, .semibold)).foregroundStyle(c.text.opacity(0.92)).lineLimit(1)
+                        Text(L.ar ? fmt(d, "y", hijri: false) + " م" : tr("{0} ميلادي", fmt(d, "y", hijri: false))).font(F.plex(10.5 * k, .medium)).foregroundStyle(c.muted).lineLimit(1)
                     }.fixedSize()
                 }
                 Spacer(minLength: 0)
             }
-            .minimumScaleFactor(0.8)
-            .accessibilityElement(children: .combine)
-        }
     }
     private func fmt(_ d: Date, _ f: String, hijri: Bool, latin: Bool = false) -> String {
         let x = DateFormatter()
