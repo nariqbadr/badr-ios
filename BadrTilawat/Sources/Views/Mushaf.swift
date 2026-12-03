@@ -783,16 +783,21 @@ struct MushafPage: View {
     private func hiBand(_ a: [Anchor<CGRect>], _ font: CGFloat) -> some View {
         GeometryReader { p in
             let rows = HiWords.rows(a.map { p[$0] }, font * 0.5)
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
-                // 2.10.195: a soft wash hugging the words (it was a heavy box over the whole line height)
-                RoundedRectangle(cornerRadius: font * 0.34).fill(c.gold.opacity(0.13))
-                    .frame(width: r.width + font * 0.26, height: min(r.height * 0.7, font * 1.25)).position(x: r.midX, y: r.midY + r.height * 0.05)
+            ZStack {
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
+                    // 2.10.195: a soft wash hugging the words (it was a heavy box over the whole line height)
+                    RoundedRectangle(cornerRadius: font * 0.34).fill(c.gold.opacity(0.13))
+                        .frame(width: r.width + font * 0.26, height: min(r.height * 0.7, font * 1.25)).position(x: r.midX, y: r.midY + r.height * 0.05)
+                        .transition(.opacity)
+                }
             }
+            // 2.10.197: the band glides from ayah to ayah — its place and size animate with the rows themselves (it moved smoothly
+            // only when the number of words changed), and a band that comes or goes on a line fades in or out
+            .animation(.easeInOut(duration: 0.35), value: rows)
         }
         // the words' places are measured from the left; in a right-to-left page .position counts from the right, so the band
         // was drawn mirrored (under other words of the line) — it is placed left-to-right
         .environment(\.layoutDirection, .leftToRight)
-        .animation(.easeOut(duration: 0.3), value: a.count)
     }
     /// the surah's name in the mushaf's letters between two gold lines that end in small diamonds (as on the website)
     private func title(_ s: Int, _ font: CGFloat) -> some View {
