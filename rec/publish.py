@@ -116,11 +116,32 @@ def main():
     rk_key = os.environ.get('BZ_REC_KEY', '').strip()   # the secret was saved with a newline (3 Dec: «Invalid header value»)
     if not rk_key: log('BZ_REC_KEY missing — the site is not told'); return 0
     H = {'X-BZ-Key': rk_key}
-    if not body.get('audio_url'):
-        up = KEY.replace('_', '-') + '-' + str(int(time.time())); data = open(f'{OUT}/prayer.m4a', 'rb').read()
+    def send(path, up):
+        data = open(path, 'rb').read()
         for i in range(0, len(data), 1500000):
-            http(f'{SITE}/wp-admin/admin-ajax.php?action=bz_rec&do=chunk', data[i:i + 1500000], {**H, 'Content-Type': 'application/octet-stream', 'X-Upload-Id': up, 'X-Part': str(i // 1500000)}, 'POST')
-        body['upload_id'] = up
+            for k in range(4):
+                try:
+                    http(f'{SITE}/wp-admin/admin-ajax.php?action=bz_rec&do=chunk', data[i:i + 1500000], {**H, 'Content-Type': 'application/octet-stream', 'X-Upload-Id': up, 'X-Part': str(i // 1500000)}, 'POST'); break
+                except Exception:
+                    if k == 3: raise
+                    time.sleep(5 * (k + 1))
+        return up
+    stamp = str(int(time.time()))
+    if not body.get('audio_url'):
+        body['upload_id'] = send(f'{OUT}/prayer.m4a', KEY.replace('_', '-') + '-' + stamp)
+    # archive.org did not take the video (a new account is held as spam for a while): kept on the site, 720p and 480p, so the
+    # prayer is a video recitation («مرئي») in the apps all the same
+    if not body.get('video_url') and os.environ.get('SITE_VIDEO', '1') == '1':
+        try:
+            sh('ffmpeg', '-loglevel', 'error', '-y', '-i', f'{OUT}/prayer.mp4', '-vf', 'scale=-2:min(720\\,ih)', '-c:v', 'libx264', '-crf', '24', '-maxrate', '3M', '-bufsize', '6M', '-preset', 'veryfast',
+               '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', f'{OUT}/prayer-site.mp4')
+            h = int(subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=height', '-of', 'csv=p=0', f'{OUT}/prayer-site.mp4'], capture_output=True, text=True).stdout.strip() or 720)
+            body['video_upload_id'] = send(f'{OUT}/prayer-site.mp4', 'v-' + KEY.replace('_', '-') + '-' + stamp)
+            body['video480_upload_id'] = send(f'{OUT}/prayer-480.mp4', 'v-' + KEY.replace('_', '-') + '-480-' + stamp)
+            body['video_h'] = h; body['video_size'] = os.path.getsize(f'{OUT}/prayer-site.mp4')
+            log('video kept on the site:', h, 'p,', body['video_size'] // 1048576, 'MB')
+        except Exception as e:
+            body.pop('video_upload_id', None); body.pop('video480_upload_id', None); log('video to the site failed:', str(e)[:200])
     for i in range(4):
         try:
             s, b, _ = http(f'{SITE}/wp-admin/admin-ajax.php?action=bz_rec&do=publish', json.dumps(body).encode(), {**H, 'Content-Type': 'application/json'}, 'POST')
