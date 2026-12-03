@@ -15,7 +15,10 @@ try:
     raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 's16le', '-'], capture_output=True, check=True).stdout
     pcm = np.frombuffer(raw, np.int16).astype(np.float32) / 32768
     n = len(pcm) // 160; env = np.sqrt((pcm[:n * 160].reshape(n, 160) ** 2).mean(axis=1) + 1e-12)
-    voiced = env > max(np.percentile(env, 30) * 3, 0.004)
+    # the kept video starts at the iqama — little silence in it, so the floor is taken from its quietest tenth (3 Dec: the
+    # whole-recording rule put Makkah's threshold above its takbirs)
+    voiced = env > max(np.percentile(env, 10) * 5, 0.006)
+    print('voiced threshold', round(float(max(np.percentile(env, 10) * 5, 0.006)), 4))
     # the words of the recording (branch rec-log), to find «سمع الله لمن حمده» after each rak'ah
     import re
     from cut import takbir_end_before, sami_after
