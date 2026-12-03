@@ -84,10 +84,12 @@ func shortTitle(_ t: Track) -> String {
     var s: String
     if let h = surahMatch(raw) { let a = Array(raw); s = String(a[0..<max(0, min(h.start, a.count))]) + " " + String(a[min(h.end, a.count)...]) }
     else { s = raw.replacingOccurrences(of: st, with: " | ") }
+    // «د. سعود», «د.سعود», «د . بدر»: the doctor's «د.» is a word of its own, taken with the name (3 Dec: a card read «د.»)
+    s = s.replacingOccurrences(of: "(^|\\s)د\\s*\\.\\s*", with: "$1د. ", options: .regularExpression)
     var name = Repo.shared.reciter(t.reciterId)?.name ?? ""
     if name.hasPrefix("الشيخ ") { name = String(name.dropFirst(6)) }
     let words = Set(name.trimmingCharacters(in: .whitespaces).split(separator: " ").map(String.init).filter { $0.count > 1 }).union(["بن", "ابن", "آل"])
-    let hon: Set<String> = ["الشيخ", "للشيخ", "لفضيلة", "فضيلة", "بصوت", "القارئ", "للقارئ", "لشيخ"]
+    let hon: Set<String> = ["الشيخ", "للشيخ", "لفضيلة", "فضيلة", "بصوت", "القارئ", "للقارئ", "لشيخ", "د.", "الدكتور", "للدكتور"]
     let tk = s.components(separatedBy: " "); var keep = Array(repeating: true, count: tk.count)
     var i = 0
     while i < tk.count {
@@ -102,7 +104,7 @@ func shortTitle(_ t: Track) -> String {
         }
         i += 1
     }
-    s = tk.enumerated().filter { keep[$0.offset] }.map(\.element).joined(separator: " ").replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+    s = tk.enumerated().filter { keep[$0.offset] && $0.element != "د." }.map(\.element).joined(separator: " ").replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
     let parts = s.replacingOccurrences(of: "\\s+[-–—]\\s+|\\s*[|:،]\\s*", with: "\u{1}", options: .regularExpression).components(separatedBy: "\u{1}").map { p -> String in
         var x = p.trimmingCharacters(in: .whitespaces)
         x = x.replacingOccurrences(of: "^(?:تلاوة|تلاوه)(?:\\s+من)?$", with: "", options: .regularExpression)
