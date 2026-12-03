@@ -784,18 +784,7 @@ struct MushafPage: View {
     /// the ayah being read: one gold band under its words on each line, reaching over the gaps between them
     private func hiBand(_ a: [Anchor<CGRect>], _ font: CGFloat) -> some View {
         GeometryReader { p in
-            let rows = HiWords.rows(a.map { p[$0] }, font * 0.5)
-            ZStack {
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
-                    // 2.10.195: a soft wash hugging the words (it was a heavy box over the whole line height)
-                    RoundedRectangle(cornerRadius: font * 0.34).fill(c.gold.opacity(0.13))
-                        .frame(width: r.width + font * 0.26, height: min(r.height * 0.7, font * 1.25)).position(x: r.midX, y: r.midY + r.height * 0.05)
-                        .transition(.opacity)
-                }
-            }
-            // 2.10.197: the band glides from ayah to ayah — its place and size animate with the rows themselves (it moved smoothly
-            // only when the number of words changed), and a band that comes or goes on a line fades in or out
-            .animation(.easeInOut(duration: 0.35), value: rows)
+            HiBandLine(rows: HiWords.rows(a.map { p[$0] }, font * 0.5), font: font, color: c.gold)
         }
         // the words' places are measured from the left; in a right-to-left page .position counts from the right, so the band
         // was drawn mirrored (under other words of the line) — it is placed left-to-right
@@ -1045,5 +1034,37 @@ struct HiWords: PreferenceKey {
             if let i = out.firstIndex(where: { abs($0.midY - r.midY) < tol }) { out[i] = out[i].union(r) } else { out.append(r) }
         }
         return out
+    }
+}
+
+/// One line's reading band, moved by its own state (2.10.211): on a phone the band jumped from ayah to ayah at once — the
+/// animation tied to the words' measured places did not run there (it did in the simulator). On a line where the reading goes
+/// on, the band glides to the next ayah's words; where it starts it fades in where it stands, where it ends it fades out.
+private struct HiBandLine: View {
+    let rows: [CGRect]; let font: CGFloat; let color: Color
+    @State private var shown: [CGRect] = []
+    @State private var alpha: Double = 0
+    var body: some View {
+        ZStack {
+            ForEach(Array(shown.enumerated()), id: \.offset) { _, r in
+                // a soft wash hugging the words (2.10.195)
+                RoundedRectangle(cornerRadius: font * 0.34).fill(color.opacity(0.13))
+                    .frame(width: r.width + font * 0.26, height: min(r.height * 0.7, font * 1.25)).position(x: r.midX, y: r.midY + r.height * 0.05)
+            }
+        }
+        .opacity(alpha)
+        .allowsHitTesting(false)
+        .onAppear { shown = rows; alpha = rows.isEmpty ? 0 : 1 }
+        .onChange(of: rows) { new in
+            if new.isEmpty {
+                withAnimation(.easeOut(duration: 0.32)) { alpha = 0 }
+            } else if alpha < 0.05 || shown.isEmpty || shown.count != new.count {
+                var t = Transaction(); t.disablesAnimations = true
+                if alpha < 0.05 || shown.isEmpty { withTransaction(t) { shown = new } } else { withAnimation(.easeInOut(duration: 0.36)) { shown = new } }
+                withAnimation(.easeOut(duration: 0.32)) { alpha = 1 }
+            } else {
+                withAnimation(.easeInOut(duration: 0.36)) { shown = new; alpha = 1 }
+            }
+        }
     }
 }
