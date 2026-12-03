@@ -1,0 +1,66 @@
+{
+ "mosque": "mk",
+ "prayer": "fajr",
+ "adhan": "2026-12-03T05:22:00+03:00",
+ "record_start": "2026-12-03T05:23:55.965878+03:00",
+ "iqama_at_s": 942.48,
+ "rakahs": [
+  {
+   "rakah": 1,
+   "start": 795.64,
+   "end": 895.14,
+   "start_by": "energy",
+   "end_by": "silence",
+   "len": 99.5,
+   "surah": 2,
+   "from": 127,
+   "to": 128,
+   "matched": 3,
+   "head": "يا عزيز يا غفر يا",
+   "tail": "أول ميتين برحب",
+   "at_in_video": 0.0
+  },
+  {
+   "rakah": 2,
+   "start": 987.0,
+   "end": 1037.65,
+   "start_by": "energy",
+   "end_by": "silence",
+   "len": 50.7,
+   "surah": 10,
+   "from": 87,
+   "to": 87,
+   "matched": 1,
+   "head": "",
+   "tail": "",
+   "at_in_video": 99.5
+  },
+  {
+   "rakah": 3,
+   "start": 1398.84,
+   "end": 1439.19,
+   "start_by": "energy",
+   "end_by": "silence",
+   "len": 40.4,
+   "surah": 14,
+   "from": 45,
+   "to": 45,
+   "matched": 2,
+   "head": "سميع الله نيمن حميدا ربنا",
+   "tail": "الله أكبر الله",
+   "at_in_video": 150.15
+  }
+ ],
+ "fatiha_at": [
+  797.77,
+  991.24,
+  1407.64
+ ],
+ "audio_min": 60.3,
+ "iqama_clock": "05:39:38",
+ "iqama_after_adhan_min": 17.6,
+ "video": {
+  "file": "prayer.mp4",
+  "len": 190.5
+ }
+}
