@@ -735,7 +735,7 @@ struct MushafPage: View {
                     }
     }
     /// [runs]: the tajweed colours on this word (UTF-16 ranges in it, and the rule)
-    struct Tok { let g: Int; let k: Int; let w: String; let mark: Bool; let first: Bool; var runs: [(Int, Int, String)] = [] }
+    struct Tok { let g: Int; let k: Int; let w: String; let mark: Bool; let first: Bool; var runs: [(Int, Int, String)] = []; var marks: Tajweed.WordMarks? = nil }
     /// [first]: the ayah's first word here (not the first word of each of its printed lines)
     /// 2.10.216: the basmala above a surah, in the tajweed colours too while they are on (as the colour-coded mushaf prints it);
     /// drawn by UIKit over the plain text, like a coloured word
@@ -743,7 +743,7 @@ struct MushafPage: View {
         let t = Text(MushafData.basmala).font(.custom(MushafData.font, size: font)).lineLimit(1)
         if tajweed {
             t.foregroundStyle(Color.clear).fixedSize()
-                .overlay { TajweedLabel(text: MushafData.basmala, runs: Tajweed.basmalaRuns, size: font, base: UIColor(c.text), dark: c.dark).allowsHitTesting(false) }
+                .overlay { TajweedLabel(text: MushafData.basmala, runs: Tajweed.basmalaRuns, size: font, base: UIColor(c.text), dark: c.dark, marks: Tajweed.basmalaMarks).allowsHitTesting(false) }
         } else { t.foregroundStyle(c.text) }
     }
     private func tokens(_ segs: [MushafData.Seg]) -> [Tok] {
@@ -761,11 +761,11 @@ struct MushafPage: View {
                 let mine = runs.compactMap { r -> (Int, Int, String)? in
                     let x = max(r.0, a), y = min(r.1, b); return x < y ? (x - a, y - a, r.2) : nil
                 }
-                return Tok(g: sg.g, k: i, w: w.0, mark: false, first: false, runs: mine)
+                return Tok(g: sg.g, k: i, w: w.0, mark: false, first: false, runs: mine, marks: tajweed ? Tajweed.marks(pg, sg.li, sg.si, w.1) : nil)
             }
             if sg.end { toks.append(Tok(g: sg.g, k: toks.count, w: MushafData.endMark(sg.g), mark: true, first: false)) }
             let start = sg.g != prev; prev = sg.g
-            if start, !toks.isEmpty { let t = toks[0]; toks[0] = Tok(g: t.g, k: t.k, w: t.w, mark: t.mark, first: true, runs: t.runs) }
+            if start, !toks.isEmpty { let t = toks[0]; toks[0] = Tok(g: t.g, k: t.k, w: t.w, mark: t.mark, first: true, runs: t.runs, marks: t.marks) }
             return toks
         }
     }
@@ -785,7 +785,7 @@ struct MushafPage: View {
         let coloured = !t.runs.isEmpty
         return Text(t.w)
             .font(.custom(MushafData.font, size: font)).foregroundStyle(coloured ? Color.clear : t.g == hi ? c.gold2 : t.mark ? c.gold : c.text).lineLimit(1).fixedSize()
-            .overlay { if coloured { TajweedLabel(text: t.w, runs: t.runs, size: font, base: UIColor(t.g == hi && hi > 0 ? c.gold2 : c.text), dark: c.dark).allowsHitTesting(false) } }
+            .overlay { if coloured { TajweedLabel(text: t.w, runs: t.runs, size: font, base: UIColor(t.g == hi && hi > 0 ? c.gold2 : c.text), dark: c.dark, marks: t.marks).allowsHitTesting(false) } }
             .anchorPreference(key: HiWords.self, value: .bounds) { t.g == hi && hi > 0 ? [$0] : [] }
             .animation(.easeOut(duration: 0.35), value: t.g == hi)
             .contentShape(Rectangle()).onTapGesture { onAyah(t.g) }   // 2.10.195: in full screen too (the menu opens over the pages)

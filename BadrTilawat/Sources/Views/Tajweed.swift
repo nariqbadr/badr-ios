@@ -19,15 +19,71 @@ enum Tajweed {
     static func color(_ k: String, dark: Bool) -> Color { Color(hex: (dark ? darkC : light)[k] ?? 0xFF888888) }
 
     nonisolated(unsafe) private static var data: [String: [String: [[Any]]]]? = nil
+    /// 2.10.216: the marks that carry a colour alone, where HarfBuzz puts them in their word («_marks» in tajweed.json): per page,
+    /// per piece, [wordStart, W, [rule, glyph, x, y]…] in the font's units, and the glyphs' outlines. CoreText colours a mark
+    /// apart from its letter, but not one the font joined into its letter's glyph (a ligature: «ٱلرَّحۡمَٰنِ», «أَنۢبِئۡهُم») — the
+    /// marks are drawn again over the word from their outlines.
+    struct MarkGlyph { let rule: String; let path: CGPath; let x: CGFloat; let y: CGFloat }
+    struct WordMarks { let w: CGFloat; let marks: [MarkGlyph] }
+    nonisolated(unsafe) private static var marksData: (upem: CGFloat, pages: [String: [String: [[Any]]]], glyphs: [Int: CGPath], basmala: [[Any]])? = nil
     private static let lock = NSLock()
     private static func load() -> [String: [String: [[Any]]]] {
         lock.lock(); defer { lock.unlock() }
         if let d = data { return d }
         var d: [String: [String: [[Any]]]] = [:]
+        // 2.10.216: the file also holds «_marks» (where HarfBuzz puts the coloured marks, for the platforms that need it): pages only here
         if let u = Bundle.main.url(forResource: "tajweed", withExtension: "json"), let raw = try? Data(contentsOf: u),
-           let o = try? JSONSerialization.jsonObject(with: raw) as? [String: [String: [[Any]]]] { d = o }
+           let o = try? JSONSerialization.jsonObject(with: raw) as? [String: Any] {
+            for (k, v) in o where !k.hasPrefix("_") { if let pg = v as? [String: [[Any]]] { d[k] = pg } }
+            if let m = o["_marks"] as? [String: Any] {
+                var gl: [Int: CGPath] = [:]
+                for (k, v) in (m["g"] as? [String: String]) ?? [:] { if let g = Int(k) { gl[g] = svgPath(v) } }
+                marksData = (CGFloat((m["upem"] as? NSNumber)?.doubleValue ?? 2048), (m["p"] as? [String: [String: [[Any]]]]) ?? [:], gl, (m["bw"] as? [[Any]]) ?? [])
+            }
+        }
         data = d; return d
     }
+    /// an outline in SVG path syntax (M L Q C Z, absolute, font units) as a CGPath
+    private static func svgPath(_ d: String) -> CGPath {
+        let p = CGMutablePath(); var nums: [CGFloat] = []; var cmd: Character = "M"; var cur = ""
+        func flush() {
+            switch cmd {
+            case "M": if nums.count >= 2 { p.move(to: CGPoint(x: nums[0], y: nums[1])) }
+            case "L": if nums.count >= 2 { p.addLine(to: CGPoint(x: nums[0], y: nums[1])) }
+            case "Q": if nums.count >= 4 { p.addQuadCurve(to: CGPoint(x: nums[2], y: nums[3]), control: CGPoint(x: nums[0], y: nums[1])) }
+            case "C": if nums.count >= 6 { p.addCurve(to: CGPoint(x: nums[4], y: nums[5]), control1: CGPoint(x: nums[0], y: nums[1]), control2: CGPoint(x: nums[2], y: nums[3])) }
+            case "Z": p.closeSubpath()
+            default: break
+            }
+            nums = []
+        }
+        for ch in d {
+            if "MLQCZ".contains(ch) { if !cur.isEmpty { nums.append(CGFloat(Double(cur) ?? 0)); cur = "" }; flush(); cmd = ch }
+            else if ch == " " { if !cur.isEmpty { nums.append(CGFloat(Double(cur) ?? 0)); cur = "" } }
+            else { cur.append(ch) }
+        }
+        if !cur.isEmpty { nums.append(CGFloat(Double(cur) ?? 0)) }
+        flush()
+        return p
+    }
+    private static func wordMarks(_ e: [Any], from: Int) -> WordMarks? {
+        guard let md = marksData, e.count > from, let w = (e[from] as? NSNumber)?.doubleValue, w > 0 else { return nil }
+        var out: [MarkGlyph] = []
+        for m in e.dropFirst(from + 1) {
+            guard let a = m as? [Any], a.count == 4, let r = a[0] as? String, let g = (a[1] as? NSNumber)?.intValue, let path = md.glyphs[g],
+                  let x = (a[2] as? NSNumber)?.doubleValue, let y = (a[3] as? NSNumber)?.doubleValue else { continue }
+            out.append(MarkGlyph(rule: r, path: path, x: CGFloat(x), y: CGFloat(y)))
+        }
+        return out.isEmpty ? nil : WordMarks(w: CGFloat(w), marks: out)
+    }
+    /// a word's coloured marks: the word that starts at [w0] in a printed piece
+    static func marks(_ page: Int, _ li: Int, _ si: Int, _ w0: Int) -> WordMarks? {
+        _ = load()
+        guard let e = marksData?.pages[String(page)]?["\(li).\(si)"]?.first(where: { ($0.first as? NSNumber)?.intValue == w0 }) else { return nil }
+        return wordMarks(e, from: 1)
+    }
+    static var basmalaMarks: WordMarks? { _ = load(); return marksData?.basmala.first.flatMap { wordMarks($0, from: 1) } }
+    static var upem: CGFloat { marksData?.upem ?? 2048 }
     /// the ranges on one printed piece of a page
     static func runs(_ page: Int, _ li: Int, _ si: Int) -> [(Int, Int, String)] {
         (load()[String(page)]?["\(li).\(si)"] ?? []).compactMap { r in
@@ -62,10 +118,30 @@ enum Tajweed {
 }
 
 /// a tajweed-coloured word drawn by UIKit, laid exactly over the plain SwiftUI word that keeps the line's measure
+final class TajweedUILabel: UILabel {
+    var marks: Tajweed.WordMarks? { didSet { setNeedsDisplay() } }
+    var dark = false
+    override func drawText(in rect: CGRect) {
+        super.drawText(in: rect)
+        guard let m = marks, let f = font, let ctx = UIGraphicsGetCurrentContext() else { return }
+        // the text's box as UILabel draws it: its left edge and baseline; the outlines in font units, y up
+        let tr = textRect(forBounds: rect, limitedToNumberOfLines: 1)
+        let s = f.pointSize / Tajweed.upem, k = m.w > 0 ? tr.width / (m.w * s) : 1, baseY = tr.minY + f.ascender
+        for g in m.marks {
+            ctx.saveGState()
+            ctx.translateBy(x: tr.minX + g.x * s * k, y: baseY - g.y * s); ctx.scaleBy(x: s * k, y: -s)
+            ctx.addPath(g.path); ctx.setFillColor(Tajweed.uiColor(g.rule, dark: dark).cgColor); ctx.setStrokeColor(Tajweed.uiColor(g.rule, dark: dark).cgColor)
+            ctx.setLineWidth(36); ctx.setLineJoin(.round); ctx.drawPath(using: .fillStroke)
+            ctx.restoreGState()
+        }
+    }
+}
+
 struct TajweedLabel: UIViewRepresentable {
     let text: String, runs: [(Int, Int, String)], size: CGFloat, base: UIColor, dark: Bool
+    var marks: Tajweed.WordMarks? = nil
     func makeUIView(context: Context) -> UILabel {
-        let l = UILabel()
+        let l = TajweedUILabel()
         l.numberOfLines = 1; l.lineBreakMode = .byClipping; l.clipsToBounds = false; l.backgroundColor = .clear
         l.textAlignment = .natural; l.semanticContentAttribute = .forceRightToLeft; l.isUserInteractionEnabled = false
         l.adjustsFontSizeToFitWidth = false
@@ -75,6 +151,7 @@ struct TajweedLabel: UIViewRepresentable {
     func updateUIView(_ l: UILabel, context: Context) {
         let f = UIFont(name: MushafData.font, size: size) ?? .systemFont(ofSize: size)
         let new = Tajweed.nsColoured(text, runs, font: f, base: base, dark: dark)
+        if let tl = l as? TajweedUILabel { tl.dark = dark; tl.marks = marks }
         if let old = l.attributedText, old.isEqual(to: new) { return }
         // the reading moving on: the word's letters pass softly to gold and back (as the plain words do), never at a jump
         if let old = l.attributedText, old.string == new.string, old.length > 0,
