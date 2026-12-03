@@ -129,11 +129,14 @@ struct MediaPreview: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: list.count > 1 ? .always : .never)).ignoresSafeArea()
+            // 2.10.209: placed by the window's own insets — opened straight after the photo picker, the cover was laid out with
+            // no safe area and «تم» / «إلغاء» sat under the clock and the battery, where they cannot be tapped
             VStack(spacing: 0) {
-                top
+                top.padding(.top, WinInsets.top)
                 Spacer()
-                if let a = list[safe: i], a.kind == "image", allowAlt { AltBar(a: a) { altFor = a }.padding(.bottom, list.count > 1 ? 34 : 18) }
+                if let a = list[safe: i], a.kind == "image", allowAlt { AltBar(a: a) { altFor = a }.padding(.bottom, (list.count > 1 ? 34 : 18) + WinInsets.bottom) }
             }
+            .ignoresSafeArea()
         }
         .environment(\.layoutDirection, L.dir).environment(\.pal, c).preferredColorScheme(.dark)
         .onAppear { if list.isEmpty { list = items; i = min(max(0, start), max(0, items.count - 1)) } }
@@ -305,8 +308,19 @@ private struct PreviewVideo: View {
         // a timeline runs left to right in every language (as the system's players)
         .environment(\.layoutDirection, .leftToRight)
         .padding(.horizontal, 12).padding(.vertical, 6).background(Capsule().fill(Color.black.opacity(0.5))).overlay(Capsule().stroke(Color.white.opacity(0.12)))
-        .padding(.horizontal, 14).padding(.bottom, 26)
+        .padding(.horizontal, 14).padding(.bottom, 18 + WinInsets.bottom)
+        .ignoresSafeArea()
     }
+}
+
+/// The key window's safe-area insets (the clock and the Dynamic Island above, the home bar below), read from UIKit: a full
+/// screen cover shown as the photo picker closes can be given none by SwiftUI. At least 20 above (a phone without a notch).
+enum WinInsets {
+    @MainActor static var all: UIEdgeInsets {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first { $0.isKeyWindow }?.safeAreaInsets ?? .zero
+    }
+    @MainActor static var top: CGFloat { max(20, all.top) }
+    @MainActor static var bottom: CGFloat { all.bottom }
 }
 
 // MARK: polls
