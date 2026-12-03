@@ -102,7 +102,7 @@ struct RootView: View {
             // What's New is decided from the saved copy of the site at once: nothing is waited for on a blank screen, the app opens
             // straight on the home page when it was already seen (one sent again from the dashboard shows at the next opening)
             let showWn = RootView.shot?.hasPrefix("whatsnew") == true ? !wnDone : (repo.data != nil && !wnDone && RootView.shot == nil && WhatsNew.shouldShow(repo.data?.site, existing: wnExisting))
-            if let m = repo.data?.site.maintenance, m.on { Maintenance(title: m.title, message: m.message) }
+            if let m = repo.data?.site.maintenance, m.on, ProcessInfo.processInfo.environment["BZ_NOMAINT"] != "1" { Maintenance(title: m.title, message: m.message) }
             else {
                 if showWn && !onboard { WhatsNewView(ready: !(intro && (introAtStart || RootView.shot == "intro"))) { go in wnDone = true; RootView.wnSettled = true; go?() }.transition(.identity) }
                 if intro && (introAtStart || RootView.shot == "intro") { IntroView(stop: repo.data?.site.introOn == false && RootView.shot != "intro") { RootView.introDone = true; withAnimation(.easeOut(duration: 0.5)) { intro = false } } }
