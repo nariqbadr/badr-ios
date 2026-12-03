@@ -96,11 +96,15 @@ def main():
     else: log('archive.org: no IA_ACCESS_KEY/IA_SECRET_KEY — skipped')
     # YouTube
     if all(os.environ.get(k) for k in ('YT_CLIENT_ID', 'YT_CLIENT_SECRET', 'YT_REFRESH_TOKEN')):
-        if st['yt_uploads'].get(DATE, 0) >= YT_DAY_MAX: log('YouTube: the day quota is used —', YT_DAY_MAX)
+        # uploaded already (a try that stopped after YouTube, or haram-redo given its id): the same video, not a second one
+        had = os.environ.get('YT_ID', '').strip() or (st.get('yt_ids') or {}).get(KEY, '')
+        if had: media['youtube_id'] = had; log('YouTube: uploaded before —', had)
+        elif st['yt_uploads'].get(DATE, 0) >= YT_DAY_MAX: log('YouTube: the day quota is used —', YT_DAY_MAX)
         else:
             try:
                 yid = youtube(title, desc, st); media['youtube_id'] = yid
-                state.update(lambda s: s['yt_uploads'].__setitem__(DATE, s['yt_uploads'].get(DATE, 0) + 1), f'yt upload {KEY}')
+                def keep(s): s['yt_uploads'][DATE] = s['yt_uploads'].get(DATE, 0) + 1; s.setdefault('yt_ids', {})[KEY] = yid
+                state.update(keep, f'yt upload {KEY}')
             except Exception as e: log('YouTube failed:', str(e)[:300])
     else: log('YouTube: no YT_* secrets — skipped')
     if not (media.get('video_url') or media.get('youtube_id')) and os.environ.get('PUBLISH_AUDIO_ONLY') != '1':
@@ -108,7 +112,7 @@ def main():
     # the site
     body = {'mosque': MOSQUE, 'prayer': PRAYER, 'date': DATE, 'hijri': hj, 'imam_key': ik, 'duration': dur,
             'rakahs': [{'n': r['rakah'], 'surah': r.get('surah') or 0, 'from': r.get('from') or 0, 'to': r.get('to') or 0, 'at': r.get('at_in_video', 0)} for r in rep['rakahs']], **media}
-    rk_key = os.environ.get('BZ_REC_KEY', '')
+    rk_key = os.environ.get('BZ_REC_KEY', '').strip()   # the secret was saved with a newline (3 Dec: «Invalid header value»)
     if not rk_key: log('BZ_REC_KEY missing — the site is not told'); return 0
     H = {'X-BZ-Key': rk_key}
     if not body.get('audio_url'):
