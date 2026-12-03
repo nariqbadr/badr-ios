@@ -70,7 +70,11 @@ def main():
     sh('ffmpeg', '-loglevel', 'error', '-y', '-i', f'{OUT}/prayer.mp4', '-vf', 'scale=-2:480', '-c:v', 'libx264', '-crf', '27', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', f'{OUT}/prayer-480.mp4')
     sh('ffmpeg', '-loglevel', 'error', '-y', '-i', f'{OUT}/prayer.mp4', '-vn', '-ac', '1', '-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', f'{OUT}/prayer.m4a')
     sh('ffmpeg', '-loglevel', 'error', '-y', '-ss', '20', '-i', f'{OUT}/prayer.mp4', '-frames:v', '1', '-vf', 'scale=1280:-2', '-q:v', '3', f'{OUT}/poster.jpg')
-    title = f"صلاة {PNAME[PRAYER]} من {MNAME[MOSQUE]}" + (f" — {'، '.join(sn)}" if sn else '') + f" · {DATE}"
+    # the day and the Hijri date, as on the site: «صلاة المغرب من المسجد الحرام — الخميس 23 جمادى الآخرة 1448 هـ — الكافرون»
+    day = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'][dt.date.fromisoformat(DATE).weekday()]
+    hjc = ''.join(ch for ch in hj if not ('\u064b' <= ch <= '\u0652')).strip()
+    when = f"{day} {hjc} هـ" if hjc else f"{day} {DATE}"
+    title = f"صلاة {PNAME[PRAYER]} من {MNAME[MOSQUE]} — {when}" + (f" — {'، '.join(sn)}" if sn else '')
     chap = []; t0 = 0.0
     for r in rep['rakahs']:
         s = names[r['surah'] - 1] if r.get('surah') and len(names) >= r['surah'] else ''
