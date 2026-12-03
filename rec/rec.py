@@ -228,6 +228,16 @@ def analyze(a):
                 j = i
                 while j > i - 3000 and not voiced[j]: j -= 1
                 if i - j >= 150: end = (j + 1) / 100 + 0.25; how_e = 'sami'
+        # the ruku' by the words (3 Dec Isha in Madinah: the people's sound filled its silence, and Whisper heard the ruku'
+        # takbir as «سمع»/«من» — the 1st rak'ah ran on past «ربنا ولك الحمد», the 2nd was lost): the first pause of ≥ 6 s
+        # between the words, 50 s or more after the Fatiha began (past the pause for «آمين»); the rak'ah ends with the word
+        # before it (the ruku' takbir)
+        wend = None
+        for a, b in zip(words, words[1:]):
+            if a['e'] < f0 + 50: continue
+            if a['e'] >= nxt: break
+            if b['s'] - a['e'] >= 6.0: wend = a['e'] + 0.3; break
+        if wend is not None and (end is None or (how_e == 'silence' and wend < end)): end = wend; how_e = 'words'
         if end is None: continue
         start = max(0, start - 0.25)   # a breath before the takbir
         rakahs.append({'rakah': k + 1, 'start': round(start, 2), 'end': round(end, 2), 'start_by': how_s, 'end_by': how_e, 'len': round(end - start, 1)})
