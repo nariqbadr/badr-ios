@@ -7,6 +7,20 @@ rep = json.load(open(f'{OUT}/report.json'))
 off = max(0.0, (rep.get('iqama_at_s') or 0) - 30)
 src = f'{OUT}/prayer-720-from-iqama.mp4'
 rk = rep.get('rakahs') or []
+# the ruku' takbir said in full — the imam's and the muballigh's after it (3 Dec): each end goes on over that sound
+try:
+    import sys, numpy as np
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from cut import echo_end
+    raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 's16le', '-'], capture_output=True, check=True).stdout
+    pcm = np.frombuffer(raw, np.int16).astype(np.float32) / 32768
+    n = len(pcm) // 160; env = np.sqrt((pcm[:n * 160].reshape(n, 160) ** 2).mean(axis=1) + 1e-12)
+    voiced = env > max(np.percentile(env, 30) * 3, 0.004)
+    for k, r in enumerate(rk):
+        b = r['end'] - off; nx = (rk[k + 1]['start'] - off) if k + 1 < len(rk) else b + 6
+        e2 = echo_end(voiced, max(0, b - 1.0), min(b + 6.0, nx))
+        if e2 > b: print(f"rak'ah {r['rakah']}: +{e2 - b:.1f} s (the muballigh's takbir)"); r['end'] = round(e2 + off, 2)
+except Exception as e: print('the takbir not extended:', str(e)[:150])
 SUR = json.loads(subprocess.run(['curl', '-fsSL', 'https://api.alquran.cloud/v1/meta'], capture_output=True, check=True).stdout)['data']['surahs']['references']
 ordn = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة']
 meta = ';FFMETADATA1\n'; t0 = 0.0

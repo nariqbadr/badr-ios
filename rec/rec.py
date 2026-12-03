@@ -7,6 +7,8 @@ from the takbir that starts it (takbirat al-ihram, or the takbir rising from suj
   rec.py analyze --mosque mk --prayer fajr                            find the takbirs, the rak'ahs, the ayahs; cut
 """
 import argparse, json, os, re, subprocess, sys, time, datetime as dt, urllib.request, math
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cut import echo_end
 
 # the official platform «الأولى» (1080p): its player API gives a signed address; the old 480p feed stays as the fallback
 ALOULA = {'mk': 7, 'md': 6}
@@ -248,7 +250,8 @@ def analyze(a):
             if b['s'] - a['e'] < 6.0: continue
             after = [norm(w['w'])[0] if norm(w['w']) else '' for w in words if b['s'] <= w['s'] <= b['s'] + 25][:5]
             if after and after[0] not in ('أكبر', 'اكبر') and 'لله' not in after[:3] and any(SAMI_W.search(x) for x in after):
-                wend = min(b['s'] - 0.5, a['e'] + 1.0); break
+                cap = min(b['s'] - 0.5, a['e'] + 9.0)
+                wend = max(min(cap, a['e'] + 1.0), echo_end(voiced, a['e'], cap)); break
             # a pause of ≥ 20 s with no «سمع الله لمن حمده» after it: the sujud — the recitation is over, the other ways decide
             if b['s'] - a['e'] >= 20: break
         if wend is not None: end = wend; how_e = 'words'
