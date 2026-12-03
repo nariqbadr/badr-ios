@@ -245,6 +245,7 @@ final class Community: ObservableObject {
     func notifs() async throws -> [Notif] { let l = try await api("c_notifs", query: ["mark": "1"])["items"].array.map(Notif.init); unread = 0; return l }
     /// «حسابات مقترحة» (as on X); forHandle: the accounts like the one just followed. A visitor's «×» are kept on the phone and sent along.
     func suggest(for forHandle: String? = nil, shown: [String] = []) async throws -> (people: [Member], tags: [(String, Int)]) {
+        if Demo.on { return ([], []) }
         var q: [String: String] = [:]
         if let forHandle { q["for"] = forHandle }
         // a visitor's closed ones, and the ones already on screen (not shown twice)
@@ -323,7 +324,8 @@ final class Community: ObservableObject {
         // (Community 2.0) the language's own short form: 1.2K, «١٫٢ ألف»
         if shared.fx {
             let big = n >= 1_000_000, v = Double(n) / (big ? 1_000_000 : 1000)
-            var s = v >= 100 ? String(Int(v)) : String(format: "%.1f", (v * 10).rounded(.down) / 10)
+            // one decimal under 10 (1.2K), none above (12K, 480K), as on X
+            var s = v >= 10 ? String(Int(v)) : String(format: "%.1f", (v * 10).rounded(.down) / 10)
             if s.hasSuffix(".0") { s.removeLast(2) }
             // «١٫٢ ألف» in Arabic (the decimal comma of Arabic and Persian), 1.2K elsewhere
             if L.rtl { s = L.digits(s).replacingOccurrences(of: ".", with: "٫") }

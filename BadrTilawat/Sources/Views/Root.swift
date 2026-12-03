@@ -170,7 +170,7 @@ struct RootView: View {
         // Community 2.0 with the sample community (BZ_DEMO=1, BZ_FEATURES=all): the composer's states, a feed of sample posts
         // (polls, a thread, ALT, an edited post), the bookmarks, a tag, the trends, a thread, an edit history, the share menu
         case "cmpreview", "cmpreviewimg", "cmcompose", "cmcompose2", "cmthreadc", "cmvideo", "cmpoll", "cmmention", "cmalt", "cmdrafts", "cmleave": ui.path = [.compose("new")]
-        case "cmfeed": ui.go(.community)
+        case "cmfeed", "cmfeed2": ui.go(.community)
         case "cmbookmarks": ui.path = [.cm("bookmarks")]
         case "cmtag": ui.path = [.cm("tag:رمضان")]
         case "cmtrends": ui.path = [.cm("search")]

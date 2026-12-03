@@ -185,7 +185,7 @@ enum Demo {
         if cm.me == nil { cm.me = me }
     }
     static var now: Int { Int(Date().timeIntervalSince1970) }
-    static let me = Member(J(["id": 9001, "handle": "abdullah", "name": "عبدالله", "badges": ["verified"], "followers": 120, "following": 80] as [String: Any]))
+    static let me = Member(J(["id": 9001, "handle": "abdullah", "name": "عبدالله", "badges": ["verified"], "followers": 120, "following": 80, "email": "abdullah@example.com"] as [String: Any]))
     private static func m(_ id: Int, _ h: String, _ n: String, _ b: [String] = []) -> [String: Any] { ["id": id, "handle": h, "name": n, "badges": b] }
     static let people: [Member] = [m(9002, "maryam_q", "مريم", ["teacher"]), m(9003, "yusuf", "يوسف"), m(9004, "maher", "ماهر", ["reciter"]), m(9005, "sara_h", "سارة")].map { Member(J($0)) }
     /// a sample picture, kept in the image cache under a made-up address
@@ -226,6 +226,8 @@ enum Demo {
     }
     @MainActor static func page(_ before: Int, bookmarked: Bool = false, tag: String? = nil) -> Community.Page {
         var l = posts
+        // (cmfeed2: the feed from the photos on: ALT, the edited post, the thread)
+        if !bookmarked && tag == nil && ProcessInfo.processInfo.environment["BZ_ROUTE"] == "cmfeed2" { l = Array(l.dropFirst(2)) }
         if bookmarked { l = l.filter(\.bookmarked) }
         if let tag { l = l.filter { $0.text.contains("#" + tag) }; if l.isEmpty { l = Array(posts.prefix(3)) } }
         return Community.Page(items: before > 0 ? [] : l.map { FeedItem(key: 0, post: $0, repostBy: nil) }, next: 0, user: nil)

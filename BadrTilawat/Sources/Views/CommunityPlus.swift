@@ -389,9 +389,11 @@ struct PollView: View {
         let pct = q.total > 0 ? Double(o.votes) / Double(q.total) : 0
         let win = top > 0 && o.votes == top
         return ZStack(alignment: .leading) {
+            // a faint track the whole width, the share filled in over it
+            RoundedRectangle(cornerRadius: 10).fill(c.surface.opacity(0.35)).overlay(RoundedRectangle(cornerRadius: 10).stroke(c.lineSoft))
             GeometryReader { g in
-                RoundedRectangle(cornerRadius: 10).fill(win ? c.gold.opacity(0.30) : c.surface3.opacity(0.85))
-                    .frame(width: max(8, g.size.width * pct * (shown ? 1 : 0)))
+                RoundedRectangle(cornerRadius: 10).fill(win ? c.gold.opacity(0.30) : c.surface3.opacity(0.9))
+                    .frame(width: max(10, g.size.width * pct * (shown ? 1 : 0)))
             }
             HStack(spacing: 6) {
                 Text(o.text).font(F.plex(14.5, win ? .bold : .regular)).foregroundStyle(c.text).lineLimit(2)

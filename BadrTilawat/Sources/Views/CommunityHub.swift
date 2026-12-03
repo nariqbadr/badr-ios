@@ -268,7 +268,7 @@ struct PostCard: View {
                         Button { more = true } label: { SiteIcon(name: "dots", size: 22, color: c.muted).frame(width: 30, height: 26) }.buttonStyle(.plain).accessibilityLabel(tr("المزيد"))
                     }
                     if big { Text("\u{2066}@\(a.handle)\u{2069}").font(F.plex(12.5)).foregroundStyle(c.muted) }
-                    if !p.replyToHandle.isEmpty && !big { HStack(spacing: 0) { Text(tr("ردًا على ")).font(F.plex(12.5)).foregroundStyle(c.muted); Button { ui.path.append(.user(p.replyToHandle)) } label: { Text("\u{2066}@\(p.replyToHandle)\u{2069}").font(F.plex(12.5)).foregroundStyle(c.gold) }.buttonStyle(.plain) } }
+                    if !p.replyToHandle.isEmpty && !big { HStack(spacing: 4) { Text(tr("ردًا على ").trimmingCharacters(in: .whitespaces)).font(F.plex(12.5)).foregroundStyle(c.muted); Button { ui.path.append(.user(p.replyToHandle)) } label: { Text("\u{2066}@\(p.replyToHandle)\u{2069}").font(F.plex(12.5)).foregroundStyle(c.gold) }.buttonStyle(.plain) } }
                     if !p.text.isEmpty { RichText(t: p.text, size: big ? 18 : 16).padding(.top, 3) }
                     MediaGrid(media: p.media)
                     if p.poll != nil && cm.has("polls") { PollView(p: p) }
@@ -292,7 +292,7 @@ struct PostCard: View {
                         // views: a count, not a button
                         if cm.has("views") {
                             Spacer(minLength: 2)
-                            HStack(spacing: 4) { SiteIcon(name: "eye", size: 19, color: c.muted); if p.views > 0 { Text(Community.num(p.views)).font(F.plex(12.5, .medium)).foregroundStyle(c.muted) } }
+                            HStack(spacing: 3) { SiteIcon(name: "eye", size: 18, color: c.muted); if p.views > 0 { Text(Community.num(p.views)).font(F.plex(12.5, .medium)).foregroundStyle(c.muted).lineLimit(1).minimumScaleFactor(0.7) } }
                                 .padding(.horizontal, actPad).padding(.vertical, 6).accessibilityElement(children: .ignore).accessibilityLabel(tr("{0} مشاهدة", Community.num(p.views)))
                         }
                         if cm.has("bookmarks") {
@@ -300,7 +300,7 @@ struct PostCard: View {
                             Button { toggleBookmark() } label: {
                                 HStack(spacing: 4) {
                                     Image(systemName: p.bookmarked ? "bookmark.fill" : "bookmark").font(.system(size: 16, weight: .regular)).foregroundStyle(p.bookmarked ? c.gold : c.muted).frame(width: 19, height: 19).scaleEffect(bmPop ? 1.3 : 1)
-                                    if p.bookmarks > 0 { Text(Community.num(p.bookmarks)).font(F.plex(12.5, .medium)).foregroundStyle(p.bookmarked ? c.gold : c.muted) }
+                                    if big && p.bookmarks > 0 { Text(Community.num(p.bookmarks)).font(F.plex(12.5, .medium)).foregroundStyle(p.bookmarked ? c.gold : c.muted).lineLimit(1).minimumScaleFactor(0.7) }
                                 }.padding(.horizontal, actPad).padding(.vertical, 6)
                             }.buttonStyle(.plain).accessibilityLabel(p.bookmarked ? tr("إزالة من المحفوظات") : tr("حفظ في المحفوظات"))
                         }
@@ -333,7 +333,7 @@ struct PostCard: View {
         Button { history = true } label: { Text(" · " + tr("معدّل")).font(F.plex(12.5, .medium)).foregroundStyle(c.gold) }.buttonStyle(.plain).accessibilityLabel(tr("سجل التعديلات"))
     }
     /// six buttons when views and bookmarks are there: a little less room each
-    private var actPad: CGFloat { cm.has("views") && cm.has("bookmarks") ? 5 : 8 }
+    private var actPad: CGFloat { cm.has("views") && cm.has("bookmarks") ? 2 : 8 }
     private var postLink: String { p.url.hasPrefix("http") ? p.url : "\(Repo.site)community/p/\(p.id)" }
     private func shareLink() {
         let av = UIActivityViewController(activityItems: [URL(string: postLink) ?? postLink], applicationActivities: nil)
@@ -373,7 +373,7 @@ struct PostCard: View {
     }
     private func act(_ icon: String, _ n: Int, _ on: Bool, _ col: Color, _ a: @escaping () -> Void) -> some View {
         Button(action: a) {
-            HStack(spacing: 5) { SiteIcon(name: icon, size: 19, color: on ? col : c.muted); if n > 0 { Text(Community.num(n)).font(F.plex(12.5, .medium)).foregroundStyle(on ? col : c.muted).lineLimit(1) } }.padding(.horizontal, actPad).padding(.vertical, 6)
+            HStack(spacing: cm.has("views") ? 3 : 5) { SiteIcon(name: icon, size: cm.has("views") ? 18 : 19, color: on ? col : c.muted); if n > 0 { Text(Community.num(n)).font(F.plex(12.5, .medium)).foregroundStyle(on ? col : c.muted).lineLimit(1).minimumScaleFactor(0.7) } }.padding(.horizontal, actPad).padding(.vertical, 6)
         }.buttonStyle(.plain)
     }
     private func reply() {
@@ -738,7 +738,7 @@ struct ThreadView: View {
                     ForEach(Array(t.2.enumerated()), id: \.element.id) { k, a in PostCard(p: a, lineAbove: th && k > 0, lineBelow: th) }
                     PostCard(p: t.0, big: true, lineAbove: th && !t.2.isEmpty, lineBelow: th && !t.3.isEmpty)
                     // the writer's own continuation (a thread), joined to the post
-                    ForEach(Array(t.3.enumerated()), id: \.element.id) { k, a in PostCard(p: a, lineAbove: true, lineBelow: k < t.3.count - 1) }
+                    ForEach(Array(t.3.enumerated()), id: \.element.id) { k, a in PostCard(p: a, lineAbove: th, lineBelow: th && k < t.3.count - 1) }
                     if let me = cm.me {
                         if t.0.canReply {
                             Button { ui.path.append(.compose("reply:\(t.0.id)")) } label: {
