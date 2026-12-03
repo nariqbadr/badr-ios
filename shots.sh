@@ -4,7 +4,7 @@ mkdir -p shots
 adb install -r app-debug.apk > shots/install.txt 2>&1
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS || true
 adb shell cmd locale set-app-locales $P --locales ar || true
-noanr() { for i in 1 2 3; do if adb shell dumpsys window windows | grep -qE "Application Not Responding|isn.t responding"; then adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; sleep 2; fi; done; }
+noanr() { for j in 1 2 3; do if adb shell dumpsys window windows | grep -qE "Application Not Responding|isn.t responding"; then adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; sleep 2; fi; done; }
 run() { adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity --ez shot true "$@" > /dev/null; }
 run; sleep 60; noanr
 run --es theme dark --es open whatsnew --es wx "3,24" --ez nomaint true; sleep 30; noanr
