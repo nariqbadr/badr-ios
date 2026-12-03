@@ -67,8 +67,10 @@ struct CmError: Error { let code: String; let data: J? }
 @MainActor
 final class Community: ObservableObject {
     static let shared = Community()
-    @Published var me: Member?
+    @Published var me: Member? = Demo.on ? Demo.me : nil
     @Published var unread = 0
+    /// c_me has answered once this run (a screen opened straight from a link asks it itself)
+    var meLoaded = false
     @Published var relRev = 0
     @Published var allowSignup = true
     private var csrf = ""
@@ -149,10 +151,11 @@ final class Community: ObservableObject {
         // Community 2.0: only what the site says it has (the live site has none of it yet: the app stays as it was)
         let f = Set(j["features"].strings)
         if f != features { features = f }
+        meLoaded = true
         Demo.apply(self)
     }
     /// the site's Community 2.0 features (c_me «features»): polls, bookmarks, edit, alt, threads, tags, views, share
-    @Published var features: Set<String> = []
+    @Published var features: Set<String> = Demo.features ?? []
     func has(_ k: String) -> Bool { features.contains(k) }
     /// any of them (the newer looks: compact counts, «نسخ النص», autocomplete)
     var fx: Bool { !features.isEmpty }
@@ -318,7 +321,14 @@ final class Community: ObservableObject {
     static func num(_ n: Int) -> String {
         if n < 1000 { return n.ar }
         // (Community 2.0) the language's own short form: 1.2K, «١٫٢ ألف»
-        if shared.fx { return n.formatted(.number.notation(.compactName).locale(L.locale)) }
+        if shared.fx {
+            let big = n >= 1_000_000, v = Double(n) / (big ? 1_000_000 : 1000)
+            var s = v >= 100 ? String(Int(v)) : String(format: "%.1f", (v * 10).rounded(.down) / 10)
+            if s.hasSuffix(".0") { s.removeLast(2) }
+            // «١٫٢ ألف» in Arabic (the decimal comma of Arabic and Persian), 1.2K elsewhere
+            if L.rtl { s = L.digits(s).replacingOccurrences(of: ".", with: "٫") }
+            return L.ar ? s + (big ? " مليون" : " ألف") : s + (big ? "M" : "K")
+        }
         return String(format: "%.1fK", Double(n) / 1000).replacingOccurrences(of: ".0K", with: "K")
     }
 }

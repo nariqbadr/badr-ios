@@ -6,6 +6,8 @@ import PhotosUI
 
 /// characters as the site counts them (mb_strlen: Arabic marks count, as they are sent)
 func ulen(_ s: String) -> Int { s.unicodeScalars.count }
+/// @handles kept whole in a right-to-left line (as RichText shows them)
+func cmIsolate(_ s: String) -> String { s.replacingOccurrences(of: "@([A-Za-z0-9_]{3,20})", with: "\u{2066}@$1\u{2069}", options: .regularExpression) }
 func uclip(_ s: String, _ n: Int) -> String { ulen(s) <= n ? s : String(String.UnicodeScalarView(s.unicodeScalars.prefix(n))) }
 
 /// A picked photo or video: shown first, attached after ✓, then sent (progress on its thumbnail, a retry if it fails).
@@ -327,9 +329,12 @@ struct PollEditor: View {
                 HStack(spacing: 8) {
                     TextField(k < 2 ? tr("الخيار {0}", (k + 1).ar) : tr("الخيار {0} (اختياري)", (k + 1).ar),
                               text: Binding(get: { options[safe: k] ?? "" }, set: { v in if k < options.count { options[k] = String(v.replacingOccurrences(of: "\n", with: " ").prefix(25)) } }))
-                        .font(F.plex(15)).padding(.horizontal, 14).frame(height: 46)
+                        .font(F.plex(15)).padding(.leading, 14).padding(.trailing, 34).frame(height: 46)
                         .background(RoundedRectangle(cornerRadius: 14).fill(c.surface)).overlay(RoundedRectangle(cornerRadius: 14).stroke(c.line))
-                        .overlay(alignment: .trailing) { Text((25 - (options[safe: k] ?? "").count).ar).font(F.plex(11)).foregroundStyle(c.faint).padding(.trailing, 12) }
+                        .overlay(alignment: .trailing) {
+                            let n = (options[safe: k] ?? "").count
+                            if n > 0 { Text((25 - n).ar).font(F.plex(11)).foregroundStyle(n >= 22 ? c.danger : c.faint).padding(.trailing, 12) }
+                        }
                     if k >= 2 {
                         Button { withAnimation(.easeOut(duration: 0.22)) { if k < options.count { _ = options.remove(at: k) } } } label: { Ico(name: "close", size: 14, color: c.muted).frame(width: 32, height: 32) }
                             .buttonStyle(.plain).accessibilityLabel(tr("إزالة"))
@@ -481,7 +486,7 @@ struct EditHistorySheet: View {
                                 Spacer()
                                 Text(fullDate(Date(timeIntervalSince1970: Double(v.at)))).font(F.plex(11.5)).foregroundStyle(c.faint)
                             }
-                            Text(v.text).font(F.plex(15)).foregroundStyle(c.text).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+                            Text(cmIsolate(v.text)).font(F.plex(15)).foregroundStyle(c.text).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 16).fill(cur ? c.gold.opacity(0.08) : c.surface.opacity(0.5)))
@@ -604,7 +609,7 @@ struct DraftsSheet: View {
             }.padding(.bottom, 20)
         }.onAppear { list = Drafts.all() }
     }
-    private func ago(_ t: Double) -> String { let f = RelativeDateTimeFormatter(); f.locale = L.locale; f.unitsStyle = .full; return f.localizedString(for: Date(timeIntervalSince1970: t), relativeTo: Date()) }
+    private func ago(_ t: Double) -> String { let f = RelativeDateTimeFormatter(); f.locale = L.locale; f.unitsStyle = .full; return L.digits(f.localizedString(for: Date(timeIntervalSince1970: t), relativeTo: Date())) }
 }
 
 /// @accounts and #tags offered while writing (above the keyboard)

@@ -758,6 +758,8 @@ struct ThreadView: View {
                 else { ProgressView().tint(c.gold).frame(maxWidth: .infinity).padding(40) }
             }.padding(.bottom, 40)
         }
+        // opened straight from a link or a notice: the site's features and the session first
+        .task { if !cm.meLoaded { await cm.loadMe() } }
         .task(id: "\(id)-\(cm.relRev)") { do { t = try await cm.thread(id) } catch { err = (error as? CmError)?.code == "not_found" ? tr("هذا المنشور غير موجود.") : Community.msg(error) } }
     }
 }

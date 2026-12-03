@@ -260,7 +260,7 @@ struct ComposeView: View {
             Avatar(m: cm.me, size: 42)
             VStack(alignment: .leading, spacing: 10) {
                 TextField(reply > 0 ? tr("اكتب ردّك…") : poll != nil ? tr("اكتب سؤالك…") : tr("بماذا تفكر؟"), text: $text, axis: .vertical)
-                    .font(F.plex(16)).lineLimit(4...12).focused($focus, equals: 0).disabled(chainId > 0)
+                    .font(F.plex(16)).lineLimit(atts.isEmpty && poll == nil && parts.isEmpty ? 4...12 : 1...12).focused($focus, equals: 0).disabled(chainId > 0)
                 if !atts.isEmpty || loadingPick { attachRow }
                 if poll != nil {
                     PollEditor(options: Binding(get: { poll ?? ["", ""] }, set: { poll = $0 }), hours: $hours) { withAnimation(.easeOut(duration: 0.25)) { poll = nil } }
@@ -516,6 +516,13 @@ struct ComposeView: View {
             let l = imgs.map { Att(image: $0) }; l.first?.alt = "سماء الغروب بألوان ذهبية وبرتقالية فوق الأفق"
             attach(l)
             if cm.has("threads") { parts = ["وهذه صورة أخرى من الفجر 🌄"] }
+        case "cmcompose2":
+            text = "منظر الغروب اليوم من سطح المسجد 🌅"
+            let l = imgs.map { Att(image: $0) }; l.first?.alt = "سماء الغروب بألوان ذهبية وبرتقالية فوق الأفق"
+            attach(l)
+        case "cmthreadc":
+            text = "خمس فوائد من سورة الكهف 🧵"
+            parts = ["الأولى: الفتنة في الدين، وعلاجها الصحبة الصالحة.", "الثانية: فتنة المال، وعلاجها معرفة حقيقة الدنيا."]
         case "cmvideo":
             text = "تلاوة اليوم من صلاة التراويح"
             if hasVid { let a = Att(video: vid); await a.loadThumb(); attach([a]) }
