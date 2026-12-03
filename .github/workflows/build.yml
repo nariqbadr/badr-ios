@@ -48,6 +48,7 @@ jobs:
           PLAY: ${{ contains(github.event.head_commit.message, '[play]') }}
           SWEEP: ${{ contains(github.event.head_commit.message, '[sweep]') }}
           CM: ${{ contains(github.event.head_commit.message, '[cm]') }}
+          WN: ${{ contains(github.event.head_commit.message, '[wn]') }}
           VT: ${{ contains(github.event.head_commit.message, '[vt]') || contains(github.event.head_commit.message, '[vtonly]') }}
         continue-on-error: true
         timeout-minutes: 140
@@ -82,7 +83,7 @@ jobs:
           # Community 2.0 (2.10.204) with the app's sample community (BZ_DEMO=1; every feature on: BZ_FEATURES=all — the live site
           # has none yet): the composer's preview before ✓ (a video, photos), the attached photos with ALT and the ring counter,
           # [wn]: the new What's New (2.10.215) — its top, the prayer card, the community — dark and light; then stop
-          if ${{ contains(github.event.head_commit.message, '[wn]') }}; then
+          if [ "$WN" = true ]; then
             for th in dark default; do for r in whatsnew whatsnew2 whatsnew3; do
               SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_WX=3,24 SIMCTL_CHILD_BZ_SET="theme=$th" SIMCTL_CHILD_BZ_ROUTE=$r T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
               sleep 24; T 10 xcrun simctl io "$UDID" screenshot /tmp/w.png >/dev/null 2>&1 && sips -Z 1100 -s format jpeg -s formatOptions 75 /tmp/w.png --out "shots/WN-$th-$r.jpg" >/dev/null 2>&1 || echo "WN $th $r no shot" >> shots/runs.txt

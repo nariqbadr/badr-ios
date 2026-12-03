@@ -142,9 +142,11 @@ struct WhatsNewView: View {
     // 2.10.215 — the design «الجديد في بدر التلاوات: التحديث الكبير»: the tajweed page itself as the head, the reading band on
     // it, the title over its foot; then the mushaf, the prayer card's new look, the radio, the community, the new recitations
     // and sheikhs, and the rest in a short list
+    /// the boxes inside the cards: darker on a dark theme, a gold tint on a light one (black looked grey and muddy there)
+    private var inset: Color { c.dark ? Color.black.opacity(0.2) : c.gold.opacity(0.08) }
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
-            Image("WNMushaf").resizable().scaledToFill().scaleEffect(1.18, anchor: UnitPoint(x: 0.5, y: 0.7))
+            Image("WNMushaf").resizable().scaledToFill()
                 .frame(maxWidth: .infinity).frame(height: 540).clipped()
             LinearGradient(stops: [.init(color: c.bg.opacity(0.92), location: 0), .init(color: c.bg.opacity(0.15), location: 0.26), .init(color: c.bg.opacity(0.05), location: 0.48),
                                    .init(color: c.bg.opacity(0.88), location: 0.76), .init(color: c.bg, location: 1)], startPoint: .top, endPoint: .bottom)
@@ -177,7 +179,7 @@ struct WhatsNewView: View {
         }.padding(.vertical, 10)
     }
     private var tajweed: some View {
-        let legend: [(String, Color)] = [("مد لازم ٦ حركات", "m6"), ("مد واجب ٤–٥", "m45"), ("مد جائز ٢–٤–٦", "m246"), ("مد حركتان", "m2"), ("غنة", "gh"), ("لا تُنطق", "sl"), ("قلقلة", "qq")].map { ($0.0, Tajweed.color($0.1, dark: true)) }
+        let legend: [(String, Color)] = [("مد لازم ٦ حركات", "m6"), ("مد واجب ٤–٥", "m45"), ("مد جائز ٢–٤–٦", "m246"), ("مد حركتان", "m2"), ("غنة", "gh"), ("لا تُنطق", "sl"), ("قلقلة", "qq")].map { ($0.0, Tajweed.color($0.1, dark: c.dark)) }
         return Button { leave { UIState.shared?.go(.mushaf) } } label: {
             card(pad: 0) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -186,7 +188,7 @@ struct WhatsNewView: View {
                     CenteredFlow(spacing: 6, rowSpacing: 6) {
                         ForEach(legend, id: \.0) { n, col in
                             HStack(spacing: 6) { Circle().fill(col).frame(width: 9, height: 9); Text(tr(n)).font(F.plex(12)).foregroundStyle(c.text).lineLimit(1) }
-                                .padding(.horizontal, 10).padding(.vertical, 5).background(Capsule().fill(Color.black.opacity(0.22)))
+                                .padding(.horizontal, 10).padding(.vertical, 5).background(Capsule().fill(inset))
                         }
                     }.padding(.top, 6)
                     VStack(spacing: 0) {
@@ -194,7 +196,7 @@ struct WhatsNewView: View {
                         row4("expand", tr("ملء الشاشة والتكبير"), tr("الصفحة وحدها على الشاشة، وكبّرها بإصبعين")); Hairline(inset: 48)
                         row4("eye-off", tr("وضع الحفظ"), tr("تختفي الكلمات وتظهر كلمة كلمة مع التلاوة")); Hairline(inset: 48)
                         row4("search", tr("ابحث بكلمات الآية"), tr("اكتب ما تتذكّره، فتفتح الآية في المصحف"))
-                    }.padding(.horizontal, 14).background(RoundedRectangle(cornerRadius: 18).fill(Color.black.opacity(0.2))).padding(.top, 10)
+                    }.padding(.horizontal, 14).background(RoundedRectangle(cornerRadius: 18).fill(inset)).padding(.top, 10)
                 }.padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 12)
             }
         }.buttonStyle(.plain)
@@ -232,7 +234,7 @@ struct WhatsNewView: View {
                         Text(tr("تعرف وقت النهي عن الصلاة وما بقي منه")).font(F.plex(12.5)).foregroundStyle(c.muted)
                     }
                     Spacer(minLength: 0)
-                }.padding(.horizontal, 14).padding(.vertical, 12).background(RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(0.2))).padding(.top, 6)
+                }.padding(.horizontal, 14).padding(.vertical, 12).background(RoundedRectangle(cornerRadius: 16).fill(inset)).padding(.top, 6)
             }.padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 20)
         }
     }
@@ -265,7 +267,7 @@ struct WhatsNewView: View {
                     }.frame(height: 38).clipShape(RoundedRectangle(cornerRadius: 10))
                 }
                 Text(tr("مثال على استطلاع")).font(F.plex(11.5)).foregroundStyle(c.muted)
-            }.padding(14).background(RoundedRectangle(cornerRadius: 18).fill(Color.black.opacity(0.2))).padding(.top, 8)
+            }.padding(14).background(RoundedRectangle(cornerRadius: 18).fill(inset)).padding(.top, 8)
             CenteredFlow(spacing: 6, rowSpacing: 6) {
                 ForEach(["معاينة قبل الإرفاق", "استطلاعات", "سلاسل", "المحفوظات", "الوسوم", "تعديل المنشور"], id: \.self) { n in
                     Text(tr(n)).font(F.plex(12.5)).foregroundStyle(c.gold2).padding(.horizontal, 12).padding(.vertical, 6).overlay(Capsule().strokeBorder(c.gold.opacity(0.28)))
