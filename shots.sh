@@ -16,10 +16,11 @@ run --es lang en --es theme dark --es open community; sleep 20; shot live-en-fee
 # Community 2.0 on the phone's sample answers (debug build, --ez cmdemo true)
 dm() { adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity --ez shot true --ez cmdemo true "$@" > /dev/null; }
 cm() { dm --es lang $1 --es theme $2 --es open cm/$3; sleep ${4:-14}; shot $1-$2-$3; }
-for k in feed bookmarks thread compose-att compose-images compose-video; do cm ar light $k; done
-cm ar light poll; adb shell input tap 460 800; sleep 3; shot ar-light-voted
-for k in feed thread compose-att compose-poll share compose-drafts compose-alt compose-video; do cm en light $k; done
-for k in feed compose-images; do cm en dark $k; done
+for k in compose-video compose-images compose-alt; do cm ar light $k; done
+cm ar light compose-images; adb shell input keyevent KEYCODE_BACK; sleep 3; shot ar-light-preview-back
+for k in feed compose-images compose-video; do cm en light $k; done
+cm ar dark compose-images
 for k in feed compose-att; do cm ur light $k; done
+adb logcat -d | grep -iE "ANR in|am_anr|FATAL" > shots/anr.txt 2>&1 || true
 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 ls -la shots
