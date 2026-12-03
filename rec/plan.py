@@ -10,7 +10,7 @@ import state
 MIN = {'fajr': 60, 'maghrib': 40, 'isha': 50}
 def main():
     now = dt.datetime.now(AST); todo = []
-    if os.environ.get('IN_MOSQUE'):   # a manual run (workflow_dispatch)
+    if os.environ.get('IN_MOSQUE') and os.environ['IN_MOSQUE'] != 'auto':   # a manual run for one prayer (workflow_dispatch); «auto»: the clock (clock.py) — as the schedule
         m, p = os.environ['IN_MOSQUE'], os.environ['IN_PRAYER']; a = prayer_time(m, p)
         todo.append({'mosque': m, 'prayer': p, 'date': a.date().isoformat(), 'minutes': MIN[p], 'now': os.environ.get('IN_NOW') == 'true'})
     else:
