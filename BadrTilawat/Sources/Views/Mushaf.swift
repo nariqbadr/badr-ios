@@ -661,18 +661,38 @@ struct MushafPage: View {
         let sp = textW(" ", font) * 1.1, room = w * 0.985
         func flush() {
             guard !words.isEmpty else { return }
-            var line: [Tok] = [], sum: CGFloat = 0
-            func emit(_ end: Bool) {
-                let nat = sum + sp * CGFloat(max(0, line.count - 1))
-                let last = end && nat < w * 0.82
-                out.append(.line(line, last ? 1 : max(1, min(1.35, room / max(1, nat))), last)); line = []; sum = 0
+            // 2.10.196: the lines are broken all together (the least uneven set of lines, as a typesetter does), not one by one:
+            // breaking greedily left lines of two words spread across the whole width («عَلَيۡهِمۡ … غَيۡرِ») next to full ones;
+            // an ayah's number never starts a line
+            let ws = words.map { textW($0.w, font) }, n = ws.count
+            func natural(_ a: Int, _ b: Int) -> CGFloat { ws[a..<b].reduce(0, +) + sp * CGFloat(b - a - 1) }
+            var best = [CGFloat](repeating: .infinity, count: n + 1), from = [Int](repeating: 0, count: n + 1)
+            best[0] = 0
+            for b in 1...n {
+                var a = b - 1
+                while a >= 0 {
+                    let nat = natural(a, b)
+                    if nat > room && b - a > 1 { break }
+                    if best[a] < .infinity {
+                        let lastLine = b == n
+                        // what is left after the letters are stretched (up to 35%) is shared between the words: that gap is the cost
+                        let gap = max(0, room - nat * 1.35) / CGFloat(max(1, b - a - 1)) / max(1, sp)
+                        var cost = lastLine ? 0 : pow(max(0, room - nat) / room, 2) * 100 + pow(gap, 2) * 4
+                        if words[a].mark { cost += 1000 }
+                        if best[a] + cost < best[b] { best[b] = best[a] + cost; from[b] = a }
+                    }
+                    a -= 1
+                }
             }
-            for t in words {
-                let tw = textW(t.w, font)
-                if !line.isEmpty && sum + sp * CGFloat(line.count) + tw > room { emit(false) }
-                line.append(t); sum += tw
+            var cuts: [Int] = [], b = n
+            while b > 0 { cuts.append(b); b = from[b] }
+            var a0 = 0
+            for b in cuts.reversed() {
+                let line = Array(words[a0..<b]), nat = natural(a0, b)
+                let last = b == n && nat < w * 0.82
+                out.append(.line(line, last ? 1 : max(1, min(1.35, room / max(1, nat))), last)); a0 = b
             }
-            emit(true); words = []
+            words = []
         }
         for l in lines {
             switch l {
@@ -765,8 +785,8 @@ struct MushafPage: View {
             let rows = HiWords.rows(a.map { p[$0] }, font * 0.5)
             ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
                 // 2.10.195: a soft wash hugging the words (it was a heavy box over the whole line height)
-                RoundedRectangle(cornerRadius: font * 0.3).fill(c.gold.opacity(0.14))
-                    .frame(width: r.width + font * 0.3, height: r.height * 0.8).position(x: r.midX, y: r.midY + r.height * 0.04)
+                RoundedRectangle(cornerRadius: font * 0.34).fill(c.gold.opacity(0.13))
+                    .frame(width: r.width + font * 0.26, height: min(r.height * 0.7, font * 1.25)).position(x: r.midX, y: r.midY + r.height * 0.05)
             }
         }
         // the words' places are measured from the left; in a right-to-left page .position counts from the right, so the band
