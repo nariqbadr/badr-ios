@@ -161,7 +161,8 @@ jobs:
             for x in "1:1:default:7" "426:1:dark:3598"; do IFS=: read pg sz th g <<< "$x"
               SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="tajweed=true,theme=$th" SIMCTL_CHILD_BZ_MFULL=$pg:$sz SIMCTL_CHILD_BZ_MFMENU=$g SIMCTL_CHILD_BZ_ROUTE=mushaf T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
               sleep 30; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 1100 -s format jpeg -s formatOptions 80 /tmp/p.png --out "shots/FM-p$pg-$th.jpg" >/dev/null 2>&1 || true; done
-            for pg in 1 2 3 50 106 293 426 600 604; do for sz in 1 2; do for th in dark default; do
+            # 2.10.216: the colours as the colour-coded mushaf prints them (tafkheem, its terms, the basmala coloured) — 548, 602, 312 among them
+            for pg in 1 2 548 602 312 604; do for sz in 1 2; do for th in dark default; do
               SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="mushafPage=$pg,tajweed=true,mushafSize=$sz,theme=$th" SIMCTL_CHILD_BZ_ROUTE=mushaf T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
               sleep 20; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 1400 -s format jpeg -s formatOptions 85 /tmp/p.png --out "shots/TJ-p$pg-s$sz-$th.jpg" >/dev/null 2>&1 || true
             done; done; done

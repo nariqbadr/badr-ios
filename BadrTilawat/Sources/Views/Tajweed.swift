@@ -6,12 +6,16 @@ import SwiftUI
 /// The rules: alquran.cloud's tajweed marking, checked against cpfair/quran-tajweed (Dar al-Maarifah's scheme) and
 /// corrected where they differ; the colours are Dar al-Maarifah's, a little lighter on the dark themes.
 enum Tajweed {
-    /// the categories, in the legend's order
-    static let order = ["m6", "m45", "m246", "m2", "gh", "sl", "qq"]
-    static let labels: [String: String] = ["m6": "مد لازم ٦", "m45": "مد واجب ٤ أو ٥", "m246": "مد جائز ٢ أو ٤ أو ٦", "m2": "مد حركتان",
-                                           "gh": "غنة وإخفاء", "sl": "إدغام، وحروف لا تُنطق", "qq": "قلقلة"]
-    private static let light: [String: UInt32] = ["m6": 0xFF7A1238, "m45": 0xFFE3242B, "m246": 0xFFD8722A, "m2": 0xFFA8820F, "gh": 0xFF149A3D, "sl": 0xFF8C8C8C, "qq": 0xFF1A8FC4]
-    private static let darkC: [String: UInt32] = ["m6": 0xFFC2407F, "m45": 0xFFFF5C6C, "m246": 0xFFFFA048, "m2": 0xFFE8C55A, "gh": 0xFF46D483, "sl": 0xFF8B929B, "qq": 0xFF5CC8F2]
+    /// the categories (the data's names), in the order the colour-coded mushaf prints its legend
+    static let order = ["m6", "m45", "m246", "m2", "gh", "sl", "tf", "qq"]
+    /// 2.10.216: named as in the mushaf's own legend
+    static let labels: [String: String] = ["m6": "مدّ ٦ حركات لزوماً", "m45": "مدّ واجب ٤ أو ٥ حركات", "m246": "مدّ ٢ أو ٤ أو ٦ جوازاً", "m2": "مدّ حركتان",
+                                           "gh": "إخفاء، ومواقع الغنّة (حركتان)", "sl": "إدغام، وما لا يُلفظ", "tf": "تفخيم", "qq": "قلقلة"]
+    /// the mushaf's print colours (light pages), the same hues brighter on the dark themes
+    private static let light: [String: UInt32] = ["m6": 0xFFC4006B, "m45": 0xFFF5009A, "m246": 0xFFF47A12, "m2": 0xFFE8A800, "gh": 0xFF00A04A, "sl": 0xFF9A9A9A, "qq": 0xFF00ADF5, "tf": 0xFF0377A8]
+    private static let darkC: [String: UInt32] = ["m6": 0xFFE2559E, "m45": 0xFFFF62BE, "m246": 0xFFFF9A45, "m2": 0xFFFFC83A, "gh": 0xFF3DD883, "sl": 0xFF8B929B, "qq": 0xFF6FD8FF, "tf": 0xFF4E9FD6]
+    /// the basmala above each surah, coloured as the Fatihah's first ayah
+    static let basmalaRuns: [(Int, Int, String)] = [(16, 17, "sl"), (17, 20, "tf"), (24, 25, "m2"), (29, 30, "sl"), (30, 33, "tf"), (35, 36, "m246")]
     static func color(_ k: String, dark: Bool) -> Color { Color(hex: (dark ? darkC : light)[k] ?? 0xFF888888) }
 
     nonisolated(unsafe) private static var data: [String: [String: [[Any]]]]? = nil
@@ -112,7 +116,7 @@ struct TajweedToggle: View {
 struct TajweedLegend: View {
     @Environment(\.pal) private var c
     // 2.10.201: the madd names in full (it was «لازم ٦»), on two centred lines when the screen is narrow — nothing slides away
-    static let short: [String: String] = ["m6": "مد لازم ٦ حركات", "m45": "مد واجب ٤–٥ حركات", "m246": "مد جائز ٢–٤–٦ حركات", "m2": "مد حركتان", "gh": "غنة", "sl": "لا تُنطق", "qq": "قلقلة"]
+    static var short: [String: String] { Tajweed.labels }
     var body: some View {
         CenteredFlow(spacing: 11, rowSpacing: 2) {
             ForEach(Tajweed.order, id: \.self) { k in

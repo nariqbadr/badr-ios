@@ -600,7 +600,7 @@ struct MushafPage: View {
                     ForEach(Array(blocks.enumerated()), id: \.offset) { _, b in
                         switch b {
                         case .title(let s): title(s, font)
-                        case .basmala: Text(MushafData.basmala).font(.custom(MushafData.font, size: font)).foregroundStyle(c.text).frame(maxWidth: .infinity)
+                        case .basmala: basmala(font).frame(maxWidth: .infinity)
                         case .line(let toks, let sx, let last):
                             HStack(spacing: last ? font * 0.3 : 0) {
                                 ForEach(Array(toks.enumerated()), id: \.offset) { k, t in
@@ -712,7 +712,7 @@ struct MushafPage: View {
                             Group {
                                 switch l {
                                 case .title(let s): title(s, font)
-                                case .basmala: Text(MushafData.basmala).font(.custom(MushafData.font, size: font)).foregroundStyle(c.text).lineLimit(1)
+                                case .basmala: basmala(font)
                                 case .words(let segs):
                                     let short = widths[i] > 0 && widths[i] <= widest * 0.55
                                     // a line shorter than the widest is drawn a little wider (its letters stretched sideways, up to 35%)
@@ -737,6 +737,15 @@ struct MushafPage: View {
     /// [runs]: the tajweed colours on this word (UTF-16 ranges in it, and the rule)
     struct Tok { let g: Int; let k: Int; let w: String; let mark: Bool; let first: Bool; var runs: [(Int, Int, String)] = [] }
     /// [first]: the ayah's first word here (not the first word of each of its printed lines)
+    /// 2.10.216: the basmala above a surah, in the tajweed colours too while they are on (as the colour-coded mushaf prints it);
+    /// drawn by UIKit over the plain text, like a coloured word
+    @ViewBuilder private func basmala(_ font: CGFloat) -> some View {
+        let t = Text(MushafData.basmala).font(.custom(MushafData.font, size: font)).lineLimit(1)
+        if tajweed {
+            t.foregroundStyle(Color.clear).fixedSize()
+                .overlay { TajweedLabel(text: MushafData.basmala, runs: Tajweed.basmalaRuns, size: font, base: UIColor(c.text), dark: c.dark).allowsHitTesting(false) }
+        } else { t.foregroundStyle(c.text) }
+    }
     private func tokens(_ segs: [MushafData.Seg]) -> [Tok] {
         var prev = -1
         return segs.flatMap { sg -> [Tok] in

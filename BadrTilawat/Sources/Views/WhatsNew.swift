@@ -179,7 +179,7 @@ struct WhatsNewView: View {
         }.padding(.vertical, 10)
     }
     private var tajweed: some View {
-        let legend: [(String, Color)] = [("مد لازم ٦ حركات", "m6"), ("مد واجب ٤–٥", "m45"), ("مد جائز ٢–٤–٦", "m246"), ("مد حركتان", "m2"), ("غنة", "gh"), ("لا تُنطق", "sl"), ("قلقلة", "qq")].map { ($0.0, Tajweed.color($0.1, dark: c.dark)) }
+        let legend: [(String, Color)] = Tajweed.order.map { (Tajweed.labels[$0] ?? "", Tajweed.color($0, dark: c.dark)) }
         return Button { leave { UIState.shared?.go(.mushaf) } } label: {
             card(pad: 0) {
                 VStack(alignment: .leading, spacing: 8) {
