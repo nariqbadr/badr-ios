@@ -34,6 +34,19 @@ jobs:
           sudo apt-get -qq update >/dev/null && sudo apt-get -qq install -y ffmpeg >/dev/null 2>&1 || true
           # how long each adhan is, and where it is silent (a long silent start sounds like «it does not play»)
           while IFS= read -r u; do e=$(python3 -c "import sys,urllib.parse as U;print(U.quote(sys.argv[1],safe=':/?&=%'))" "$u"); curl -s -m 60 -o /tmp/a.mp3 "$e"; echo "== $u"; ffprobe -v error -show_entries format=duration:stream=codec_name,sample_rate,channels,bit_rate -of compact /tmp/a.mp3; ffmpeg -hide_banner -nostats -i /tmp/a.mp3 -af silencedetect=n=-45dB:d=2,volumedetect -f null - 2>&1 | grep -E "silence_|mean_volume|max_volume" | head -20; done < adhans.txt > adhans-audio.txt 2>&1 || true
+          # the community's newest video post: its file (moov first?), codecs and size
+          python3 - > video.txt <<'PY' || true
+          import json
+          for f in ('feed-all.json','feed-latest.json'):
+              try: d=json.load(open(f))
+              except Exception: continue
+              for it in d.get('items',[]):
+                  p=it.get('post') or {}
+                  for m in p.get('media') or []:
+                      if m.get('type')=='video': print(p['id'], m.get('url'), m.get('w'), m.get('h'), p.get('created')); raise SystemExit
+          PY
+          U=$(awk '{print $2}' video.txt | head -1)
+          if [ -n "$U" ]; then curl -s -m 180 -o /tmp/v.mp4 -D video-headers.txt "$U"; ls -la /tmp/v.mp4 >> video.txt; python3 -c "b=open('/tmp/v.mp4','rb').read(400000);print('moov at',b.find(b'moov'),'mdat at',b.find(b'mdat'))" >> video.txt; ffprobe -v error -show_entries stream=codec_name,profile,level,width,height,pix_fmt,r_frame_rate,bit_rate,codec_tag_string:format=duration,bit_rate,format_name -of compact /tmp/v.mp4 >> video.txt 2>&1; fi
           git init -q && git checkout -q -b peek-data && git add .
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm data
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" peek-data
