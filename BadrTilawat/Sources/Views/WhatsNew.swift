@@ -8,7 +8,7 @@ enum WhatsNew {
     private static func w(_ s: Site?) -> J? { guard let s else { return nil }; let j = s.j["app"]["whatsNew"]; return j.isNull ? nil : j }
     /// The round of «ما الجديد» this build carries: changed only for an update that has a new screen (a bug-fix update keeps
     /// it, so the screen does not come again) — the same round as on Android. The dashboard's «إعادة العرض للجميع» adds its count.
-    static let round = "2.10.95"
+    static let round = "2.10.215"
     private static func key(_ s: Site?) -> String { round + "#" + String(w(s)?["rev"].int ?? 0) }
     static func shouldShow(_ s: Site?, existing: Bool) -> Bool {
         // a site that has no «ما الجديد» settings yet (its theme not updated): the defaults — on, for those who had the app
@@ -117,26 +117,172 @@ struct WhatsNewView: View {
             if ready {
             ScrollViewReader { px in
             ScrollView {
-                VStack(spacing: 12) {
-                    head
-                    recitations(s)
-                    reciters(s)
-                    if WhatsNew.card(s, "friday") { friday.id("friday") }
-                    if WhatsNew.card(s, "salawat") { salawat }
-                    if WhatsNew.card(s, "mushaf") { mushaf.id("mushaf") }
-                    if WhatsNew.card(s, "silent") && prayers.ringSilentAvailable { silent }
-                    pair(s)
-                    if WhatsNew.card(s, "colors") { colors }
-                    GoldButton(title: tr("متابعة")) { leave() }.frame(maxWidth: .infinity).padding(.top, 8)
-                }.padding(.horizontal, 16).padding(.top, 32).padding(.bottom, 24)
-            }
+                VStack(spacing: 0) {
+                    hero
+                    VStack(spacing: 14) {
+                        if WhatsNew.card(s, "tajweed") { tajweed }
+                        if WhatsNew.card(s, "sky") { sky.id("sky") }
+                        if WhatsNew.card(s, "radio") && Radio.on { radio }
+                        if WhatsNew.card(s, "community") && s?.sec("community") != false { community.id("community") }
+                        recitations(s)
+                        reciters(s)
+                        if WhatsNew.card(s, "more") { more }
+                        GoldButton(title: tr("متابعة")) { leave() }.frame(maxWidth: .infinity).padding(.top, 8)
+                    }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
+                }
+            }.ignoresSafeArea(edges: .top)
             // (screenshots) whatsnew2: the Friday and salawat cards · whatsnew3: the mushaf's verse
-            .onAppear { if let k = ["whatsnew2": "friday", "whatsnew3": "mushaf"][RootView.shot ?? ""] { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { px.scrollTo(k, anchor: .top) } } }
+            .onAppear { if let k = ["whatsnew2": "sky", "whatsnew3": "community"][RootView.shot ?? ""] { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { px.scrollTo(k, anchor: .top) } } }
             }.transition(.opacity)
             }
         }
         .opacity(shown).environment(\.layoutDirection, L.dir)
         .onAppear { ringSilent = prayers.ringSilent }
+    }
+    // 2.10.215 — the design «الجديد في بدر التلاوات: التحديث الكبير»: the tajweed page itself as the head, the reading band on
+    // it, the title over its foot; then the mushaf, the prayer card's new look, the radio, the community, the new recitations
+    // and sheikhs, and the rest in a short list
+    private var hero: some View {
+        ZStack(alignment: .bottomLeading) {
+            Image("WNMushaf").resizable().scaledToFill().scaleEffect(1.18, anchor: UnitPoint(x: 0.5, y: 0.7))
+                .frame(maxWidth: .infinity).frame(height: 540).clipped()
+            LinearGradient(stops: [.init(color: c.bg.opacity(0.92), location: 0), .init(color: c.bg.opacity(0.15), location: 0.26), .init(color: c.bg.opacity(0.05), location: 0.48),
+                                   .init(color: c.bg.opacity(0.88), location: 0.76), .init(color: c.bg, location: 1)], startPoint: .top, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 10) {
+                Text(tr("الجديد في\nبدر التلاوات")).font(F.amiri(40)).foregroundStyle(c.text).fixedSize(horizontal: false, vertical: true)
+                Text(tr("المصحف بألوان التجويد يتابع الشيخ آية آية، وتصميم جديد لمواقيت الصلاة، وإذاعة القرآن الكريم، ومجتمع أغنى.")).font(F.plex(15.5))
+                    .foregroundStyle(c.text.opacity(0.8)).lineSpacing(8).fixedSize(horizontal: false, vertical: true)
+            }.padding(.horizontal, 20).padding(.bottom, 26)
+            VStack {
+                HStack(spacing: 10) {
+                    Image("IconPreview-\(UIApplication.shared.alternateIconName.map { String($0.dropFirst("AppIcon-".count)) } ?? "emerald")").resizable().scaledToFill()
+                        .frame(width: 36, height: 36).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    Text(tr("بدر التلاوات")).font(F.amiri(18)).foregroundStyle(c.text).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(tr("الإصدار {0}", L.digits(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? WhatsNew.round))).font(F.plex(12.5, .semibold)).foregroundStyle(c.gold2)
+                        .padding(.horizontal, 12).padding(.vertical, 4).background(Capsule().fill(c.bg.opacity(0.6))).overlay(Capsule().strokeBorder(c.gold.opacity(0.45)))
+                }.padding(.horizontal, 20).padding(.top, (UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.top }.first ?? 47) + 10)
+                Spacer()
+            }
+        }.frame(height: 540).clipped()
+    }
+    private func row4(_ ic: String, _ t: String, _ d: String) -> some View {
+        HStack(spacing: 12) {
+            SiteIcon(name: ic, size: 19, color: c.gold2).frame(width: 36, height: 36).background(RoundedRectangle(cornerRadius: 11).fill(c.gold.opacity(0.12)))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(t).font(F.plex(14.5, .semibold)).foregroundStyle(c.text)
+                Text(d).font(F.plex(12.5)).foregroundStyle(c.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }.padding(.vertical, 10)
+    }
+    private var tajweed: some View {
+        let legend: [(String, Color)] = [("مد لازم ٦ حركات", "m6"), ("مد واجب ٤–٥", "m45"), ("مد جائز ٢–٤–٦", "m246"), ("مد حركتان", "m2"), ("غنة", "gh"), ("لا تُنطق", "sl"), ("قلقلة", "qq")].map { ($0.0, Tajweed.color($0.1, dark: true)) }
+        return Button { leave { UIState.shared?.go(.mushaf) } } label: {
+            card(pad: 0) {
+                VStack(alignment: .leading, spacing: 8) {
+                    eyebrow(tr("المصحف بالتجويد")); Text(tr("كل حكم بلونه")).font(F.amiri(28)).foregroundStyle(c.text)
+                    body(tr("شغّل «التجويد» بجانب اسم الشيخ، فتتلوّن الحروف بأحكامها، ومعنى كل لون مكتوب تحت الصفحة. وتبقى الألوان على الآية وهي تُقرأ."))
+                    CenteredFlow(spacing: 6, rowSpacing: 6) {
+                        ForEach(legend, id: \.0) { n, col in
+                            HStack(spacing: 6) { Circle().fill(col).frame(width: 9, height: 9); Text(tr(n)).font(F.plex(12)).foregroundStyle(c.text).lineLimit(1) }
+                                .padding(.horizontal, 10).padding(.vertical, 5).background(Capsule().fill(Color.black.opacity(0.22)))
+                        }
+                    }.padding(.top, 6)
+                    VStack(spacing: 0) {
+                        row4("next", tr("يتابع الشيخ آية آية"), tr("ينتقل التظليل بنعومة، وتتقلّب الصفحة وحدها")); Hairline(inset: 48)
+                        row4("expand", tr("ملء الشاشة والتكبير"), tr("الصفحة وحدها على الشاشة، وكبّرها بإصبعين")); Hairline(inset: 48)
+                        row4("eye-off", tr("وضع الحفظ"), tr("تختفي الكلمات وتظهر كلمة كلمة مع التلاوة")); Hairline(inset: 48)
+                        row4("search", tr("ابحث بكلمات الآية"), tr("اكتب ما تتذكّره، فتفتح الآية في المصحف"))
+                    }.padding(.horizontal, 14).background(RoundedRectangle(cornerRadius: 18).fill(Color.black.opacity(0.2))).padding(.top, 10)
+                }.padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 12)
+            }
+        }.buttonStyle(.plain)
+    }
+    private var sky: some View {
+        let nx = prayers.next()
+        return card(pad: 0) {
+            Button { leave { UIState.shared?.go(.prayer) } } label: {
+                ZStack(alignment: .bottom) {
+                    SkyPhotoView(key: "sunset", moonDay: 0).frame(maxWidth: .infinity).frame(height: 236).clipped()
+                    LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.6)], startPoint: UnitPoint(x: 0.5, y: 0.3), endPoint: .bottom)
+                    HStack(alignment: .lastTextBaseline) {
+                        Text(nx?.name ?? tr("المغرب")).font(F.amiri(30)).foregroundStyle(.white).lineLimit(1)
+                        Spacer()
+                        if let nx { Text(L.digits(Fmt.time(nx.time))).font(F.amiri(28)).foregroundStyle(.white).lineLimit(1) }
+                    }.padding(.horizontal, 18).padding(.vertical, 16)
+                    if let w = Weather.shared.now {
+                        VStack { HStack {
+                            HStack(spacing: 6) {
+                                Text(L.digits("\(Int(w.t.rounded()))°")).font(F.plex(13, .semibold)).foregroundStyle(.white)
+                                Text(L.digits("↑\(Int(w.hi.rounded())) ↓\(Int(w.lo.rounded()))")).font(F.plex(13)).foregroundStyle(.white.opacity(0.85))
+                            }.padding(.horizontal, 11).padding(.vertical, 6).background(Capsule().fill(.black.opacity(0.4)))
+                            Spacer()
+                        }; Spacer() }.padding(14).environment(\.layoutDirection, .leftToRight)
+                    }
+                }.frame(height: 236).clipped()
+            }.buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 8) {
+                eyebrow(tr("مواقيت الصلاة")); Text(tr("بطاقة الصلاة بتصميم جديد")).font(F.amiri(28)).foregroundStyle(c.text)
+                body(tr("كل صلاة بشكل يناسب وقتها وحال الجو عندك، ومعها درجة الحرارة الآن وأعلاها وأدناها اليوم."))
+                HStack(spacing: 12) {
+                    SiteIcon(name: "info", size: 18, color: c.gold2).frame(width: 36, height: 36).overlay(Circle().strokeBorder(c.gold2.opacity(0.55), lineWidth: 1.5))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(tr("أوقات النهي")).font(F.plex(14.5, .semibold)).foregroundStyle(c.text)
+                        Text(tr("تعرف وقت النهي عن الصلاة وما بقي منه")).font(F.plex(12.5)).foregroundStyle(c.muted)
+                    }
+                    Spacer(minLength: 0)
+                }.padding(.horizontal, 14).padding(.vertical, 12).background(RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(0.2))).padding(.top, 6)
+            }.padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 20)
+        }
+    }
+    private var radio: some View {
+        HStack(spacing: 14) {
+            Image("RadioArt").resizable().scaledToFill().frame(width: 104, height: 104).clipShape(RoundedRectangle(cornerRadius: 18))
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) { Circle().fill(Color(red: 1, green: 0.36, blue: 0.42)).frame(width: 7, height: 7); Text(tr("مباشر")).font(F.plex(12, .bold)).foregroundStyle(Color(red: 1, green: 0.54, blue: 0.54)) }
+                Text(tr(Radio.cfg.title)).font(F.amiri(22)).foregroundStyle(c.text).lineLimit(2)
+                Text(tr(Radio.cfg.sub)).font(F.plex(13)).foregroundStyle(c.muted).lineLimit(2)
+            }
+            Spacer(minLength: 4)
+            Button { Radio.toggle() } label: {
+                SiteIcon(name: Radio.isCurrent && AudioPlayer.shared.playing ? "pause" : "play", size: 18, color: c.onGold).frame(width: 48, height: 48).background(Circle().fill(c.goldGradient))
+            }.buttonStyle(.plain).accessibilityLabel(tr("تشغيل الإذاعة"))
+        }.padding(14).frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: 24).fill(c.surface)).overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(c.gold.opacity(0.18)))
+    }
+    private var community: some View {
+        card(pad: 20) {
+            eyebrow(tr("المجتمع")); Text(tr("شارك، واسأل، واحفظ")).font(F.amiri(28)).foregroundStyle(c.text)
+            body(tr("ترى الصورة والفيديو قبل أن تُرفقهما، وتسأل باستطلاع، وتكتب سلسلة، وتحفظ ما يعجبك لترجع إليه."))
+            VStack(alignment: .leading, spacing: 8) {
+                Text(tr("أيّ التلاوات تسمع بعد الفجر؟")).font(F.plex(14, .semibold)).foregroundStyle(c.text)
+                ForEach([(tr("سورة الكهف"), 0.64, true), (tr("سورة الملك"), 0.36, false)], id: \.0) { n, v, win in
+                    ZStack(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 10).fill(c.text.opacity(0.06))
+                        GeometryReader { g in Rectangle().fill(win ? c.gold.opacity(0.32) : c.text.opacity(0.1)).frame(width: g.size.width * v) }
+                        HStack { Text(n).font(F.plex(13, win ? .semibold : .medium)).foregroundStyle(c.text); Spacer(); Text(L.digits("\(Int(v * 100))٪")).font(F.plex(13)).foregroundStyle(c.text) }.padding(.horizontal, 12)
+                    }.frame(height: 38).clipShape(RoundedRectangle(cornerRadius: 10))
+                }
+                Text(tr("مثال على استطلاع")).font(F.plex(11.5)).foregroundStyle(c.muted)
+            }.padding(14).background(RoundedRectangle(cornerRadius: 18).fill(Color.black.opacity(0.2))).padding(.top, 8)
+            CenteredFlow(spacing: 6, rowSpacing: 6) {
+                ForEach(["معاينة قبل الإرفاق", "استطلاعات", "سلاسل", "المحفوظات", "الوسوم", "تعديل المنشور"], id: \.self) { n in
+                    Text(tr(n)).font(F.plex(12.5)).foregroundStyle(c.gold2).padding(.horizontal, 12).padding(.vertical, 6).overlay(Capsule().strokeBorder(c.gold.opacity(0.28)))
+                }
+            }.padding(.top, 6)
+        }
+    }
+    private var more: some View {
+        card(pad: 20) {
+            eyebrow(tr("وأيضًا"))
+            VStack(spacing: 0) {
+                row4("bell", tr("الأذان في وقته بصوت المؤذن الذي تختاره"), tr("والإقامة والتذكيرات بأصواتها")); Hairline(inset: 48)
+                row4("book", tr("الأذكار كاملة من حصن المسلم"), tr("ومع كل ذكر فضله وعدده ومصدره")); Hairline(inset: 48)
+                row4("palette", tr("لون الويدجت على ذوقك"), tr("اضغط مطوّلًا على الويدجت واختر «تعديل الأداة»")); Hairline(inset: 48)
+                row4("calendar", tr("سنن الجمعة وفضائلها"), tr("بالترتيب مع أحاديثها، وتذكير بسورة الكهف"))
+            }
+        }
     }
     private var head: some View {
         VStack(spacing: 12) {
@@ -157,7 +303,7 @@ struct WhatsNewView: View {
             let n = tiles.count, contentW = CGFloat(n) * 150 + CGFloat(n - 1) * 10 + 40
             VStack(alignment: .leading, spacing: 6) {
                 VStack(alignment: .leading, spacing: 6) {
-                    eyebrow(tr("تلاوات جديدة")); Text(tr("أُضيفت إلى التلاوات")).font(F.amiri(26)).foregroundStyle(c.text)
+                    eyebrow(tr("تلاوات جديدة")); Text(tr("أحدث ما أُضيف")).font(F.amiri(26)).foregroundStyle(c.text)
                 }.padding(.horizontal, 20).padding(.top, 20)
                 // the posters in a row dragged sideways; where the first poster is on the screen tells how far it has gone
                 let maxS = max(0, contentW - rowW)

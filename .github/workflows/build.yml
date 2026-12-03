@@ -81,6 +81,14 @@ jobs:
           sleep 25
           # Community 2.0 (2.10.204) with the app's sample community (BZ_DEMO=1; every feature on: BZ_FEATURES=all — the live site
           # has none yet): the composer's preview before ✓ (a video, photos), the attached photos with ALT and the ring counter,
+          # [wn]: the new What's New (2.10.215) — its top, the prayer card, the community — dark and light; then stop
+          if ${{ contains(github.event.head_commit.message, '[wn]') }}; then
+            for th in dark default; do for r in whatsnew whatsnew2 whatsnew3; do
+              SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_WX=3,24 SIMCTL_CHILD_BZ_SET="theme=$th" SIMCTL_CHILD_BZ_ROUTE=$r T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+              sleep 24; T 10 xcrun simctl io "$UDID" screenshot /tmp/w.png >/dev/null 2>&1 && sips -Z 1100 -s format jpeg -s formatOptions 75 /tmp/w.png --out "shots/WN-$th-$r.jpg" >/dev/null 2>&1 || echo "WN $th $r no shot" >> shots/runs.txt
+            done; done
+            exit 0
+          fi
           # a video sending, a poll, @ suggestions, ALT text, drafts, «حفظ كمسودة؟», a feed with polls / a thread / ALT / an
           # edited post, bookmarks, a tag, trends, a thread, the edit history, the post menu and the share menu; then the feed
           # and the composer as the live site has them (BZ_FEATURES=none: as before). [cm]: only these, then stop.
