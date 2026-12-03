@@ -1,0 +1,6 @@
+74 https://bawazirquran.com/wp-content/uploads/bawazir-library-v2/media/community/202612/1-845c08a91021.mp4 1920 1080 1796307313
+-rw-r--r-- 1 runner runner 43461969 Dec  3 21:13 /tmp/v.mp4
+moov at 32 mdat at 54465
+stream|codec_name=aac|profile=LC|codec_tag_string=mp4a|r_frame_rate=0/0|bit_rate=250701
+stream|codec_name=h264|profile=High|codec_tag_string=avc1|width=1920|height=1080|pix_fmt=yuv420p|level=42|r_frame_rate=60/1|bit_rate=6122712
+format|format_name=mov,mp4,m4a,3gp,3g2,mj2|duration=54.483333|bit_rate=6381690

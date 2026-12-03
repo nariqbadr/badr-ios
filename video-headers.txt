@@ -1,0 +1,21 @@
+HTTP/2 200 
+date: Thu, 03 Dec 2026 21:13:06 GMT
+content-type: video/mp4
+content-length: 43461969
+cache-control: public, max-age=31557600
+expires: Fri, 03 Dec 2027 20:15:18 GMT
+last-modified: Thu, 03 Dec 2026 14:15:17 GMT
+etag: "2972d51-6b117975-ce6fa063fb4c48;;;"
+platform: hostinger
+panel: hpanel
+content-security-policy: upgrade-insecure-requests
+x-content-type-options: nosniff
+referrer-policy: strict-origin-when-cross-origin
+age: 25068
+server: hcdn
+alt-svc: h3=":443"; ma=86400
+x-hcdn-request-id: 6dbacfad7d128b987ccecc9b0b3d8ee3-imm-edge7
+x-hcdn-cache-status: MISS
+x-hcdn-upstream-rt: 0.106
+accept-ranges: bytes
+
