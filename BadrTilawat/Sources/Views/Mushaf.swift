@@ -132,7 +132,9 @@ struct MushafView: View {
                 for _ in 0..<240 {
                     try? await Task.sleep(nanoseconds: 250_000_000)
                     let (s, a) = MushafData.sa(max(1, ma.current))
-                    out += String(format: "%6.2f", Date().timeIntervalSince(t0)) + " ayah=\(s):\(a) page=\(page) want=\(MushafData.pageOf(max(1, ma.current))) \(AyahPlayer.shared.debugState)\n"
+                    var band = " hi=none"
+                    if let d = MushafDebug.last[page] { band = String(format: " hi=%.0f..%.0f win=%.0f", d.0, d.1, d.2) + (d.0 < -2 || d.1 > d.2 + 2 ? " OUT" : "") }
+                    out += String(format: "%6.2f", Date().timeIntervalSince(t0)) + " ayah=\(s):\(a) page=\(page) want=\(MushafData.pageOf(max(1, ma.current)))" + band + " \(AyahPlayer.shared.debugState)\n"
                 }
                 try? out.write(to: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("mplay.txt"), atomically: true, encoding: .utf8)
             }
@@ -617,15 +619,33 @@ struct MushafPage: View {
                 .padding(.vertical, 6)
                 // where to scroll for the ayah being read: a mark as wide as the page at the height of its first words
                 // (scrolled to the word itself, the pages — a sideways scroll of their own — slid toward the page before)
+                // 2.10.196: the mark is laid at that height (a padded spacer), not drawn there by .offset — an offset moves only the
+                // drawing, so the mark stayed at the top of the page and every new ayah scrolled the page back to its top
                 .backgroundPreferenceValue(HiWords.self) { a in
                     GeometryReader { geo in
                         let top = a.map { geo[$0].minY }.min()
-                        Color.clear.frame(width: geo.size.width, height: 1).offset(y: top ?? 0).id(top == nil ? "nohi\(pg)" : "hi\(pg)")
+                        VStack(spacing: 0) {
+                            Color.clear.frame(height: max(0, top ?? 0))
+                            Color.clear.frame(width: geo.size.width, height: 1).id(top == nil ? "nohi\(pg)" : "hi\(pg)")
+                            Spacer(minLength: 0)
+                        }
                     }
                 }
             }
             .onChange(of: hi) { g in follow(sp, g) }
             .onAppear { follow(sp, hi, delay: 0.35) }
+            // the simulator's reading-along test (BZ_MPLAY): where the ayah being read is in the window, four times a second
+            .overlayPreferenceValue(HiWords.self) { a in
+                if MushafDebug.on {
+                    TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+                        GeometryReader { g in
+                            let rs = a.map { g[$0] }
+                            let _ = MushafDebug.note(pg, rs, g.size.height)
+                            Color.clear
+                        }
+                    }.allowsHitTesting(false)
+                }
+            }
         }
     }
     enum FlowBlock { case title(Int), basmala, line([Tok], CGFloat, Bool) }
@@ -982,6 +1002,12 @@ struct FollowMark: ViewModifier {
 }
 
 /// Where the words of the ayah being read are on a line (or on each wrapped line of an enlarged page).
+/// the simulator's reading-along test: the band of the ayah being read, in the page's window (top, bottom, window height)
+enum MushafDebug {
+    static let on = ProcessInfo.processInfo.environment["BZ_MPLAY"] != nil
+    nonisolated(unsafe) static var last: [Int: (CGFloat, CGFloat, CGFloat)] = [:]
+    static func note(_ pg: Int, _ rs: [CGRect], _ h: CGFloat) { if let t = rs.map({ $0.minY }).min(), let b = rs.map({ $0.maxY }).max() { last[pg] = (t, b, h) } else { last[pg] = nil } }
+}
 struct HiWords: PreferenceKey {
     static var defaultValue: [Anchor<CGRect>] = []
     static func reduce(value: inout [Anchor<CGRect>], nextValue: () -> [Anchor<CGRect>]) { value += nextValue() }
