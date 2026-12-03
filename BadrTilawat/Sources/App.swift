@@ -1,6 +1,5 @@
 import SwiftUI
 import UserNotifications
-import AVFoundation
 
 @main
 struct BadrApp: App {
@@ -98,14 +97,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     // the adhan while the app is open: the full-screen adhan plays the whole adhan instead of the 30 s sound
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         // the test from the settings: shown as it arrives, with the adhan's own sound (the settings sheet stays open)
-        // the iqama's voice and the reminders' (Sheikh Badr al-Turki) while the app is open: played by the app itself, as the
-        // adhan is — the system's notification sound was sometimes not heard while the app was open (its audio held by the
-        // app, the phone on silent, the alerts' volume lowered while the person looks at the screen)
-        let info = notification.request.content.userInfo
-        if let u = await MainActor.run(body: { NoticeSound.url(info) }) {
-            await MainActor.run { NoticeSound.shared.play(u) }
-            return [.banner, .list]
-        }
+        // 2.10.203: the iqama's and the reminders' sounds while the app is open are the system's own again (2.10.200 played
+        // them in the app, and then nothing stopped them — not swiping the banner away, the volume keys or locking the phone)
         if notification.request.identifier == "adhan-test" || notification.request.identifier == "iqama-test" { return [.banner, .sound, .list] }
         if let k = notification.request.content.userInfo["adhan"] as? String {
             await MainActor.run { UIState.shared?.adhan = AdhanKey(key: k); AdhanPlayer.shared.play(fajr: k == "fajr") }
@@ -230,32 +223,3 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
     public func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { viewControllers.count > 1 }
 }
 
-/// A notification's own voice played by the app while it is open (the iqama's chosen voice, «صلِّ على محمد ﷺ» and
-/// «قيام الليل» in Sheikh Badr al-Turki's voice): the same 30 s clip the notification carries, at the media volume.
-@MainActor
-final class NoticeSound: NSObject, AVAudioPlayerDelegate {
-    static let shared = NoticeSound()
-    private var player: AVAudioPlayer?
-    /// the clip for this notification, or nil where the phone's own alert sound is the one chosen
-    static func url(_ info: [AnyHashable: Any]) -> URL? {
-        if info["iqama"] is String {
-            guard let n = Adhan.iqSoundName() else { return nil }
-            let u = Adhan.soundsDir.appendingPathComponent(n)
-            return FileManager.default.fileExists(atPath: u.path) ? u : nil
-        }
-        if let k = info["voice"] as? String, k == "salawat" || k == "qiyam", Prayers.shared.voice(k) == "badr" {
-            return Bundle.main.url(forResource: k, withExtension: "caf")
-        }
-        return nil
-    }
-    func play(_ u: URL) {
-        // the adhan sounding stays alone; a recitation playing goes on under the short clip
-        if AdhanPlayer.shared.playing { return }
-        guard let p = try? AVAudioPlayer(contentsOf: u) else { return }
-        let ses = AVAudioSession.sharedInstance()
-        if ses.category != .playback { try? ses.setCategory(.playback) }
-        try? ses.setActive(true)
-        player?.stop(); p.delegate = self; p.prepareToPlay(); p.play(); player = p
-    }
-    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) { Task { @MainActor in if self.player === player { self.player = nil } } }
-}
