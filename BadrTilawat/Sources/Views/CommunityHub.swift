@@ -53,7 +53,7 @@ struct RichText: View {
         Text(attr).font(F.plex(size)).foregroundStyle(c.text).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
             .environment(\.openURL, OpenURLAction { u in
                 if u.scheme == "bzu" { ui.path.append(.user(u.host ?? "")); return .handled }
-                if u.scheme == "bzt" { ui.path.append(.cm("search:#" + (u.host?.removingPercentEncoding ?? ""))); return .handled }
+                if u.scheme == "bzt" { let t = u.host?.removingPercentEncoding ?? ""; ui.path.append(Community.shared.has("tags") ? .cm("tag:" + t) : .cm("search:#" + t)); return .handled }
                 return .systemAction
             })
     }
@@ -127,6 +127,8 @@ struct PostEmbed: View {
 struct MediaGrid: View {
     let media: [CMedia]
     @State private var zoom: Int?
+    /// a photo's ALT text, shown from its «ALT» badge
+    @State private var alt: String?
     @Environment(\.pal) private var c
     var body: some View {
         let imgs = media.filter { $0.type == "image" }
@@ -144,10 +146,19 @@ struct MediaGrid: View {
             }
             .aspectRatio(ratio, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 18)).overlay(RoundedRectangle(cornerRadius: 18).stroke(c.lineSoft)).padding(.top, 8)
             .fullScreenCover(item: Binding(get: { zoom.map(IntBox.init(v:)) }, set: { zoom = $0?.v })) { b in Lightbox(urls: imgs.map(\.url), start: b.v) }
+            .alert(tr("نص بديل"), isPresented: Binding(get: { alt != nil }, set: { if !$0 { alt = nil } })) { Button(tr("حسنًا"), role: .cancel) {} } message: { Text(alt ?? "") }
         }
     }
     private func cell(_ l: [CMedia], _ i: Int) -> some View {
         Color.clear.overlay(RemoteImage(raw: l[i].url)).clipped().contentShape(Rectangle()).onTapGesture { zoom = i }
+            .overlay(alignment: .bottomLeading) {
+                if !l[i].alt.isEmpty && Community.shared.has("alt") {
+                    Button { alt = l[i].alt } label: {
+                        Text("ALT").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(RoundedRectangle(cornerRadius: 5).fill(Color.black.opacity(0.66)))
+                    }.buttonStyle(.plain).padding(8).accessibilityLabel(tr("نص بديل"))
+                }
+            }
     }
 }
 struct Lightbox: View {
@@ -184,6 +195,8 @@ struct VideoPostPlayer: View {
 
 struct PostCard: View {
     let p: Post; var repostBy: Member? = nil; var big = false
+    /// a thread: the line from the post above (by the same writer) and to the one below
+    var lineAbove = false; var lineBelow = false
     @EnvironmentObject var cm: Community
     /* UI actions only: reading it does not redraw this view on every tab or sheet change */ private var ui: UIState { UIState.shared! }
     @Environment(\.pal) private var c
@@ -194,13 +207,28 @@ struct PostCard: View {
     @State private var blockAsk: String?
     @State private var limitFor: Member?
     @State private var tick = 0
+    @State private var editing = false
+    @State private var history = false
+    @State private var shareMenu = false
+    @State private var bmPop = false
+    @State private var vis = VisBox()
     var body: some View {
         VStack(spacing: 0) {
             // redraw after a like / repost (Post is a class) — never via .id(): every card would share id 0 and a LazyVStack shows only one of them
             let _ = tick
             if p.gone { Text(tr("هذا المنشور لم يعد متاحًا.")).font(F.plex(14)).foregroundStyle(c.faint).padding(18).frame(maxWidth: .infinity, alignment: .leading) }
             else if let a = p.author { content(a) }
-            Rectangle().fill(c.lineSoft).frame(height: 1)
+            if !lineBelow { Rectangle().fill(c.lineSoft).frame(height: 1) }
+        }
+        .background { viewProbe }
+        .task(id: p.id) { await watchViews() }
+        .bzSheet(isPresented: $editing) { EditPostSheet(p: p) { tick += 1 }.presentationDetents([.medium, .large]) }
+        .bzSheet(isPresented: $history) { EditHistorySheet(id: p.id).presentationDetents([.medium, .large]) }
+        .bzSheet(isPresented: $shareMenu) {
+            MenuSheet(title: tr("مشاركة المنشور")) {
+                MenuRow(icon: "share", title: tr("مشاركة عبر…")) { shareMenu = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { shareLink() } }
+                MenuRow(icon: "copy", title: tr("نسخ الرابط")) { UIPasteboard.general.string = postLink; ui.say(tr("نُسخ الرابط")); shareMenu = false }
+            }.presentationDetents([.height(250)])
         }
         .bzSheet(isPresented: $more) { moreSheet.presentationDetents([.medium, .large]) }
         .bzSheet(isPresented: $repostMenu) {
@@ -235,6 +263,7 @@ struct PostCard: View {
                                 if !big { Text(" \u{2066}@\(a.handle)\u{2069} · \(Fmt.ago(p.created))").font(F.plex(12.5)).foregroundStyle(c.muted).lineLimit(1) }
                             }
                         }.buttonStyle(.plain)
+                        if !big && edited { editedTag.fixedSize() }
                         Spacer(minLength: 4)
                         Button { more = true } label: { SiteIcon(name: "dots", size: 22, color: c.muted).frame(width: 30, height: 26) }.buttonStyle(.plain).accessibilityLabel(tr("المزيد"))
                     }
@@ -242,23 +271,92 @@ struct PostCard: View {
                     if !p.replyToHandle.isEmpty && !big { HStack(spacing: 0) { Text(tr("ردًا على ")).font(F.plex(12.5)).foregroundStyle(c.muted); Button { ui.path.append(.user(p.replyToHandle)) } label: { Text("\u{2066}@\(p.replyToHandle)\u{2069}").font(F.plex(12.5)).foregroundStyle(c.gold) }.buttonStyle(.plain) } }
                     if !p.text.isEmpty { RichText(t: p.text, size: big ? 18 : 16).padding(.top, 3) }
                     MediaGrid(media: p.media)
+                    if p.poll != nil && cm.has("polls") { PollView(p: p) }
                     if !p.embed.isEmpty { PostEmbed(e: p.embed) }
                     if let q = p.quote { quoteBox(q) }
                     if p.replyRule != "all" && (big || !p.canReply) { HStack(spacing: 6) { SiteIcon(name: "reply", size: 14, color: c.gold); Text(RULE_NOTE[p.replyRule] ?? "").font(F.plex(12.5)).foregroundStyle(c.muted) }.padding(.top, 8) }
                     if p.restricted { HStack(spacing: 6) { Ico(name: "shield", size: 14.4).foregroundStyle(c.gold); Text(tr("ردّ من حساب مقيّد — يراه هو وصاحب المنشور فقط")).font(F.plex(12.5)).foregroundStyle(c.muted) }.padding(.top, 8) }
-                    if big { Text(fullDate(p.created) + (p.views > 0 ? tr(" · {0} مشاهدة", Community.num(p.views)) : "")).font(F.plex(12.5)).foregroundStyle(c.muted).padding(.top, 10) }
-                    HStack {
+                    if cm.has("threads") && !big && ((p.selfReply && !lineAbove) || (p.hasThread && !lineBelow)) {
+                        Button { ui.path.append(.thread(p.id)) } label: { Text(tr("عرض السلسلة")).font(F.plex(13.5, .semibold)).foregroundStyle(c.gold) }.buttonStyle(.plain).padding(.top, 6)
+                    }
+                    if big {
+                        HStack(spacing: 0) {
+                            Text(fullDate(p.created) + (p.views > 0 ? tr(" · {0} مشاهدة", Community.num(p.views)) : "")).font(F.plex(12.5)).foregroundStyle(c.muted)
+                            if edited { editedTag }
+                        }.padding(.top, 10)
+                    }
+                    HStack(spacing: 0) {
                         act("reply", p.replies, false, c.gold) { reply() }.opacity(p.canReply ? 1 : 0.45)
-                        Spacer(); act("repost", p.reposts + p.quotes, p.reposted, Color(hex: 0xFF30A46C)) { if cm.me == nil { ui.go(.community) } else { repostMenu = true } }
-                        Spacer(); act(p.liked ? "heart-f" : "heart", p.likes, p.liked, Color(hex: 0xFFE5484D)) { Task { if cm.me == nil { ui.go(.community) } else if let e = await cm.like(p) { ui.say(e) }; tick += 1 } }
-                        Spacer(); act("share", 0, false, c.gold) { share((p.text.isEmpty ? tr("منشور في المجتمع") : String(p.text.prefix(120))) + "\n\(Repo.site)community/p/\(p.id)") }
+                        Spacer(minLength: 2); act("repost", p.reposts + p.quotes, p.reposted, Color(hex: 0xFF30A46C)) { if cm.me == nil { ui.go(.community) } else { repostMenu = true } }
+                        Spacer(minLength: 2); act(p.liked ? "heart-f" : "heart", p.likes, p.liked, Color(hex: 0xFFE5484D)) { Task { if cm.me == nil { ui.go(.community) } else if let e = await cm.like(p) { ui.say(e) }; tick += 1 } }
+                        // views: a count, not a button
+                        if cm.has("views") {
+                            Spacer(minLength: 2)
+                            HStack(spacing: 4) { SiteIcon(name: "eye", size: 19, color: c.muted); if p.views > 0 { Text(Community.num(p.views)).font(F.plex(12.5, .medium)).foregroundStyle(c.muted) } }
+                                .padding(.horizontal, actPad).padding(.vertical, 6).accessibilityElement(children: .ignore).accessibilityLabel(tr("{0} مشاهدة", Community.num(p.views)))
+                        }
+                        if cm.has("bookmarks") {
+                            Spacer(minLength: 2)
+                            Button { toggleBookmark() } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: p.bookmarked ? "bookmark.fill" : "bookmark").font(.system(size: 16, weight: .regular)).foregroundStyle(p.bookmarked ? c.gold : c.muted).frame(width: 19, height: 19).scaleEffect(bmPop ? 1.3 : 1)
+                                    if p.bookmarks > 0 { Text(Community.num(p.bookmarks)).font(F.plex(12.5, .medium)).foregroundStyle(p.bookmarked ? c.gold : c.muted) }
+                                }.padding(.horizontal, actPad).padding(.vertical, 6)
+                            }.buttonStyle(.plain).accessibilityLabel(p.bookmarked ? tr("إزالة من المحفوظات") : tr("حفظ في المحفوظات"))
+                        }
+                        Spacer(minLength: 2); act("share", 0, false, c.gold) {
+                            if cm.has("share") { shareMenu = true }
+                            else { share((p.text.isEmpty ? tr("منشور في المجتمع") : String(p.text.prefix(120))) + "\n\(Repo.site)community/p/\(p.id)") }
+                        }
                     }.padding(.top, 8)
                 }
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
+        // a thread's line through the avatars (the post above and below by the same writer)
+        .background(alignment: .topLeading) {
+            if lineAbove || lineBelow {
+                VStack(spacing: 0) {
+                    Rectangle().fill(lineAbove ? c.line : .clear).frame(width: 2, height: 10)
+                    Color.clear.frame(width: 2, height: (big ? 52 : 46) + 4)
+                    Rectangle().fill(lineBelow ? c.line : .clear).frame(width: 2).frame(maxHeight: .infinity)
+                }.padding(.leading, 38)
+            }
+        }
         .contentShape(Rectangle())
         .onTapGesture { if !big { ui.path.append(.thread(p.id)) } }
+        .task { if Demo.on && big { try? await Task.sleep(nanoseconds: 1_200_000_000); if RootView.shot == "cmedits" { history = true } else if RootView.shot == "cmmenu" { more = true } else if RootView.shot == "cmshare" { shareMenu = true } } }
+    }
+    private var edited: Bool { p.edited > 0 && cm.has("edit") }
+    /// «معدّل» after the time: a tap shows the versions
+    private var editedTag: some View {
+        Button { history = true } label: { Text(" · " + tr("معدّل")).font(F.plex(12.5, .medium)).foregroundStyle(c.gold) }.buttonStyle(.plain).accessibilityLabel(tr("سجل التعديلات"))
+    }
+    /// six buttons when views and bookmarks are there: a little less room each
+    private var actPad: CGFloat { cm.has("views") && cm.has("bookmarks") ? 5 : 8 }
+    private var postLink: String { p.url.hasPrefix("http") ? p.url : "\(Repo.site)community/p/\(p.id)" }
+    private func shareLink() {
+        let av = UIActivityViewController(activityItems: [URL(string: postLink) ?? postLink], applicationActivities: nil)
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController?.topMost.present(av, animated: true)
+    }
+    private func toggleBookmark() {
+        if cm.me == nil { ui.go(.community); return }
+        withAnimation(.spring(response: 0.22, dampingFraction: 0.45)) { bmPop = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { bmPop = false } }
+        Task { if let e = await cm.bookmark(p) { ui.say(e) } else { ui.say(p.bookmarked ? tr("أُضيفت إلى المحفوظات") : tr("أُزيلت من المحفوظات")) }; tick += 1 }
+    }
+    /// where the card is (for the views: at least half on screen for a second)
+    @ViewBuilder private var viewProbe: some View {
+        if cm.has("views") && !p.gone { GeometryReader { g in Color.clear.onAppear { vis.f = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { vis.f = $0 } } }
+    }
+    private func watchViews() async {
+        guard cm.has("views"), !p.gone, p.id > 0 else { return }
+        var seen = 0
+        for _ in 0..<600 {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            if Task.isCancelled { return }
+            if vis.half { seen += 1; if seen >= 2 { ViewTracker.shared.add(p.id); return } } else { seen = 0 }
+        }
     }
     private func quoteBox(_ q: Post) -> some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -275,7 +373,7 @@ struct PostCard: View {
     }
     private func act(_ icon: String, _ n: Int, _ on: Bool, _ col: Color, _ a: @escaping () -> Void) -> some View {
         Button(action: a) {
-            HStack(spacing: 5) { SiteIcon(name: icon, size: 19, color: on ? col : c.muted); if n > 0 { Text(Community.num(n)).font(F.plex(12.5, .medium)).foregroundStyle(on ? col : c.muted) } }.padding(.horizontal, 8).padding(.vertical, 6)
+            HStack(spacing: 5) { SiteIcon(name: icon, size: 19, color: on ? col : c.muted); if n > 0 { Text(Community.num(n)).font(F.plex(12.5, .medium)).foregroundStyle(on ? col : c.muted).lineLimit(1) } }.padding(.horizontal, actPad).padding(.vertical, 6)
         }.buttonStyle(.plain)
     }
     private func reply() {
@@ -288,7 +386,9 @@ struct PostCard: View {
     }
     private var moreSheet: some View {
         MenuSheet(title: tr("المنشور")) {
-            MenuRow(icon: "link", title: tr("نسخ الرابط")) { UIPasteboard.general.string = "\(Repo.site)community/p/\(p.id)"; ui.say(tr("نُسخ الرابط")); more = false }
+            MenuRow(icon: "link", title: tr("نسخ الرابط")) { UIPasteboard.general.string = postLink; ui.say(tr("نُسخ الرابط")); more = false }
+            if cm.fx && !p.text.isEmpty { MenuRow(icon: "copy", title: tr("نسخ النص")) { UIPasteboard.general.string = p.text; ui.say(tr("نُسخ النص")); more = false } }
+            if p.mine && p.editable && cm.has("edit") { MenuRow(icon: "pencil", title: tr("تعديل"), sub: tr("خلال ٣٠ دقيقة من النشر")) { more = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { editing = true } } }
             if cm.me?.canFeedPin == true && p.replyToHandle.isEmpty {
                 let on = cm.me?.feedPin != p.id
                 MenuRow(icon: "pin", title: on ? tr("تثبيت في أول المجتمع (للكل)") : tr("إلغاء التثبيت من أول المجتمع")) { more = false; Task { do { try await cm.feedPin(p, on); ui.say(on ? tr("ثُبّت في أول المجتمع — اسحب للتحديث") : tr("أُلغي التثبيت من أول المجتمع")) } catch { ui.say(Community.msg(error)) } } }
@@ -322,7 +422,7 @@ struct CommunityView: View {
     @State private var auth = false
     @State private var edit = false
     @State private var ready = false
-    private var view: String { user != nil ? "user" : arg.hasPrefix("search") ? "search" : arg == "notifications" ? "notifs" : "feed" }
+    private var view: String { user != nil ? "user" : arg.hasPrefix("search") ? "search" : arg == "notifications" ? "notifs" : arg == "bookmarks" ? "bookmarks" : arg.hasPrefix("tag:") ? "tag" : "feed" }
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
@@ -353,6 +453,8 @@ struct CommunityView: View {
                     case "user": UserView(handle: user!.lowercased(), edit: { edit = true })
                     case "notifs": NotifsView()
                     case "search": CmSearchView(q0: arg.hasPrefix("search:") ? String(arg.dropFirst(7)) : "")
+                    case "bookmarks": BookmarksView()
+                    case "tag": TagFeedView(tag: String(arg.dropFirst(4)))
                     default: FeedView()
                     }
                 }
@@ -389,7 +491,9 @@ struct PagedPosts<Header: View>: View {
                 if let err { Empty(text: err, icon: "offline", action: tr("إعادة المحاولة")) { Task { await reload() } } }
                 if let p = first?.pinned { PostCard(p: p) }
                 if first != nil && items.isEmpty && first?.pinned == nil { Empty(text: empty, icon: "chat") }
-                ForEach(items) { it in PostCard(p: it.post, repostBy: it.repostBy).onAppear { if it.id == items.last?.id { Task { await more() } } } }
+                ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
+                    PostCard(p: it.post, repostBy: it.repostBy, lineAbove: linked(i - 1, i), lineBelow: linked(i, i + 1)).onAppear { if it.id == items.last?.id { Task { await more() } } }
+                }
                 if loading { ProgressView().tint(c.gold).frame(maxWidth: .infinity).padding(16) }
             }.padding(.bottom, 90)
         }
@@ -401,6 +505,12 @@ struct PagedPosts<Header: View>: View {
     private func reload() async {
         err = nil
         do { let p = try await load(0); first = p; items = p.items; next = p.next } catch { err = Community.msg(error) }
+    }
+    /// a thread in the list: a writer's reply to their own post right above it (joined by a line)
+    private func linked(_ a: Int, _ b: Int) -> Bool {
+        guard cm.has("threads"), a >= 0, b < items.count else { return false }
+        let x = items[a], y = items[b]
+        return y.post.selfReply && y.post.replyToId == x.post.id && x.repostBy == nil && y.repostBy == nil && !x.post.pinned
     }
     private func more() async {
         guard next > 0, !loading else { return }
@@ -578,6 +688,9 @@ struct UserView: View {
                     Button { ui.path.append(.people(u.handle, "following")) } label: { trText("{0} يتابع", Text(u.following.ar).bold().foregroundColor(c.text)) }.buttonStyle(.plain)
                     Button { ui.path.append(.people(u.handle, "followers")) } label: { trText("{0} متابِع", Text((followers ?? u.followers).ar).bold().foregroundColor(c.text)) }.buttonStyle(.plain)
                 }.font(F.plex(14)).foregroundStyle(c.muted).padding(.top, 8)
+                if mine && cm.has("bookmarks") {
+                    HStack { Chip(text: tr("المحفوظات"), icon: "bookmark") { ui.path.append(.cm("bookmarks")) }; Spacer() }.padding(.top, 10)
+                }
             }.padding(.horizontal, 16).padding(.top, 8)
             if let l = Optional(related.filter({ !relHidden.contains($0.handle) })), !l.isEmpty {
                 RelatedPanel(people: l, onClose: { withAnimation { related = [] } }, onHide: { m in relHidden.insert(m.handle); Task { await cm.hideSuggestion(m.handle) } }) { m in
@@ -615,14 +728,17 @@ struct ThreadView: View {
     @EnvironmentObject var cm: Community
     /* UI actions only: reading it does not redraw this view on every tab or sheet change */ private var ui: UIState { UIState.shared! }
     @Environment(\.pal) private var c
-    @State private var t: (Post, [Post], [Post])?
+    @State private var t: (Post, [Post], [Post], [Post])?
     @State private var err: String?
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if let t {
-                    ForEach(t.2) { PostCard(p: $0) }
-                    PostCard(p: t.0, big: true)
+                    let th = cm.has("threads")
+                    ForEach(Array(t.2.enumerated()), id: \.element.id) { k, a in PostCard(p: a, lineAbove: th && k > 0, lineBelow: th) }
+                    PostCard(p: t.0, big: true, lineAbove: th && !t.2.isEmpty, lineBelow: th && !t.3.isEmpty)
+                    // the writer's own continuation (a thread), joined to the post
+                    ForEach(Array(t.3.enumerated()), id: \.element.id) { k, a in PostCard(p: a, lineAbove: true, lineBelow: k < t.3.count - 1) }
                     if let me = cm.me {
                         if t.0.canReply {
                             Button { ui.path.append(.compose("reply:\(t.0.id)")) } label: {
@@ -696,7 +812,19 @@ struct CmSearchView: View {
                 SearchField(text: $q, hint: tr("ابحث عن أشخاص أو منشورات أو #وسم")).onSubmit { sent = q.trimmingCharacters(in: .whitespaces) }
                 GoldButton(title: tr("بحث")) { sent = q.trimmingCharacters(in: .whitespaces) }
             }.padding(.horizontal, 16).padding(.vertical, 6)
-            if sent.count < 2 { Empty(text: tr("ابحث باسم شخص أو @اسم_مستخدم أو كلمة أو #وسم."), icon: "search"); Spacer() }
+            if sent.count < 2 {
+                if cm.has("tags") || (cm.has("bookmarks") && cm.me != nil) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            if cm.has("bookmarks") && cm.me != nil {
+                                HStack { Chip(text: tr("المحفوظات"), icon: "bookmark") { ui.path.append(.cm("bookmarks")) }; Spacer() }.padding(.horizontal, 16).padding(.top, 8)
+                            }
+                            if cm.has("tags") { TrendsPanel() }
+                            Empty(text: tr("ابحث باسم شخص أو @اسم_مستخدم أو كلمة أو #وسم."), icon: "search")
+                        }.padding(.bottom, 90)
+                    }
+                } else { Empty(text: tr("ابحث باسم شخص أو @اسم_مستخدم أو كلمة أو #وسم."), icon: "search"); Spacer() }
+            }
             else {
                 PagedPosts(key: sent, load: { b in let p = try await cm.search(sent, before: b); if b == 0 { people = p.people }; return p }, empty: tr("لا نتائج.")) { _ in
                     if !people.isEmpty {

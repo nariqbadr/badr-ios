@@ -104,25 +104,53 @@ struct PeopleView: View {
     }
 }
 
+/// The composer. A photo or video picked is shown first (MediaPreview) and attached only with ✓, then sent in the
+/// background (progress on its thumbnail); a tap on a thumbnail opens it again (ALT text, remove). X's ring counter,
+/// and — when the site has them — a poll, a thread of posts, @ / # suggestions. Leaving it unsent offers a draft.
 struct ComposeView: View {
     let embed: String
     @EnvironmentObject var cm: Community
     /* UI actions only: reading it does not redraw this view on every tab or sheet change */ private var ui: UIState { UIState.shared! }
     @Environment(\.pal) private var c
     @State private var text = ""
-    @State private var media: [CMedia] = []
+    @State private var atts: [Att] = []
     @State private var pick: [PhotosPickerItem] = []
     @State private var pickVideo: PhotosPickerItem?
+    /// picked, not attached yet: shown to be confirmed with ✓
+    @State private var pending: PendingBox?
+    /// an attached one opened again
+    @State private var review: IntBox?
+    @State private var loadingPick = false
+    @State private var poll: [String]?
+    @State private var hours = 24
+    @State private var parts: [String] = []
+    /// a thread cut short by an error: the last post that went out and how many of the parts followed it
+    @State private var chainId = 0
+    @State private var chainDone = 0
     /// kept back for an insult: its notice (HeldSheet)
     @State private var held: HeldPost?
     @State private var heldBack = false
     @State private var busy = false
+    @State private var progress = ""
     @State private var err: String?
     @State private var auth = false
+    @State private var askLeave = false
+    @State private var showDrafts = false
+    @State private var draftCount = 0
+    @State private var draftId: String?
+    /// sent, or saved / dropped on the way out: nothing more to keep
+    @State private var decided = false
+    @State private var sugPeople: [Member] = []
+    @State private var sugTags: [(tag: String, posts: Int)] = []
+    @FocusState private var focus: Int?
+    private var reply: Int { embed.hasPrefix("reply:") ? Int(embed.dropFirst(6)) ?? 0 : 0 }
+    private var quote: Int { embed.hasPrefix("quote:") ? Int(embed.dropFirst(6)) ?? 0 : 0 }
+    private var att: String { embed.hasPrefix("ayah:") || embed.hasPrefix("track:") ? embed : "" }
+    private var hasVideo: Bool { atts.contains { $0.kind == "video" } }
+    private var isEmpty: Bool { trim(text).isEmpty && atts.isEmpty && poll == nil && parts.allSatisfy { trim($0).isEmpty } }
+    private var over: Bool { ulen(text) > 280 || parts.contains { ulen($0) > 280 } }
+    private func trim(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
     var body: some View {
-        let reply = embed.hasPrefix("reply:") ? Int(embed.dropFirst(6)) ?? 0 : 0
-        let quote = embed.hasPrefix("quote:") ? Int(embed.dropFirst(6)) ?? 0 : 0
-        let att = embed.hasPrefix("ayah:") || embed.hasPrefix("track:") ? embed : ""
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if cm.me == nil {
@@ -134,82 +162,348 @@ struct ComposeView: View {
                         Text(Community.limitMsg(me.limitedUntil, me.limitNote)).font(F.plex(14)).foregroundStyle(c.text).fixedSize(horizontal: false, vertical: true)
                     }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 18).fill(c.gold.opacity(0.08))).overlay(RoundedRectangle(cornerRadius: 18).stroke(c.gold.opacity(0.35)))
-                } else {
-                    HStack(alignment: .top, spacing: 10) {
-                        Avatar(m: cm.me, size: 42)
-                        TextField(reply > 0 ? tr("اكتب ردّك…") : tr("بماذا تفكر؟"), text: $text, axis: .vertical).font(F.plex(16)).lineLimit(4...12)
-                    }
-                    if !att.isEmpty { PostEmbed(e: att) }
-                    ScrollView(.horizontal) {
-                        HStack {
-                            // a video on its way: how far it has come
-                            if cm.videoPct >= 0 {
-                                ZStack {
-                                    Circle().stroke(c.line, lineWidth: 3).frame(width: 54, height: 54)
-                                    Circle().trim(from: 0, to: CGFloat(cm.videoPct) / 100).stroke(c.gold, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90)).frame(width: 54, height: 54)
-                                    Text(tr("{0}٪", cm.videoPct.ar)).font(F.plex(13, .semibold)).foregroundStyle(c.text)
-                                }.frame(width: 110, height: 110).background(RoundedRectangle(cornerRadius: 14).fill(c.surface2))
-                            }
-                            ForEach(media, id: \.self) { m in
-                                ZStack(alignment: .topTrailing) {
-                                    if m.type == "video" { Ico(name: "film", size: 30).foregroundStyle(c.gold).frame(width: 110, height: 110).background(RoundedRectangle(cornerRadius: 14).fill(c.surface2)) }
-                                    else { RemoteImage(raw: m.url).frame(width: 110, height: 110).clipShape(RoundedRectangle(cornerRadius: 14)) }
-                                    Button { media.removeAll { $0 == m } } label: { Ico(name: "close", size: 14).foregroundStyle(.white).frame(width: 26, height: 26).background(Circle().fill(Color.black.opacity(0.6))) }.padding(4)
-                                }
-                            }
-                        }
-                    }
-                    if let err { Text(err).font(F.plex(13)).foregroundStyle(c.danger) }
-                    HStack {
-                        if cm.allowImages { PhotosPicker(selection: $pick, maxSelectionCount: 4, matching: .images) { Ico(name: "photo", size: 24.0).foregroundStyle(c.gold) }.disabled(media.contains { $0.type == "video" } || cm.videoPct >= 0) }
-                        // one video, alone in its post (as on the site and Android)
-                        if cm.allowVideo { PhotosPicker(selection: $pickVideo, matching: .videos) { Ico(name: "film", size: 24.0).foregroundStyle(c.gold) }.disabled(!media.isEmpty || cm.videoPct >= 0).padding(.leading, 6) }
-                        Spacer()
-                        Text("\((280 - text.count).ar)").font(F.plex(12)).foregroundStyle(text.count > 280 ? c.danger : c.muted)
-                        GoldButton(title: busy ? tr("لحظات…") : (reply > 0 ? tr("ردّ") : tr("نشر"))) {
-                            guard !busy else { return }
-                            if cm.videoPct >= 0 { err = tr("انتظر حتى يكتمل رفع الفيديو."); return }
-                            busy = true; err = nil
-                            Task {
-                                do { if let h = try await cm.post(text: text, media: media, embed: att, replyTo: reply, quoteOf: quote) { held = h } else { ui.say(tr("نُشر ✓")); ui.path.removeLast() } }
-                                catch { err = Community.msg(error) }
-                                busy = false
-                            }
-                        }
-                    }
-                }
+                } else { editor }
             }.padding(18)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if focus != nil && (!sugPeople.isEmpty || !sugTags.isEmpty) { SuggestBar(people: sugPeople, tags: sugTags) { insert($0) } }
+        }
+        .animation(.easeOut(duration: 0.2), value: sugPeople.count * 100 + sugTags.count)
         .background(Backdrop()).navigationTitle(reply > 0 ? tr("ردّ") : quote > 0 ? tr("اقتباس") : tr("منشور جديد")).navigationBarTitleDisplayMode(.inline)
         .task {
             await cm.loadMe()
             // tests (BZ_ROUTE=heldsheet): the notice of a post kept back, as the poster sees it
             if RootView.shot == "heldsheet" { try? await Task.sleep(nanoseconds: 1_000_000_000); held = HeldPost(id: 0, preview: "انت *** يا ***، والله ما انت فاهم حاجة") }
+            if Demo.on { await demoShot() }
         }
+        .onAppear {
+            draftCount = Drafts.all().count
+            ui.leaveGuard = { guardLeave() }
+            if let id = Drafts.pendingLoad { Drafts.pendingLoad = nil; if let d = Drafts.all().first(where: { $0.id == id }) { load(d) } }
+        }
+        .onDisappear {
+            ui.leaveGuard = nil
+            // left another way (a tab, the swipe): kept as a draft rather than lost
+            if !decided && !isEmpty && pending == nil && review == nil && held == nil { saveDraft(); decided = true; ui.say(tr("حُفظ في المسودات")) }
+        }
+        .task(id: "\(focus ?? -1)|" + (token ?? "")) { await suggest(token) }
         .onChange(of: pick) { items in
+            guard !items.isEmpty else { return }
+            loadingPick = true
             Task {
-                for it in items { if let d = try? await it.loadTransferable(type: Data.self), let img = UIImage(data: d) { do { media.append(try await cm.upload(img)) } catch { err = Community.msg(error) } } }
-                pick = []
+                var l: [Att] = []
+                for it in items { if let d = try? await it.loadTransferable(type: Data.self), let img = UIImage(data: d) { l.append(Att(image: img)) } }
+                pick = []; loadingPick = false
+                if l.isEmpty { err = Community.errors["type_not_allowed"] } else { pending = PendingBox(items: Array(l.prefix(max(1, 4 - atts.count)))) }
             }
         }
         .onChange(of: pickVideo) { it in
             guard let it else { return }
-            pickVideo = nil
+            pickVideo = nil; loadingPick = true
             Task {
-                do {
-                    guard let mv = try await it.loadTransferable(type: PickedMovie.self) else { throw CmError(code: "type_not_allowed", data: nil) }
-                    defer { try? FileManager.default.removeItem(at: mv.url) }
-                    let v = try await cm.uploadVideo(mv.url)
-                    media = [v]
-                } catch { err = Community.msg(error) }
+                defer { loadingPick = false }
+                guard let mv = try? await it.loadTransferable(type: PickedMovie.self) else { err = Community.msg(CmError(code: "type_not_allowed", data: nil)); return }
+                let a = Att(video: mv.url); await a.loadThumb()
+                pending = PendingBox(items: [a])
             }
         }
+        // picked: seen first, attached only with ✓
+        .fullScreenCover(item: $pending) { box in
+            MediaPreview(items: box.items, confirm: true, allowAlt: cm.has("alt"), onConfirm: { pending = nil; attach(box.items) },
+                         onCancel: { pending = nil; drop(box.items) })
+                .environmentObject(cm).environment(\.pal, c)
+        }
+        // attached: opened again before posting
+        .fullScreenCover(item: $review) { b in
+            MediaPreview(items: atts, confirm: false, start: b.v, allowAlt: cm.has("alt"), onConfirm: {}, onCancel: { review = nil }, onRemove: { remove($0) })
+                .environmentObject(cm).environment(\.pal, c)
+        }
         .bzSheet(isPresented: $auth) { AuthSheet() }
+        .bzSheet(isPresented: $showDrafts) { DraftsSheet { d in showDrafts = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { openDraft(d) } }.presentationDetents([.medium, .large]) }
+        .confirmationDialog(tr("حفظ كمسودة؟"), isPresented: $askLeave, titleVisibility: .visible) {
+            Button(tr("حفظ")) { saveDraft(); leave() }
+            Button(tr("تجاهل"), role: .destructive) { drop(atts); leave() }
+            Button(tr("إلغاء"), role: .cancel) {}
+        } message: { Text(tr("يُحفظ على هذا الجهاز وتجده في «المسودات» عند كتابة منشور جديد.")) }
         // «حسنًا» leaves the composer; «اسحبه وعدّل الكلام» takes the post back and keeps its text here
-        .sheet(item: $held, onDismiss: { if !heldBack { ui.path.removeLast() }; heldBack = false }) { h in
+        .sheet(item: $held, onDismiss: { if !heldBack { decided = true; ui.leaveGuard = nil; if !ui.path.isEmpty { ui.path.removeLast() } }; heldBack = false }) { h in
             HeldSheet(preview: h.preview) { held = nil } onEdit: {
-                Task { do { try await cm.withdraw(h.id); heldBack = true; held = nil; ui.say(tr("سُحب المنشور — عدّله وانشره من جديد")) } catch { ui.say(Community.msg(error)) } }
+                Task { do { try await cm.withdraw(h.id); heldBack = true; decided = false; chainId = 0; chainDone = 0; held = nil; ui.say(tr("سُحب المنشور — عدّله وانشره من جديد")) } catch { ui.say(Community.msg(error)) } }
             }.presentationDetents([.medium, .large]).modifier(SheetSkin())
+        }
+    }
+
+    @ViewBuilder private var editor: some View {
+        if draftCount > 0 && reply == 0 && quote == 0 {
+            HStack {
+                Spacer()
+                Button { showDrafts = true } label: {
+                    HStack(spacing: 6) { Ico(name: "doc.text", size: 15, color: c.gold); Text(tr("المسودات")).font(F.plex(13.5, .semibold)).foregroundStyle(c.gold); Text(draftCount.ar).font(F.plex(12, .bold)).foregroundStyle(c.muted) }
+                        .padding(.horizontal, 12).padding(.vertical, 6).overlay(Capsule().stroke(c.line))
+                }.buttonStyle(Press())
+            }
+        }
+        HStack(alignment: .top, spacing: 10) {
+            Avatar(m: cm.me, size: 42)
+            VStack(alignment: .leading, spacing: 10) {
+                TextField(reply > 0 ? tr("اكتب ردّك…") : poll != nil ? tr("اكتب سؤالك…") : tr("بماذا تفكر؟"), text: $text, axis: .vertical)
+                    .font(F.plex(16)).lineLimit(4...12).focused($focus, equals: 0).disabled(chainId > 0)
+                if !atts.isEmpty || loadingPick {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(Array(atts.enumerated()), id: \.element.id) { k, a in
+                                AttThumb(a: a, showAlt: cm.has("alt"), open: { focus = nil; review = IntBox(v: k) }, remove: { withAnimation(.easeOut(duration: 0.25)) { remove(a) } }, retry: { send(a) })
+                            }
+                            if loadingPick { ProgressView().tint(c.gold).frame(width: 118, height: 118).background(RoundedRectangle(cornerRadius: 16).fill(c.surface2)) }
+                        }.padding(.vertical, 2)
+                    }
+                }
+                if poll != nil {
+                    PollEditor(options: Binding(get: { poll ?? ["", ""] }, set: { poll = $0 }), hours: $hours) { withAnimation(.easeOut(duration: 0.25)) { poll = nil } }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+            }
+        }
+        .background(alignment: .topLeading) { if !parts.isEmpty { threadLine(top: 48) } }
+        if !att.isEmpty { PostEmbed(e: att) }
+        ForEach(parts.indices, id: \.self) { k in
+            HStack(alignment: .top, spacing: 10) {
+                Avatar(m: cm.me, size: 32).padding(.horizontal, 5)
+                TextField(tr("أضف منشورًا آخر…"), text: Binding(get: { parts[safe: k] ?? "" }, set: { v in if k < parts.count { parts[k] = v } }), axis: .vertical)
+                    .font(F.plex(15.5)).lineLimit(2...8).focused($focus, equals: k + 1).disabled(k < chainDone)
+                VStack(spacing: 6) {
+                    Button { withAnimation(.easeOut(duration: 0.22)) { if k < parts.count { _ = parts.remove(at: k) } } } label: { Ico(name: "close", size: 13, color: c.muted).frame(width: 28, height: 28) }
+                        .buttonStyle(.plain).accessibilityLabel(tr("إزالة")).disabled(k < chainDone)
+                    if ulen(parts[safe: k] ?? "") > 0 { CharRing(count: ulen(parts[safe: k] ?? ""), size: 20) }
+                }
+            }
+            .background(alignment: .topLeading) { if k < parts.count - 1 { threadLine(top: 38) } }
+            .transition(.opacity.combined(with: .move(edge: .top)))
+        }
+        if cm.has("threads") && parts.count < 24 && !trim(text).isEmpty {
+            Button { withAnimation(.easeOut(duration: 0.25)) { parts.append("") }; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { focus = parts.count } } label: {
+                HStack(spacing: 8) { Ico(name: "plus", size: 16, color: c.gold).frame(width: 30, height: 30).background(Circle().stroke(c.gold.opacity(0.5))); Text(tr("إضافة منشور")).font(F.plex(14, .semibold)).foregroundStyle(c.gold) }
+                    .padding(.leading, 6)
+            }.buttonStyle(.plain)
+        }
+        if let err { Text(err).font(F.plex(13)).foregroundStyle(c.danger).fixedSize(horizontal: false, vertical: true) }
+        HStack(spacing: 4) {
+            let noMedia = poll != nil
+            if cm.allowImages {
+                PhotosPicker(selection: $pick, maxSelectionCount: max(1, 4 - atts.count), matching: .images) { Ico(name: "photo", size: 24.0).foregroundStyle(c.gold).frame(width: 40, height: 40) }
+                    .disabled(hasVideo || atts.count >= 4 || noMedia || loadingPick).opacity(hasVideo || atts.count >= 4 || noMedia ? 0.4 : 1).accessibilityLabel(tr("صورة"))
+            }
+            // one video, alone in its post (as on the site and Android)
+            if cm.allowVideo {
+                PhotosPicker(selection: $pickVideo, matching: .videos) { Ico(name: "film", size: 24.0).foregroundStyle(c.gold).frame(width: 40, height: 40) }
+                    .disabled(!atts.isEmpty || noMedia || loadingPick).opacity(!atts.isEmpty || noMedia ? 0.4 : 1).accessibilityLabel(tr("فيديو"))
+            }
+            if cm.has("polls") {
+                Button { withAnimation(.easeOut(duration: 0.25)) { poll = poll == nil ? ["", ""] : nil } } label: { Ico(name: "chart.bar.xaxis", size: 22, color: c.gold).frame(width: 40, height: 40) }
+                    .buttonStyle(.plain).disabled(!atts.isEmpty).opacity(!atts.isEmpty ? 0.4 : 1).accessibilityLabel(tr("استطلاع"))
+            }
+            Spacer(minLength: 6)
+            let n = focus.map { $0 > 0 ? ulen(parts[safe: $0 - 1] ?? "") : ulen(text) } ?? ulen(text)
+            CharRing(count: n)
+            Rectangle().fill(c.line).frame(width: 1, height: 26).padding(.horizontal, 6)
+            GoldButton(title: busy ? (progress.isEmpty ? tr("لحظات…") : progress) : (reply > 0 ? tr("ردّ") : parts.isEmpty ? tr("نشر") : tr("نشر الكل"))) { publish() }
+                .opacity(over ? 0.5 : 1).disabled(over)
+        }
+    }
+    /// the line joining a thread's avatars
+    private func threadLine(top: CGFloat) -> some View {
+        Rectangle().fill(c.line).frame(width: 2).frame(maxHeight: .infinity).padding(.top, top).padding(.bottom, -10).padding(.leading, 20)
+    }
+
+    // MARK: media
+    private func attach(_ l: [Att]) {
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { atts += l.prefix(max(0, (l.first?.kind == "video" ? 1 : 4) - atts.count)) }
+        for a in l where atts.contains(where: { $0.id == a.id }) { send(a) }
+    }
+    private func send(_ a: Att) {
+        a.task?.cancel(); a.state = 0; err = nil
+        a.task = Task {
+            do {
+                if Demo.on {
+                    if a.kind == "video" { cm.videoPct = 42; return }
+                    try await Task.sleep(nanoseconds: a === atts.last && atts.count > 1 ? 60_000_000_000 : 900_000_000)
+                    a.media = CMedia(type: a.kind, url: "", path: "", w: 0, h: 0); a.state = 1; return
+                }
+                let m: CMedia
+                if a.kind == "video", let u = a.video { m = try await cm.uploadVideo(u) } else if let i = a.image { m = try await cm.upload(i) } else { return }
+                if Task.isCancelled { return }
+                a.media = m; a.state = 1
+            } catch { if !Task.isCancelled { a.state = 2; err = Community.msg(error) } }
+        }
+    }
+    private func remove(_ a: Att) {
+        a.task?.cancel()
+        atts.removeAll { $0.id == a.id }
+        if let u = a.video, !inDrafts(u) { try? FileManager.default.removeItem(at: u) }
+    }
+    /// picked files no longer needed (a draft's own files stay with the draft)
+    private func drop(_ l: [Att]) { for a in l { a.task?.cancel(); if let u = a.video, !inDrafts(u) { try? FileManager.default.removeItem(at: u) } } }
+    private func inDrafts(_ u: URL) -> Bool { u.deletingLastPathComponent().standardizedFileURL == Drafts.dir.standardizedFileURL }
+
+    // MARK: publishing
+    private func publish() {
+        guard !busy else { return }
+        focus = nil
+        if atts.contains(where: { $0.state == 0 }) { err = tr("انتظر حتى يكتمل رفع الصور أو الفيديو."); return }
+        if atts.contains(where: { $0.state == 2 }) { err = tr("تعذّر رفع بعضها — اضغط عليها لإعادة المحاولة أو أزلها."); return }
+        if over { err = Community.errors["c_too_long"]; return }
+        var opts: [String]?
+        if let poll {
+            let o = poll.map(trim).filter { !$0.isEmpty }
+            if trim(text).isEmpty { err = tr("اكتب سؤال الاستطلاع."); return }
+            if o.count < 2 { err = tr("اكتب خيارين على الأقل للاستطلاع."); return }
+            opts = o
+        }
+        let rest = parts.map(trim).filter { !$0.isEmpty }
+        let media = atts.compactMap { a -> CMedia? in
+            guard var m = a.media else { return nil }
+            if a.kind == "image" && cm.has("alt") { m.alt = uclip(trim(a.alt), 420) }
+            return m
+        }
+        busy = true; err = nil
+        Task {
+            do {
+                var last = chainId
+                if last == 0 {
+                    let r = try await cm.publish(text: text, media: media, embed: att, replyTo: reply, quoteOf: quote, poll: opts, hours: hours)
+                    if let h = r.held { held = h; busy = false; return }
+                    last = r.id; chainId = last; chainDone = 0
+                }
+                // a thread: each part a reply to the one before (the site allows a few posts a minute: a short wait when it asks)
+                for (k, t) in rest.enumerated() where k >= chainDone {
+                    progress = tr("نشر {0} من {1}", (k + 2).ar, (rest.count + 1).ar)
+                    var tries = 0, r: (id: Int, held: HeldPost?) = (0, nil)
+                    while true {
+                        do { r = try await cm.publish(text: t, media: [], embed: "", replyTo: last, quoteOf: 0); break }
+                        catch let e as CmError where e.code == "c_slow_down" && tries < 8 { tries += 1; try await Task.sleep(nanoseconds: 10_000_000_000) }
+                    }
+                    if let h = r.held { held = h; busy = false; progress = ""; return }
+                    last = r.id; chainId = last; chainDone = k + 1
+                }
+                finish(); ui.say(tr("نُشر ✓")); leave()
+            } catch {
+                err = Community.msg(error) + (chainId > 0 ? " " + tr("نُشر جزء من السلسلة — اضغط «نشر الكل» لإكمال الباقي.") : "")
+            }
+            busy = false; progress = ""
+        }
+    }
+    private func finish() {
+        decided = true
+        if let d = draftId { Drafts.remove(d); draftId = nil }
+        drop(atts)
+    }
+    private func leave() { decided = true; ui.leaveGuard = nil; if !ui.path.isEmpty { ui.path.removeLast() } }
+    /// the bar's back button and the swipe: a composer with something in it asks first
+    private func guardLeave() -> Bool {
+        if decided || isEmpty || busy { return false }
+        focus = nil; askLeave = true; return true
+    }
+
+    // MARK: drafts
+    private func saveDraft() {
+        var media: [DraftMedia] = []
+        for a in atts {
+            if a.kind == "image", let i = a.image, let f = Drafts.keep(i) { media.append(DraftMedia(kind: "image", file: f, alt: a.alt)) }
+            else if a.kind == "video", let u = a.video, let f = Drafts.keepVideo(u) { media.append(DraftMedia(kind: "video", file: f, alt: "")) }
+        }
+        let id = draftId ?? UUID().uuidString
+        if let old = draftId { Drafts.remove(old, except: Set(media.map(\.file))) }
+        Drafts.save(Draft(id: id, text: text, parts: parts, poll: poll, hours: hours, media: media, embed: embed == "new" ? "" : embed, at: Date().timeIntervalSince1970))
+        draftId = id; draftCount = Drafts.all().count
+    }
+    /// a draft from the list: here, or in its own composer (a reply's draft)
+    private func openDraft(_ d: Draft) {
+        let here = embed == "new" ? "" : embed
+        if d.embed != here {
+            if !isEmpty { saveDraft() }
+            decided = true; ui.leaveGuard = nil; Drafts.pendingLoad = d.id
+            if !ui.path.isEmpty { ui.path[ui.path.count - 1] = .compose(d.embed.isEmpty ? "new" : d.embed) }
+            return
+        }
+        if !isEmpty && draftId != d.id { saveDraft() }
+        load(d)
+    }
+    private func load(_ d: Draft) {
+        for a in atts { a.task?.cancel() }
+        text = d.text; parts = d.parts; poll = d.poll; hours = d.hours; draftId = d.id; chainId = 0; chainDone = 0; err = nil
+        // the media still on the phone (a file gone since is left out)
+        var l: [Att] = []
+        for m in d.media {
+            guard let u = Drafts.url(m.file) else { continue }
+            if m.kind == "video" { let a = Att(video: u); Task { await a.loadThumb() }; l.append(a) }
+            else if let i = UIImage(contentsOfFile: u.path) { let a = Att(image: i); a.alt = m.alt; l.append(a) }
+        }
+        atts = l
+        for a in l { send(a) }
+    }
+
+    // MARK: @ / # suggestions
+    /// the word being written, when it starts with @ or #
+    private var token: String? {
+        guard cm.fx, let f = focus else { return nil }
+        let s = f == 0 ? text : (parts[safe: f - 1] ?? "")
+        guard let ch = s.last, !ch.isWhitespace else { return nil }
+        let w = s.split(whereSeparator: { $0.isWhitespace }).last.map(String.init) ?? ""
+        return (w.hasPrefix("@") || (w.hasPrefix("#") && cm.has("tags"))) && w.count >= 2 ? w : nil
+    }
+    private func suggest(_ t: String?) async {
+        guard let t else { if !sugPeople.isEmpty || !sugTags.isEmpty { sugPeople = []; sugTags = [] }; return }
+        try? await Task.sleep(nanoseconds: 250_000_000)
+        if Task.isCancelled { return }
+        let q = String(t.dropFirst())
+        if t.hasPrefix("@") {
+            let l = await cm.mentionPeople(q)
+            if !Task.isCancelled { sugPeople = Array(l.prefix(6)); sugTags = [] }
+        } else {
+            let l = await cm.trends(), k = q.lowercased()
+            if !Task.isCancelled { sugTags = Array(l.filter { $0.tag.lowercased().hasPrefix(k) && $0.tag.lowercased() != k }.prefix(6)); sugPeople = [] }
+        }
+    }
+    private func insert(_ s: String) {
+        func rep(_ x: String) -> String { guard let r = x.range(of: "[@#][^\\s@#]*$", options: .regularExpression) else { return x }; return x.replacingCharacters(in: r, with: s + " ") }
+        if let f = focus, f > 0 { if f - 1 < parts.count { parts[f - 1] = rep(parts[f - 1]) } } else { text = rep(text) }
+        sugPeople = []; sugTags = []
+    }
+
+    // MARK: screenshots (simulator, BZ_DEMO=1): the composer in each of its states
+    private func demoShot() async {
+        try? await Task.sleep(nanoseconds: 700_000_000)
+        let imgs = ["sunset", "dawn"].compactMap { SkyImages.image($0, small: false) }
+        let vid = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("sample.mp4")
+        let hasVid = FileManager.default.fileExists(atPath: vid.path)
+        switch RootView.shot ?? "" {
+        case "cmpreview":
+            if hasVid { let a = Att(video: vid); await a.loadThumb(); pending = PendingBox(items: [a]) } else { pending = PendingBox(items: imgs.map { Att(image: $0) }) }
+        case "cmpreviewimg": pending = PendingBox(items: imgs.map { Att(image: $0) })
+        case "cmcompose":
+            text = "سبحان الله وبحمده، سبحان الله العظيم. منظر الغروب اليوم من سطح المسجد كان آية من آيات الله؛ اللهم بارك لنا في أوقاتنا واجعل القرآن ربيع قلوبنا ونور صدورنا وجلاء أحزاننا وذهاب همومنا. شاركوني صوركم لغروب اليوم في مدنكم، وتقبّل الله منا ومنكم صالح الأعمال 🌅"
+            let l = imgs.map { Att(image: $0) }; l.first?.alt = "سماء الغروب بألوان ذهبية وبرتقالية فوق الأفق"
+            attach(l)
+            if cm.has("threads") { parts = ["وهذه صورة أخرى من الفجر 🌄"] }
+        case "cmvideo":
+            text = "تلاوة اليوم من صلاة التراويح"
+            if hasVid { let a = Att(video: vid); await a.loadThumb(); attach([a]) }
+        case "cmpoll":
+            text = "ما الوقت الذي تفضّله لحلقة التسميع؟"
+            poll = ["بعد الفجر", "بعد المغرب", ""]; hours = 72
+        case "cmmention":
+            text = "بارك الله فيكم يا @ma"; focus = 0
+        case "cmalt":
+            let l = imgs.map { Att(image: $0) }; attach(l)
+            try? await Task.sleep(nanoseconds: 500_000_000); review = IntBox(v: 0)
+        case "cmdrafts":
+            Demo.seedDrafts(); draftCount = Drafts.all().count
+            try? await Task.sleep(nanoseconds: 300_000_000); showDrafts = true
+        case "cmleave":
+            text = "مسودة لم تكتمل بعد…"
+            try? await Task.sleep(nanoseconds: 300_000_000); _ = guardLeave()
+        default: break
         }
     }
 }

@@ -15,6 +15,8 @@ final class ImageCache: @unchecked Sendable {
     }
     /// Only what is already decoded in memory: instant, safe to call while drawing.
     func cached(_ u: URL) -> UIImage? { mem.object(forKey: u as NSURL) }
+    /// a picture made on the phone, shown under this address (the screenshots' sample posts)
+    func put(_ i: UIImage, _ u: URL) { mem.setObject(i, forKey: u as NSURL, cost: i.cost) }
     /// From memory, the disk or the network; the file is read and decoded off the main thread, at most 1200 px wide.
     func load(_ u: URL) async -> UIImage? {
         if let i = cached(u) { return i }

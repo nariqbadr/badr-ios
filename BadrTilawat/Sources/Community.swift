@@ -25,23 +25,35 @@ struct Member: Identifiable, Hashable {
     }
 }
 struct CMedia: Hashable { let type: String, url: String, path: String, w: Int, h: Int
-    init(_ j: J) { type = j["type"].str; url = j["url"].str; path = j["path"].str; w = j["w"].int; h = j["h"].int }
-    init(type: String, url: String, path: String, w: Int, h: Int) { self.type = type; self.url = url; self.path = path; self.w = w; self.h = h }
-    var json: [String: Any] { ["type": type, "url": url, "path": path, "w": w, "h": h] }
+    /// «نص بديل» (ALT) of a photo, ≤ 420 characters (sites with the «alt» feature)
+    var alt = ""
+    init(_ j: J) { type = j["type"].str; url = j["url"].str; path = j["path"].str; w = j["w"].int; h = j["h"].int; alt = j["alt"].str }
+    init(type: String, url: String, path: String, w: Int, h: Int, alt: String = "") { self.type = type; self.url = url; self.path = path; self.w = w; self.h = h; self.alt = alt }
+    var json: [String: Any] { var d: [String: Any] = ["type": type, "url": url, "path": path, "w": w, "h": h]; if !alt.isEmpty { d["alt"] = alt }; return d }
 }
 final class Post: Identifiable, Hashable {
-    let id: Int, author: Member?, text: String, media: [CMedia], embed: String, created: Date
+    let id: Int, author: Member?, media: [CMedia], embed: String, created: Date
+    var text: String
     var likes: Int, reposts: Int, replies: Int, liked: Bool, reposted: Bool, gone: Bool
     let quote: Post?, replyToHandle: String, replyToId: Int, mine: Bool
     let quotes: Int, pinned: Bool, feedPinned: Bool, views: Int, replyRule: String, canReply: Bool, restricted: Bool
+    /// Community 2.0 (only from a site that has them): the poll, «المحفوظات», the last edit (unix time, 0 = never),
+    /// whether its writer may still edit it, and a reply to a post by the same writer (a thread)
+    var poll: Poll?
+    var bookmarked: Bool, bookmarks: Int, edited: Int, editable: Bool
+    /// a reply to its own writer's post · a post its writer went on with (a thread) · its share link from the site
+    let selfReply: Bool, hasThread: Bool, url: String
     init(_ j: J) {
         id = j["id"].int; author = j["author"].isNull ? nil : Member(j["author"]); text = j["text"].str; media = j["media"].array.map(CMedia.init); embed = j["embed"].str
         created = Date(timeIntervalSince1970: Double(j["created"].int)); likes = j["likes"].int; reposts = j["reposts"].int; replies = j["replies"].int
         liked = j["liked"].bool(); reposted = j["reposted"].bool(); quote = j["quote"].isNull ? nil : Post(j["quote"]); replyToHandle = j["replyTo"]["handle"].str; replyToId = j["replyTo"]["id"].int; mine = j["mine"].bool()
         gone = j["gone"].bool(); quotes = j["quotes"].int; pinned = j["pinned"].bool(); feedPinned = j["feedPinned"].bool(); views = j["views"].int
         replyRule = j["replyRule"].str.isEmpty ? "all" : j["replyRule"].str; canReply = j["canReply"].bool(true); restricted = j["restricted"].bool()
+        poll = j["poll"].isNull || j["poll"]["options"].array.count < 2 ? nil : Poll(j["poll"])
+        bookmarked = j["bookmarked"].bool(); bookmarks = j["bookmarks"].int; edited = j["edited"].int; editable = j["editable"].bool(); selfReply = j["selfReply"].bool()
+        hasThread = j["hasThread"].bool(); url = j["url"].str
     }
-    static func == (a: Post, b: Post) -> Bool { a.id == b.id && a.likes == b.likes && a.liked == b.liked && a.reposts == b.reposts }
+    static func == (a: Post, b: Post) -> Bool { a.id == b.id && a.likes == b.likes && a.liked == b.liked && a.reposts == b.reposts && a.bookmarked == b.bookmarked && a.text == b.text && a.poll == b.poll }
     func hash(into h: inout Hasher) { h.combine(id) }
 }
 struct Notif: Identifiable { let id: Int, type: String, actor: Member, post: Post?, seen: Bool, created: Date
@@ -75,6 +87,8 @@ final class Community: ObservableObject {
         "invalid_login": tr("اسم المستخدم أو كلمة المرور غير صحيحة."), "locked": tr("محاولات كثيرة — انتظر ربع ساعة."), "c_suspended": tr("هذا الحساب موقوف."),
         "c_slow_down": tr("أنت تنشر بسرعة — انتظر قليلًا."), "c_too_long": tr("المنشور أطول من المسموح."), "c_empty": tr("اكتب شيئًا أو أضف صورة."),
         "c_post_gone": tr("هذا المنشور لم يعد موجودًا."), "c_limited": tr("حسابك مقيّد مؤقتًا من الإدارة."), "c_cant_limit": tr("لا يمكن تقييد هذا الحساب."), "forbidden": tr("ليس لديك صلاحية لهذا الإجراء."), "file_too_large": tr("الملف أكبر من المسموح."), "c_upload_lost": tr("انقطع رفع الفيديو — حاول مرة أخرى."), "c_bad_words": tr("فيه ألفاظ غير لائقة — غيّرها وحاول مرة أخرى."), "type_not_allowed": tr("نوع الملف غير مدعوم."), "network": tr("تعذّر الاتصال — تحقق من الإنترنت."),
+        "c_poll_closed": tr("انتهى هذا الاستطلاع."), "c_voted": tr("صوّتَّ في هذا الاستطلاع من قبل."), "c_poll_media": tr("لا يجتمع الاستطلاع مع الصور أو الفيديو."),
+        "c_poll_bad": tr("الاستطلاع من خيارين إلى أربعة، كل خيار حتى ٢٥ حرفًا."), "c_edit_late": tr("مضت مدة التعديل (٣٠ دقيقة)."), "c_edit_many": tr("عدّلت هذا المنشور ٥ مرات — لا يمكن تعديله بعد ذلك."),
     ]
     static func limitDate(_ t: Int) -> String {
         let f = DateFormatter(); f.locale = L.locale; f.dateFormat = tr("d MMMM 'في' h:mm a")
@@ -132,7 +146,17 @@ final class Community: ObservableObject {
         allowSignup = j["cfg"]["allowSignup"].bool(true)
         allowImages = j["cfg"]["allowImages"].bool(true); allowVideo = j["cfg"]["allowVideo"].bool(true)
         videoMaxMb = j["cfg"]["videoMaxMb"].int > 0 ? j["cfg"]["videoMaxMb"].int : 500; chunk = j["cfg"]["chunk"].int > 0 ? j["cfg"]["chunk"].int : 4 * 1048576
+        // Community 2.0: only what the site says it has (the live site has none of it yet: the app stays as it was)
+        let f = Set(j["features"].strings)
+        if f != features { features = f }
+        Demo.apply(self)
     }
+    /// the site's Community 2.0 features (c_me «features»): polls, bookmarks, edit, alt, threads, tags, views, share
+    @Published var features: Set<String> = []
+    func has(_ k: String) -> Bool { features.contains(k) }
+    /// any of them (the newer looks: compact counts, «نسخ النص», autocomplete)
+    var fx: Bool { !features.isEmpty }
+
     @Published var allowImages = true
     @Published var allowVideo = true
     var videoMaxMb = 500, chunk = 4 * 1048576
@@ -203,7 +227,7 @@ final class Community: ObservableObject {
     struct Page { let items: [FeedItem]; let next: Int; let user: Member?; var blocked = false; var pinned: Post? = nil; var people: [Member] = [] }
     /// posts already seen in a list: a post opens with it at once while its replies load
     var seen: [Int: Post] = [:]
-    private func page(_ j: J) -> Page {
+    func page(_ j: J) -> Page {
         let p = pageOf(j)
         for it in p.items { seen[it.post.id] = it.post }
         if seen.count > 600 { seen.removeAll() }
@@ -212,9 +236,9 @@ final class Community: ObservableObject {
     private func pageOf(_ j: J) -> Page {
         Page(items: j["items"].array.map { FeedItem(key: $0["key"].int, post: Post($0["post"]), repostBy: $0["repostBy"].isNull ? nil : Member($0["repostBy"])) }, next: j["next"].int, user: j["user"].isNull ? nil : Member(j["user"]), blocked: j["blocked"].bool(), pinned: j["pinned"].isNull ? nil : Post(j["pinned"]), people: j["people"].array.map(Member.init))
     }
-    func feed(_ tab: String, before: Int) async throws -> Page { page(try await api("c_feed", query: ["tab": tab, "before": "\(before)"])) }
+    func feed(_ tab: String, before: Int) async throws -> Page { if Demo.on { return Demo.page(before) }; return page(try await api("c_feed", query: ["tab": tab, "before": "\(before)"])) }
     func user(_ handle: String, tab: String = "posts", before: Int) async throws -> Page { page(try await api("c_user", query: ["handle": handle, "tab": tab, "before": "\(before)"])) }
-    func search(_ q: String, before: Int) async throws -> Page { page(try await api("c_search", query: ["q": q, "before": "\(before)"])) }
+    func search(_ q: String, before: Int) async throws -> Page { if Demo.on { return Demo.search(q, before) }; return page(try await api("c_search", query: ["q": q, "before": "\(before)"])) }
     func notifs() async throws -> [Notif] { let l = try await api("c_notifs", query: ["mark": "1"])["items"].array.map(Notif.init); unread = 0; return l }
     /// «حسابات مقترحة» (as on X); forHandle: the accounts like the one just followed. A visitor's «×» are kept on the phone and sent along.
     func suggest(for forHandle: String? = nil, shown: [String] = []) async throws -> (people: [Member], tags: [(String, Int)]) {
@@ -240,9 +264,13 @@ final class Community: ObservableObject {
         let j = try await api("c_people", query: ["handle": handle, "list": list, "off": "\(off)", "q": q])
         return (j["people"].array.map(Member.init), j["next"].int, j["user"].isNull ? nil : Member(j["user"]))
     }
-    func thread(_ id: Int) async throws -> (Post, [Post], [Post]) {
-        let j = try await api("c_thread", query: ["id": "\(id)", "view": "1"])
-        return (Post(j["post"]), j["replies"].array.map(Post.init), j["ancestors"].array.map(Post.init))
+    /// the post, its replies, the posts above it and (Community 2.0) its writer's own continuation, joined by a line
+    func thread(_ id: Int) async throws -> (Post, [Post], [Post], [Post]) {
+        if Demo.on, let t = Demo.thread(id) { return t }
+        // a site that counts views itself (c_view) is not told again by the opening
+        let j = try await api("c_thread", query: ["id": "\(id)", "view": has("views") ? "0" : "1"])
+        let chain = j["chain"].array.map(Post.init), inChain = Set(chain.map(\.id))
+        return (Post(j["post"]), j["replies"].array.map(Post.init).filter { !inChain.contains($0.id) }, j["ancestors"].array.map(Post.init), chain)
     }
     /// like / repost / follow return an error message to show (e.g. «حسابك مقيّد…»), or nil
     @discardableResult func like(_ p: Post) async -> String? { let on = !p.liked; p.liked = on; p.likes += on ? 1 : -1; objectWillChange.send()
@@ -263,9 +291,16 @@ final class Community: ObservableObject {
     func rels(_ kind: String) async throws -> [Member] { try await api("c_rels", query: ["kind": kind])["people"].array.map(Member.init) }
     /// kept back for an insult until the administration allows it: its number and the text with those words as «***»; nil when out
     @discardableResult func post(text: String, media: [CMedia], embed: String, replyTo: Int, quoteOf: Int) async throws -> HeldPost? {
+        try await publish(text: text, media: media, embed: embed, replyTo: replyTo, quoteOf: quoteOf).held
+    }
+    /// the new post's number (for the next part of a thread), or the notice of a post kept back
+    func publish(text: String, media: [CMedia], embed: String, replyTo: Int, quoteOf: Int, poll: [String]? = nil, hours: Int = 24) async throws -> (id: Int, held: HeldPost?) {
         let m = String(data: (try? JSONSerialization.data(withJSONObject: media.map { $0.json })) ?? Data("[]".utf8), encoding: .utf8) ?? "[]"
-        let r = try await api("c_post", form: ["text": text, "media": m, "embed": embed, "replyTo": "\(replyTo)", "quoteOf": "\(quoteOf)"])
-        return r["held"].bool() ? HeldPost(id: r["id"].int, preview: r["preview"].str) : nil
+        var f = ["text": text, "media": m, "embed": embed, "replyTo": "\(replyTo)", "quoteOf": "\(quoteOf)"]
+        if let poll, let d = try? JSONSerialization.data(withJSONObject: ["options": poll, "hours": hours] as [String: Any]) { f["poll"] = String(data: d, encoding: .utf8) }
+        let r = try await api("c_post", form: f)
+        if r["held"].bool() { return (r["id"].int, HeldPost(id: r["id"].int, preview: r["preview"].str)) }
+        return (r["post"]["id"].int > 0 ? r["post"]["id"].int : r["id"].int, nil)
     }
     /// a post still waiting for approval, taken back by its writer
     func withdraw(_ id: Int) async throws { _ = try await api("c_delete", form: ["id": "\(id)"]) }
@@ -280,7 +315,12 @@ final class Community: ObservableObject {
         let r = try await api("c_upload", form: ["kind": kind], file: ("image.jpg", "image/jpeg", d))
         return CMedia(type: "image", url: r["url"].str, path: r["path"].str, w: r["w"].int, h: r["h"].int)
     }
-    static func num(_ n: Int) -> String { n >= 1000 ? String(format: "%.1fK", Double(n) / 1000).replacingOccurrences(of: ".0K", with: "K") : n.ar }
+    static func num(_ n: Int) -> String {
+        if n < 1000 { return n.ar }
+        // (Community 2.0) the language's own short form: 1.2K, «١٫٢ ألف»
+        if shared.fx { return n.formatted(.number.notation(.compactName).locale(L.locale)) }
+        return String(format: "%.1fK", Double(n) / 1000).replacingOccurrences(of: ".0K", with: "K")
+    }
 }
 
 

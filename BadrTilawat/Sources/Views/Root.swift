@@ -167,6 +167,16 @@ struct RootView: View {
         case "listen": ui.path = [.listen]
         case "mushaf": ui.path = [.mushaf]
         case "compose": ui.path = [.compose("")]
+        // Community 2.0 with the sample community (BZ_DEMO=1, BZ_FEATURES=all): the composer's states, a feed of sample posts
+        // (polls, a thread, ALT, an edited post), the bookmarks, a tag, the trends, a thread, an edit history, the share menu
+        case "cmpreview", "cmpreviewimg", "cmcompose", "cmvideo", "cmpoll", "cmmention", "cmalt", "cmdrafts", "cmleave": ui.path = [.compose("new")]
+        case "cmfeed": ui.go(.community)
+        case "cmbookmarks": ui.path = [.cm("bookmarks")]
+        case "cmtag": ui.path = [.cm("tag:رمضان")]
+        case "cmtrends": ui.path = [.cm("search")]
+        case "cmthread": ui.path = [.thread(106)]
+        case "cmedits", "cmmenu": ui.path = [.thread(104)]
+        case "cmshare": ui.path = [.thread(102)]
         case "heldsheet": ui.path = [.compose("")]
         case "editprofile": shotEdit = true
         // a recitation playing below, the mushaf open over it («بصوت» shows its sheikh)
@@ -247,7 +257,7 @@ struct RootView: View {
         case .imamAlerts: return tr("تنبيهات الأئمة")
         case .fadail: return tr("فضائل يوم الجمعة")
         case .liveAt: return tr("البث المباشر")
-        case .cm(let a): return a == "notifications" ? tr("الإشعارات") : a.hasPrefix("search") ? tr("استكشف") : tr("المجتمع")
+        case .cm(let a): return a == "notifications" ? tr("الإشعارات") : a.hasPrefix("search") ? tr("استكشف") : a == "bookmarks" ? tr("المحفوظات") : a.hasPrefix("tag:") ? "\u{2068}#\(a.dropFirst(4))\u{2069}" : tr("المجتمع")
         default: return ["recitations": tr("التلاوات"), "quran": tr("القرآن الكريم"), "adhkar": tr("الأذكار"), "library": tr("مكتبتي"), "prayer": tr("مواقيت الصلاة"), "live": tr("مباشر"), "fiqh": tr("دروس الفقه"), "about": tr("عن الشيخ"), "timeline": tr("الخط الزمني"), "community": tr("المجتمع"), "home": tr("الرئيسية")][r.tabKey ?? ""] ?? ""
         }
     }
@@ -349,7 +359,7 @@ struct TopBar: View {
         let unseen = !(repo.data?.notices ?? []).isEmpty && Set((repo.data?.notices ?? []).map(\.id)) != Set(store.str("seenNotices").split(separator: ",").map(String.init))
         HStack(spacing: 0) {
             if !tab {
-                Button { if !ui.path.isEmpty { ui.path.removeLast() } else { dismiss() } } label: { Ico(name: "arrow.right", size: 24.0).foregroundStyle(c.text).frame(width: 48, height: 48) }.accessibilityLabel(tr("رجوع"))
+                Button { if ui.leaveGuard?() == true { return }; if !ui.path.isEmpty { ui.path.removeLast() } else { dismiss() } } label: { Ico(name: "arrow.right", size: 24.0).foregroundStyle(c.text).frame(width: 48, height: 48) }.accessibilityLabel(tr("رجوع"))
             } else {
                 Image("Logo").resizable().scaledToFit().frame(width: 38, height: 38).padding(.leading, 6).padding(.trailing, 8)
             }

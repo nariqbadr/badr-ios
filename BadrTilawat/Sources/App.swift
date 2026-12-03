@@ -168,6 +168,8 @@ final class UIState: ObservableObject {
     /// «صلِّ على محمد ﷺ» or «قيام الليل» opened from its notification: its whole recording, full screen
     @Published var voice: VoiceKey?
     private var toastTask: Task<Void, Never>?
+    /// a screen that asks before it is left (the composer: «حفظ كمسودة؟»): true when it took the back tap or swipe itself
+    var leaveGuard: (() -> Bool)?
     /// for code outside the views (the video engine, downloads)
     static var shared: UIState?
     init() { UIState.shared = self }
@@ -220,6 +222,6 @@ enum Route: Hashable {
 /// The app bar is drawn by the app (like the Android app), so the system bar is hidden: keep the swipe-back gesture.
 extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
     override open func viewDidLoad() { super.viewDidLoad(); interactivePopGestureRecognizer?.delegate = self }
-    public func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { viewControllers.count > 1 }
+    public func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { viewControllers.count > 1 && UIState.shared?.leaveGuard?() != true }
 }
 
