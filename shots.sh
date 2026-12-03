@@ -16,14 +16,13 @@ run --es lang en --es theme dark --es open community; sleep 20; shot live-en-fee
 # Community 2.0 on the phone's sample answers (debug build, --ez cmdemo true)
 dm() { adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity --ez shot true --ez cmdemo true "$@" > /dev/null; }
 cm() { dm --es lang $1 --es theme $2 --es open cm/$3; sleep ${4:-14}; shot $1-$2-$3$N; }
-for k in feed bookmarks; do cm ar light $k; done
-cm en dark feed
-cm ur light compose-att
-# a narrow phone (360 dp): nothing pushed out of sight
+cm ar light feed
+for k in feed bookmarks explore; do cm en light $k; done
+cm ur light feed
 adb shell wm density 480; sleep 3; N=-360
-for k in feed bookmarks; do cm ar light $k; done
-for k in feed explore; do cm en light $k; done
-run --es lang ar --es theme light --es open community; sleep 20; shot live-ar-feed-360
+cm ar light feed
+for k in feed bookmarks; do cm en light $k; done
+cm ru light feed
 run --es lang en --es theme dark --es open community; sleep 20; shot live-en-feed-360
 adb shell wm density reset
 adb logcat -d | grep -iE "ANR in|am_anr|FATAL" > shots/anr.txt 2>&1 || true
