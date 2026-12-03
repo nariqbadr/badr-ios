@@ -139,6 +139,10 @@ def main():
     stamp = str(int(time.time()))
     if not body.get('audio_url'):
         body['upload_id'] = send(f'{OUT}/prayer.m4a', KEY.replace('_', '-') + '-' + stamp)
+    # the cover kept on the site too (YouTube's own frame has black bands on the apps' cards)
+    if not body.get('poster_url') and os.path.exists(f'{OUT}/poster.jpg'):
+        try: body['poster_upload_id'] = send(f'{OUT}/poster.jpg', 'p-' + KEY.replace('_', '-') + '-' + stamp)
+        except Exception as e: log('poster to the site failed:', str(e)[:150])
     # archive.org did not take the video (a new account is held as spam for a while): kept on the site, 720p and 480p, so the
     # prayer is a video recitation («مرئي») in the apps all the same
     if not body.get('video_url') and os.environ.get('SITE_VIDEO', '1') == '1':
