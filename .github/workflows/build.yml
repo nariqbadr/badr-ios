@@ -81,6 +81,12 @@ jobs:
           # [play] (2.10.191): the mushaf recites al-A'la from ayah 12, enlarged (as on the phone where the page slid back with
           # each ayah): a picture every ~2 s and the app's own log of the ayah heard, the page shown and the voice (mplay.txt)
           if [ "${PLAY:-}" = true ]; then
+            # 2.10.198: the Quran radio (radiojar answers with a redirect to plain http): the built app's ATS exception, then the
+            # radio started in the app and its state every 2 s (radio.txt) — it must reach playing with the time moving on
+            plutil -p simbuild/Build/Products/Release-iphonesimulator/BadrTilawat.app/Info.plist | grep -A6 NSAppTransportSecurity > shots/ats.txt 2>&1 || echo "no ATS key" > shots/ats.txt
+            SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_RADIO=1 SIMCTL_CHILD_BZ_ROUTE=home T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+            sleep 75
+            D=$(xcrun simctl get_app_container "$UDID" com.bawazirquran.app data 2>/dev/null); cp "$D/Documents/radio.txt" shots/ 2>/dev/null || echo "no radio.txt" >> shots/runs.txt
             # 2.10.196: page 7 enlarged, reading along from al-Baqarah 40 across 44→45 (an ayah that starts at a line's end and runs
             # onto page 8): the app logs where the ayah being read is in the window each quarter second; «OUT» = out of sight
             SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="tajweed=true" SIMCTL_CHILD_BZ_MPLAY=2:43:1.6 SIMCTL_CHILD_BZ_ROUTE=mushaf T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true

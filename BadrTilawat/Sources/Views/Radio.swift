@@ -22,7 +22,27 @@ enum Radio {
         let p = AudioPlayer.shared
         if isCurrent { p.toggle() } else { AdhanPlayer.shared.stop(); p.play(track()) }
         // the stream above goes quiet while the radio plays
-        if p.playing { NotificationCenter.default.post(name: .radioOn, object: nil) }
+        if p.playing { NotificationCenter.default.post(name: .radioOn, object: nil); watch() } else { watcher?.cancel() }
+    }
+    /// 2.10.198: a stream that does not come within 15 s is tried again, twice; then the radio stops with a word instead of
+    /// «جارٍ الاتصال بالبث…» turning for ever
+    @MainActor private static var watcher: Task<Void, Never>?
+    @MainActor static func watch() {
+        watcher?.cancel()
+        watcher = Task { @MainActor in
+            var waited = 0, tries = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                let p = AudioPlayer.shared
+                guard p.current?.id == id, p.playing else { return }
+                waited = p.clock.buffering ? waited + 1 : 0
+                if waited >= 15 {
+                    waited = 0; tries += 1
+                    if tries > 2 { p.pause(); UIState.shared?.say(tr("تعذّر الاتصال بالإذاعة. حاول مرة أخرى بعد قليل.")); return }
+                    p.play(track())
+                }
+            }
+        }
     }
 }
 
