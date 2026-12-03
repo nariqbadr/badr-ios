@@ -35,7 +35,7 @@ jobs:
         run: |
           mkdir -p out
           gh run download "${{ inputs.run_id }}" -R "$GITHUB_REPOSITORY" -n "video-$MOSQUE-$PDATE-$PRAYER" -D out
-          git fetch -q origin rec-log && git show "FETCH_HEAD:$MOSQUE-$PDATE-$PRAYER/report.json" > out/report.json
+          git fetch -q origin rec-log && git show "FETCH_HEAD:$MOSQUE-$PDATE-$PRAYER/report.json" > out/report.json && (git show "FETCH_HEAD:$MOSQUE-$PDATE-$PRAYER/words.json" > out/words.json || rm -f out/words.json)
           ls -la out
       - name: probe (only a look)
         if: inputs.probe != ''
