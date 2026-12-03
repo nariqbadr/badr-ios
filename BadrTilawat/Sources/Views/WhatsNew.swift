@@ -70,7 +70,13 @@ enum WhatsNew {
         guard let all = Repo.shared.data?.reciters else { return [] }
         let picked = ["rec1", "rec2"].compactMap { k -> Reciter? in let id = w(s)?[k].str ?? ""; return id.isEmpty ? nil : all.first { $0.id == id } }
         if !picked.isEmpty { return picked }
-        return [all.first { $0.name.contains("الأنصاري") }, all.first { $0.name.contains("الجريذي") }].compactMap { $0 }
+        // a site not updated yet (it sends the newest two itself): the two added last, by the time in their ids («reciter-» + base 36)
+        func born(_ id: String) -> Int64 {
+            guard id.hasPrefix("reciter-") else { return 0 }
+            let t = id.dropFirst(8); guard t.count >= 10, t.allSatisfy({ $0.isNumber || ("a"..."z").contains($0) }) else { return 0 }
+            return Int64(t.prefix(8), radix: 36) ?? 0
+        }
+        return Array(all.enumerated().sorted { a, b in let x = born(a.element.id), y = born(b.element.id); return x != y ? x > y : a.offset > b.offset }.prefix(2).map { $0.element })
     }
     /// «الشيخ ياسر بن راشد الدوسري» → «ياسر بن راشد الدوسري» (the card says «مشايخ جدد» already)
     static func bare(_ n: String) -> String { n.replacingOccurrences(of: "^\\s*(الشيخ|القارئ|الإمام|فضيلة)\\s+", with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces) }
