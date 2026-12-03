@@ -8,17 +8,26 @@
   {
    "rakah": 1,
    "start": 817.19,
-   "end": 998.59,
-   "start_by": "whisper",
-   "end_by": "silence",
-   "len": 181.4,
+   "end": 977.21,
+   "start_by": "fixed",
+   "end_by": "words",
+   "len": 160.0,
    "surah": 4,
    "from": 80,
    "to": 84,
-   "matched": 16,
-   "head": "الله أكبر",
-   "tail": "ولك الحمد",
-   "at_in_video": 0.0
+   "matched": 16
+  },
+  {
+   "rakah": 2,
+   "start": 1040.3,
+   "end": 1148.43,
+   "start_by": "fixed",
+   "end_by": "words",
+   "len": 108.1,
+   "surah": 4,
+   "from": 85,
+   "to": 87,
+   "matched": 6
   }
  ],
  "fatiha_at": [
@@ -31,5 +40,6 @@
  "video": {
   "file": "prayer.mp4",
   "len": 181.4
- }
+ },
+ "fixed": "3 Dec: cut again by the words (the ruku' found by the pause before «سمع الله لمن حمده»)"
 }
