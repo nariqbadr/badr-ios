@@ -10,12 +10,17 @@ P = {
  'both2': "Elegant split panorama of the two Holy Mosques at dusk: the right side shows the Kaaba in Masjid al-Haram seen from a high gallery, glowing white marble, golden lights, distant crowds as soft texture only; the left side shows the Green Dome and minarets of Al-Masjid an-Nabawi in Madinah under a soft twilight sky with a few stars. Cinematic, serene, symmetric, rich emerald and gold tones; the bottom third fades to a dark green-black gradient for text.",
 }
 os.makedirs('out', exist_ok=True)
+# the image models this key can use (gpt-image-1 is gone): the newest gpt-image first, else dall-e-3
+ms = [m['id'] for m in json.load(urllib.request.urlopen(urllib.request.Request('https://api.openai.com/v1/models', headers={'Authorization': 'Bearer ' + KEY}), timeout=60))['data']]
+img = sorted([m for m in ms if 'image' in m and 'gpt' in m], reverse=True) + [m for m in ms if m.startswith('dall-e-3')]
+print('image models:', img)
+MODEL = img[0] if img else 'dall-e-3'
 for k, p in P.items():
-    body = json.dumps({'model': 'gpt-image-1', 'prompt': BASE + p, 'size': '1536x1024', 'quality': 'high', 'n': 1}).encode()
+    body = json.dumps({'model': MODEL, 'prompt': BASE + p, 'size': '1536x1024' if 'gpt' in MODEL else '1792x1024', 'quality': 'high' if 'gpt' in MODEL else 'hd', 'n': 1, **({} if 'gpt' in MODEL else {'response_format': 'b64_json'})}).encode()
     req = urllib.request.Request('https://api.openai.com/v1/images/generations', data=body, headers={'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json'})
     try:
         r = json.load(urllib.request.urlopen(req, timeout=300))
-        open(f'out/{k}.png', 'wb').write(base64.b64decode(r['data'][0]['b64_json'])); print('ok', k)
+        open(f'out/{k}.png', 'wb').write(base64.b64decode(r['data'][0]['b64_json'])); print('ok', k, MODEL)
     except urllib.error.HTTPError as e:
         print('ERR', k, e.code, e.read().decode()[:400])
     except Exception as e:
