@@ -161,42 +161,42 @@ struct MushafView: View {
     private var content: some View {
         let fg = MushafData.firstG(page), fs = MushafData.sa(fg).0
         return VStack(spacing: 0) {
+            // 2.10.195: more room for the page — one small bar (search, the surah and page in the middle, full screen, «⋯» for the
+            // rest) and one slim row (the reciter, the tajweed switch, listen); the wide search field and the size row are gone
             HStack(spacing: 6) {
+                Chip(text: nil, icon: "search") { search = true }.accessibilityLabel(tr("ابحث عن سورة أو آية وانتقل إليها"))
                 Button { jump = true } label: {
-                    HStack(spacing: 0) {
-                        Text(tr("سورة {0}", Quran.surahs[fs - 1])).font(F.plex(14, .semibold)).foregroundStyle(c.text).lineLimit(1)
-                        Text(tr(" · ص {0} · ج {1}", page.ar, MushafData.juzOf(fg).ar)).font(F.plex(12.5, .medium)).foregroundStyle(c.muted).lineLimit(1)
-                        Spacer(); SiteIcon(name: "chev-d", size: 20, color: c.gold)
-                    }.padding(.horizontal, 14).padding(.vertical, 9).background(Capsule().fill(c.surface.opacity(0.6))).overlay(Capsule().stroke(c.line))
+                    VStack(spacing: 0) {
+                        HStack(spacing: 3) {
+                            Text(tr("سورة {0}", Quran.surahs[fs - 1])).font(F.plex(15, .semibold)).foregroundStyle(c.text).lineLimit(1).minimumScaleFactor(0.8)
+                            SiteIcon(name: "chev-d", size: 15, color: c.gold)
+                        }
+                        Text(tr("صفحة {0} · الجزء {1}", page.ar, MushafData.juzOf(fg).ar)).font(F.plex(11.5)).foregroundStyle(c.muted).lineLimit(1)
+                    }.frame(maxWidth: .infinity).contentShape(Rectangle())
                 }.buttonStyle(.plain)
-                Chip(text: nil, icon: ma.current > 0 && ayah.playing ? "pause" : "play", on: ma.current > 0) {
-                    if ma.current > 0 { if ayah.playing { ma.stop() } else { ma.play(ma.current, rv) } } else { player.pause(); ma.play(MushafData.firstG(page), rv) }
-                }
-                Chip(text: nil, icon: "bookmark", on: marks.contains(page)) {
-                    if let i = marks.firstIndex(of: page) { marks.remove(at: i); ui.say(tr("أُزيلت العلامة")) } else { marks.append(page); ui.say(tr("حُفظت علامة على هذه الصفحة")) }
-                    UserDefaults.standard.set(marks.sorted().map(String.init).joined(separator: ","), forKey: "mushafMarks")
-                }
-                Chip(text: nil, icon: "scroll") { tafsir = true }
                 Chip(text: nil, icon: "expand") { full = true }.accessibilityLabel(tr("ملء الشاشة"))
-            }.padding(.horizontal, 12).padding(.vertical, 6)
-            // the search, wide: a surah or an ayah, and the mushaf turns to it
-            Button { search = true } label: {
-                HStack(spacing: 10) {
-                    SiteIcon(name: "search", size: 20, color: c.gold)
-                    Text(tr("ابحث عن سورة أو آية وانتقل إليها")).font(F.plex(14.5)).foregroundStyle(c.muted).lineLimit(1)
-                    Spacer(minLength: 0)
-                }.padding(.horizontal, 14).frame(height: 48).frame(maxWidth: .infinity)
-                .background(RoundedRectangle(cornerRadius: 16).fill(c.surface.opacity(0.7))).overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(c.gold.opacity(0.3)))
-                .contentShape(Rectangle())
-            }.buttonStyle(Press(scale: 0.98)).padding(.horizontal, 12).padding(.vertical, 4)
-            // the reciter, always in sight
-            HStack {
+                Menu {
+                    Button { toggleMark() } label: { Label(marks.contains(page) ? tr("إزالة العلامة") : tr("علامة على هذه الصفحة"), systemImage: marks.contains(page) ? "bookmark.slash" : "bookmark") }
+                    Button { tafsir = true } label: { Label(tr("تفسير الصفحة"), systemImage: "text.book.closed") }
+                    Button { size = Zoom.up(size) } label: { Label(tr("تكبير الخط"), systemImage: "plus.magnifyingglass") }.disabled(size >= Zoom.max)
+                    Button { size = Zoom.down(size) } label: { Label(tr("تصغير الخط"), systemImage: "minus.magnifyingglass") }.disabled(size <= 1)
+                } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(c.gold)
+                        .frame(width: 38, height: 38).background(Capsule().fill(c.bg2.opacity(0.5))).overlay(Capsule().stroke(c.line))
+                }.accessibilityLabel(tr("المزيد"))
+            }.padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 2)
+            HStack(spacing: 6) {
                 let (rs, ra) = ma.current > 0 ? MushafData.sa(ma.current) : (fs, 1)
-                ReciterButton(opts: ayah.options(rs, ra).map { RecChoice(value: $0.value, label: $0.label, img: repo.recImg($0.value, $0.label)) }, value: rv, label: tr("بصوت"), title: tr("القارئ في المصحف")) { v in
+                ReciterButton(opts: ayah.options(rs, ra).map { RecChoice(value: $0.value, label: $0.label, img: repo.recImg($0.value, $0.label)) }, value: rv, label: nil, title: tr("القارئ في المصحف")) { v in
                     store.ayahReciter = v; if ma.current > 0 { ma.play(ma.current, v) }
                 }
-                Spacer()
+                Spacer(minLength: 4)
                 TajweedToggle(on: $tajweed)
+                Button {
+                    if ma.current > 0 { if ayah.playing { ma.stop() } else { ma.play(ma.current, rv) } } else { player.pause(); ma.play(MushafData.firstG(page), rv) }
+                } label: {
+                    Ico(name: ma.current > 0 && ayah.playing ? "pause" : "play", size: 17, color: c.onGold).frame(width: 36, height: 36).background(Circle().fill(c.goldBrush))
+                }.buttonStyle(Press()).accessibilityLabel(tr(ma.current > 0 && ayah.playing ? "إيقاف" : "استمع للصفحة"))
             }.padding(.horizontal, 12).padding(.vertical, 2)
             if ma.current > 0 {
                 let (ps, pa) = MushafData.sa(ma.current)
@@ -221,12 +221,7 @@ struct MushafView: View {
             .environment(\.layoutDirection, .leftToRight)
             .modifier(PinchSize(size: $size))
             // what each colour means, always in sight under the page while the colours are on
-            if tajweed { TajweedLegend().padding(.horizontal, 14).padding(.top, 2) }
-            HStack(spacing: 4) {
-                Button(tr("أ−")) { size = Zoom.down(size) }.disabled(size <= 1).foregroundStyle(c.gold).frame(width: 44, height: 32)
-                Text(tr("حجم الخط")).font(F.plex(11)).foregroundStyle(c.faint)
-                Button(tr("أ+")) { size = Zoom.up(size) }.disabled(size >= Zoom.max).foregroundStyle(c.gold).frame(width: 44, height: 32)
-            }.font(F.plex(15, .bold)).padding(.vertical, 2)
+            if tajweed { TajweedLegend().padding(.top, 1).padding(.bottom, 3) }
         }
         .bzSheet(item: Binding(get: { menu.map(IntBox.init(v:)) }, set: { menu = $0?.v })) { b in
             AyahMenu(g: b.v, page: page, seekMs: player.playing && ma.current == 0 ? trackStart(b.v) : nil,
@@ -239,7 +234,9 @@ struct MushafView: View {
             MushafFull(page: $page, size: $size, tajweed: tajweed, hi: ma.current > 0 ? ma.current : followG,
                        playing: ma.current > 0 && ayah.playing,
                        onPlay: { if ma.current > 0 { if ayah.playing { ma.stop() } else { ma.play(ma.current, rv) } } else { player.pause(); ma.play(MushafData.firstG(page), rv) } },
-                       onClose: { full = false })
+                       onClose: { full = false },
+                       onAyahPlay: { g in player.pause(); ma.play(g, rv) },
+                       onMark: { p in if !marks.contains(p) { marks.append(p) }; UserDefaults.standard.set(marks.sorted().map(String.init).joined(separator: ","), forKey: "mushafMarks"); ui.say(tr("حُفظت علامة على هذه الصفحة")) })
                 .environment(\.pal, c)
         }
         .bzSheet(isPresented: $jump) { MushafJump(page: page) { p in jump = false; page = p }.presentationDetents([.large]) }
@@ -247,6 +244,10 @@ struct MushafView: View {
         .bzSheet(isPresented: $search) { MushafSearch { p, g in search = false; page = p; if g > 0 { followG = g } }.presentationDetents([.large]) }
     }
 
+    private func toggleMark() {
+        if let i = marks.firstIndex(of: page) { marks.remove(at: i); ui.say(tr("أُزيلت العلامة")) } else { marks.append(page); ui.say(tr("حُفظت علامة على هذه الصفحة")) }
+        UserDefaults.standard.set(marks.sorted().map(String.init).joined(separator: ","), forKey: "mushafMarks")
+    }
     /// the ayah timings of the recitation playing now (its own, or the whole-Quran reciter's)
     private func loadTimes() async {
         line = []; lineId = ""
@@ -448,8 +449,12 @@ struct MushafFull: View {
     @Binding var size: Double
     let tajweed: Bool, hi: Int, playing: Bool
     let onPlay: () -> Void, onClose: () -> Void
+    /// a tapped ayah: listen from it, and a bookmark on its page (the same menu as on the page outside full screen)
+    var onAyahPlay: (Int) -> Void = { _ in }
+    var onMark: (Int) -> Void = { _ in }
     @Environment(\.pal) private var c
     @State private var chrome = true
+    @State private var menu: Int?
     @State private var hide: Task<Void, Never>?
     var body: some View {
         let fg = MushafData.firstG(page), fs = MushafData.sa(fg).0
@@ -458,8 +463,8 @@ struct MushafFull: View {
             (c.dark ? c.surface : Color(hex: 0xFFFFFCF4)).ignoresSafeArea()
             TabView(selection: $page) {
                 ForEach((1...604).reversed(), id: \.self) { p in
-                    MushafPage(pg: p, size: size, hi: hi, tajweed: tajweed, bare: true,
-                               onFlip: { d in withAnimation { page = max(1, min(604, page + d)) } }) { _ in }
+                    MushafPage(pg: p, size: size, hi: menu ?? hi, tajweed: tajweed, bare: true,
+                               onFlip: { d in withAnimation { page = max(1, min(604, page + d)) } }) { g in hide?.cancel(); menu = g }
                         .tag(p)
                         .environment(\.layoutDirection, .rightToLeft)
                 }
@@ -503,7 +508,15 @@ struct MushafFull: View {
         }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
-        .onAppear { keep() }
+        .bzSheet(item: Binding(get: { menu.map(IntBox.init(v:)) }, set: { menu = $0?.v })) { b in
+            AyahMenu(g: b.v, page: page, seekMs: nil, onPlay: { menu = nil; onAyahPlay(b.v) }, onTrack: { _ in menu = nil }, onMark: { p in onMark(p); menu = nil })
+                .presentationDetents([.medium, .large]).environment(\.pal, c)
+        }
+        .onAppear {
+            keep()
+            // the simulator's picture of a tap on an ayah in full screen (BZ_MFMENU=global ayah number): its menu opens
+            if let v = ProcessInfo.processInfo.environment["BZ_MFMENU"], let g = Int(v) { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { menu = g } }
+        }
         .onDisappear { hide?.cancel() }
     }
     private func toggle() { withAnimation(.easeInOut(duration: 0.2)) { chrome.toggle() }; if chrome { keep() } }
@@ -536,28 +549,38 @@ struct MushafPage: View {
         let lines = MushafData.pages[pg - 1]
         let fg = MushafData.firstG(pg), fs = MushafData.sa(fg).0
         let open = pg <= 2
-        VStack(spacing: 0) {
-            HStack {
-                Text(Wird.surahName(Quran.surahs[fs - 1])).font(.custom("ArefRuqaa-Bold", size: 14)).foregroundStyle(c.gold)
-                Spacer()
-                Text(tr("الجزء {0} · الحزب {1}", MushafData.juzOf(fg).ar, MushafData.hizbOf(fg).ar)).font(F.plex(11)).foregroundStyle(c.gold.opacity(0.78))
-            }.padding(.bottom, 4)
-            GeometryReader { geo in
-                let widths = lines.map { l -> CGFloat in if case .words(let s) = l { return MushafPage.width(s) } else { return 0 } }
-                let widest = max(1, widths.max() ?? 1)
-                let byW = 100 * (geo.size.width * 0.97) / widest
-                let rowH = open ? geo.size.height / 9 : geo.size.height / 15
-                let font = min(byW, rowH / 1.75) * size
-                if size > 1.01 {
-                    // magnified: the page's words laid again in lines that fit the bigger letters, every line edge to edge
-                    // (letters stretched a little), the page scrolls up and down only — nothing is cut off at the sides
-                    flowed(lines, font, geo.size.width)
-                } else {
-                    printed(lines, widths, widest, font, open, geo.size.width)
+        // 2.10.195: the header and the page number in the mushaf's own letters at a modest size, as in a printed mushaf (they were
+        // gold Ruqaa and the UI font); the number has its own room under the last line (it was drawn over «وَلَا ٱلضَّآلِّينَ»)
+        GeometryReader { outer in
+            let widths0 = lines.map { l -> CGFloat in if case .words(let s) = l { return MushafPage.width(s) } else { return 0 } }
+            let base = min(100 * ((outer.size.width - 60) * 0.97) / max(1, widths0.max() ?? 1), max(8, outer.size.height - 64) / (open ? 17.5 : 28))
+            VStack(spacing: 0) {
+                HStack {
+                    Text(Wird.surahName(Quran.surahs[fs - 1])).font(.custom(MushafData.font, size: base * 0.58)).foregroundStyle(c.gold).lineLimit(1)
+                    Spacer()
+                    Text(tr("الجزء {0} · الحزب {1}", MushafData.juzOf(fg).ar, MushafData.hizbOf(fg).ar)).font(.custom(MushafData.font, size: base * 0.58)).foregroundStyle(c.gold.opacity(0.8)).lineLimit(1)
+                }.padding(.bottom, 2)
+                GeometryReader { geo in
+                    let widths = widths0
+                    let widest = max(1, widths.max() ?? 1)
+                    let byW = 100 * (geo.size.width * 0.97) / widest
+                    // the first two pages: as many rows as they have lines (with the gaps between them), so the last never runs past the page
+                    let n = CGFloat(max(1, lines.count))
+                    let byH = open ? (geo.size.height - 10 * (n - 1) - 6) / (n * 1.78) : geo.size.height / 15 / 1.75
+                    let font = min(byW, byH) * size
+                    if size > 1.01 {
+                        // magnified: the page's words laid again in lines that fit the bigger letters, every line edge to edge
+                        // (letters stretched a little), the page scrolls up and down only — nothing is cut off at the sides
+                        flowed(lines, font, geo.size.width)
+                    } else {
+                        printed(lines, widths, widest, font, open, geo.size.width)
+                    }
                 }
+                .clipped(antialiased: false)
+                Text(pg.ar).font(.custom(MushafData.font, size: base * 0.55)).foregroundStyle(c.gold).lineLimit(1)
+                    .padding(.horizontal, base * 0.5).padding(.vertical, 0)
+                    .overlay(RoundedRectangle(cornerRadius: 2).stroke(c.gold.opacity(0.45), lineWidth: 0.75)).padding(.top, base * 0.3)
             }
-            Text(pg.ar).font(F.plex(12.5, .medium)).foregroundStyle(c.gold).padding(.horizontal, 14).padding(.vertical, 2)
-                .overlay(RoundedRectangle(cornerRadius: 2).stroke(c.gold.opacity(0.55), lineWidth: 1)).padding(.top, 6)
         }
         // inside the gold frame: room for its lines and the stars at its corners
         .padding(.horizontal, 30).padding(.top, 30).padding(.bottom, 22)
@@ -714,15 +737,16 @@ struct MushafPage: View {
             .overlay { if coloured { TajweedLabel(text: t.w, runs: t.runs, size: font, base: UIColor(c.text), dark: c.dark).allowsHitTesting(false) } }
             .anchorPreference(key: HiWords.self, value: .bounds) { t.g == hi && hi > 0 ? [$0] : [] }
             .animation(.easeOut(duration: 0.35), value: t.g == hi)
-            .contentShape(Rectangle()).onTapGesture { onAyah(t.g) }.allowsHitTesting(!bare)
+            .contentShape(Rectangle()).onTapGesture { onAyah(t.g) }   // 2.10.195: in full screen too (the menu opens over the pages)
     }
     /// the ayah being read: one gold band under its words on each line, reaching over the gaps between them
     private func hiBand(_ a: [Anchor<CGRect>], _ font: CGFloat) -> some View {
         GeometryReader { p in
             let rows = HiWords.rows(a.map { p[$0] }, font * 0.5)
             ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
-                RoundedRectangle(cornerRadius: font * 0.32).fill(c.gold.opacity(0.22))
-                    .frame(width: r.width + font * 0.44, height: r.height + font * 0.1).position(x: r.midX, y: r.midY)
+                // 2.10.195: a soft wash hugging the words (it was a heavy box over the whole line height)
+                RoundedRectangle(cornerRadius: font * 0.3).fill(c.gold.opacity(0.14))
+                    .frame(width: r.width + font * 0.3, height: r.height * 0.8).position(x: r.midX, y: r.midY + r.height * 0.04)
             }
         }
         // the words' places are measured from the left; in a right-to-left page .position counts from the right, so the band
@@ -730,12 +754,13 @@ struct MushafPage: View {
         .environment(\.layoutDirection, .leftToRight)
         .animation(.easeOut(duration: 0.3), value: a.count)
     }
-    /// the surah's name in gold Ruqaa between two gold lines that end in small diamonds (as on the website)
+    /// the surah's name in the mushaf's letters between two gold lines that end in small diamonds (as on the website)
     private func title(_ s: Int, _ font: CGFloat) -> some View {
         HStack(spacing: 6) {
             LinearGradient(colors: [c.gold, .clear], startPoint: .leading, endPoint: .trailing).frame(height: 1)
             Diamond().fill(c.gold).frame(width: 6, height: 6)
-            Text(tr("سورة {0}", Quran.surahs[s - 1])).font(.custom("ArefRuqaa-Bold", size: font * 0.98)).foregroundStyle(MushafLook.gilt(c)).lineLimit(1).fixedSize()
+            // 2.10.195: in the mushaf's own letters, about the ayat's size, muted gold (it was large gold Ruqaa)
+            Text(tr("سورة {0}", Quran.surahs[s - 1])).font(.custom(MushafData.font, size: font * CGFloat(size > 1.01 ? min(1, 1.4 / size) : 1))).foregroundStyle(c.gold).lineLimit(1).fixedSize()
                 .padding(.horizontal, 3)
             Diamond().fill(c.gold).frame(width: 6, height: 6)
             LinearGradient(colors: [.clear, c.gold], startPoint: .leading, endPoint: .trailing).frame(height: 1)

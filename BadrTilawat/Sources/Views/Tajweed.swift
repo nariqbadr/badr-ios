@@ -92,7 +92,7 @@ struct TajweedToggle: View {
                 }
                 .environment(\.layoutDirection, .leftToRight)
             }
-            .padding(.horizontal, 12).padding(.vertical, 9)
+            .padding(.horizontal, 11).padding(.vertical, 7)
             .background(Capsule().fill(c.surface.opacity(0.6))).overlay(Capsule().stroke(on ? c.gold.opacity(0.55) : c.line))
             .contentShape(Capsule())
         }
@@ -101,20 +101,26 @@ struct TajweedToggle: View {
     }
 }
 
-/// What each colour means: the seven rules under the page, a dot in its colour and its name, in centred rows.
+/// What each colour means: one small line under the page (short names; it slides sideways when the screen is narrow), so the
+/// page keeps its room (2.10.195: it was two centred rows of the full names)
 struct TajweedLegend: View {
     @Environment(\.pal) private var c
+    static let short: [String: String] = ["m6": "لازم ٦", "m45": "واجب ٤-٥", "m246": "جائز ٢-٤-٦", "m2": "حركتان", "gh": "غنة", "sl": "لا تُنطق", "qq": "قلقلة"]
     var body: some View {
-        CenteredFlow(spacing: 14, rowSpacing: 4) {
-            ForEach(Tajweed.order, id: \.self) { k in
-                HStack(spacing: 5) {
-                    Circle().fill(Tajweed.color(k, dark: c.dark)).frame(width: 8, height: 8)
-                    Text(tr(Tajweed.labels[k] ?? "")).font(F.plex(11)).foregroundStyle(c.muted).lineLimit(1).fixedSize()
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 11) {
+                ForEach(Tajweed.order, id: \.self) { k in
+                    HStack(spacing: 4) {
+                        Circle().fill(Tajweed.color(k, dark: c.dark)).frame(width: 6.5, height: 6.5)
+                        Text(tr(TajweedLegend.short[k] ?? "")).font(F.plex(10.5)).foregroundStyle(c.muted).lineLimit(1).fixedSize()
+                    }
+                    .accessibilityElement(children: .ignore).accessibilityLabel(tr(Tajweed.labels[k] ?? ""))
                 }
             }
+            .padding(.horizontal, 14)
+            .frame(minWidth: UIScreen.main.bounds.width)
         }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
+        .environment(\.layoutDirection, L.dir)
     }
 }
 

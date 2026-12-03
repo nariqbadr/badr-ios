@@ -96,7 +96,15 @@ jobs:
               xcrun simctl io "$UDID" swipe 200 700 200 150 >/dev/null 2>&1 || true; sleep 2
               T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 900 -s format jpeg -s formatOptions 70 /tmp/p.png --out "shots/PR-$th-b.jpg" >/dev/null 2>&1 || true; done
             # 2.10.193: tajweed words coloured on a mark alone (مَٰلِكِ، ٱلصِّرَٰطَ، يَٰٓأَيُّهَا) whole — pages 1, 2, 3, 426, sizes 1 and 2, dark and light
-            for pg in 1 2 3 426; do for sz in 1 2; do for th in dark default; do
+            # 2.10.195: the new mushaf screen — the header, the surah title and the page number in the mushaf's letters (the number
+            # never over the last line), the soft highlight (BZ_HI), a tap on an ayah in full screen opening its menu (BZ_MFMENU)
+            HI() { SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="tajweed=true,theme=$3" SIMCTL_CHILD_BZ_HI=$1 SIMCTL_CHILD_BZ_ROUTE=mushaf T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+              sleep 22; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 1400 -s format jpeg -s formatOptions 85 /tmp/p.png --out "shots/HI-$2-$3.jpg" >/dev/null 2>&1 || true; }
+            HI 1:6:1 p1-last default; HI 2:4:1 p2 dark; HI 426:3:1 p426 default; HI 604:2:1 p604 dark; HI 1:6:2 p1-zoom default
+            for x in "1:1:default:7" "426:1:dark:3598"; do IFS=: read pg sz th g <<< "$x"
+              SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="tajweed=true,theme=$th" SIMCTL_CHILD_BZ_MFULL=$pg:$sz SIMCTL_CHILD_BZ_MFMENU=$g SIMCTL_CHILD_BZ_ROUTE=mushaf T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+              sleep 30; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 1100 -s format jpeg -s formatOptions 80 /tmp/p.png --out "shots/FM-p$pg-$th.jpg" >/dev/null 2>&1 || true; done
+            for pg in 1 2 3 50 106 293 426 600 604; do for sz in 1 2; do for th in dark default; do
               SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="mushafPage=$pg,tajweed=true,mushafSize=$sz,theme=$th" SIMCTL_CHILD_BZ_ROUTE=mushaf T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
               sleep 20; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 1400 -s format jpeg -s formatOptions 85 /tmp/p.png --out "shots/TJ-p$pg-s$sz-$th.jpg" >/dev/null 2>&1 || true
             done; done; done
