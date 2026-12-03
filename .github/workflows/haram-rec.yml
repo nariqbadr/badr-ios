@@ -10,7 +10,7 @@ on:
       mosque: { description: 'mk = Makkah, md = Madinah, auto = as the schedule (the clock)', type: choice, options: [mk, md, auto], default: mk }
       prayer: { description: 'the prayer', type: choice, options: [fajr, maghrib, isha], default: maghrib }
       now: { description: 'start recording now (not 3 min before the adhan)', type: boolean, default: false }
-permissions: { contents: write }
+permissions: { contents: write, actions: write }
 jobs:
   plan:
     if: github.event_name == 'workflow_dispatch' || vars.REC_ENABLED == '1'
@@ -19,6 +19,13 @@ jobs:
     outputs:
       list: ${{ steps.p.outputs.list }}
     steps:
+      - name: keep the clock running (it starts the next prayers)
+        continue-on-error: true
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          r=repos/$GITHUB_REPOSITORY/actions/workflows/haram-clock.yml
+          n=$(( $(gh api "$r/runs?status=in_progress" -q .total_count) + $(gh api "$r/runs?status=queued" -q .total_count) ))
+          if [ "$n" = 0 ]; then gh api -X POST $r/dispatches -f ref=main && echo 'clock started'; else echo "clock running ($n)"; fi
       - uses: actions/checkout@v4
         with: { ref: haram-rec }
       - id: p

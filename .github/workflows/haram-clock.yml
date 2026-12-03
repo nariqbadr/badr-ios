@@ -1,7 +1,8 @@
 name: haram-clock
 # Waits for each loud prayer of the two Harams and starts haram-rec 12 minutes before its adhan (rec/clock.py on the
 # branch haram-rec). GitHub's schedule never started haram-rec, so this does not rely on it: each clock starts the next
-# before its 6 hours end. The schedule below only restarts a clock that stopped (it is replaced if one is running).
+# before its 6 hours end, and every haram-rec run starts one if none is running. The schedule below is one more way back
+# for a clock that stopped (a newer clock replaces a running one; it picks up the next prayer by itself).
 on:
   workflow_dispatch:
   schedule:
@@ -10,7 +11,6 @@ concurrency: { group: haram-clock, cancel-in-progress: true }
 permissions: { actions: write, contents: read }
 jobs:
   tick:
-    if: github.event_name == 'workflow_dispatch' || vars.REC_ENABLED == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
