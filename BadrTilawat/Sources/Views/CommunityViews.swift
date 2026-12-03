@@ -130,6 +130,8 @@ struct ComposeView: View {
     /// kept back for an insult: its notice (HeldSheet)
     @State private var held: HeldPost?
     @State private var heldBack = false
+    /// a thread's parts not sent when one was kept back (kept as a draft if the composer is left)
+    @State private var heldRest: [String] = []
     @State private var busy = false
     @State private var progress = ""
     @State private var err: String?
@@ -239,7 +241,7 @@ struct ComposeView: View {
             Button(tr("إلغاء"), role: .cancel) {}
         } message: { Text(tr("يُحفظ على هذا الجهاز وتجده في «المسودات» عند كتابة منشور جديد.")) }
         // «حسنًا» leaves the composer; «اسحبه وعدّل الكلام» takes the post back and keeps its text here
-        .sheet(item: $held, onDismiss: { if !heldBack { decided = true; ui.leaveGuard = nil; if !ui.path.isEmpty { ui.path.removeLast() } }; heldBack = false }) { h in
+        .sheet(item: $held, onDismiss: { if !heldBack { keepHeldRest(); decided = true; ui.leaveGuard = nil; if !ui.path.isEmpty { ui.path.removeLast() } }; heldBack = false; heldRest = [] }) { h in
             HeldSheet(preview: h.preview) { held = nil } onEdit: {
                 Task { do { try await cm.withdraw(h.id); heldBack = true; decided = false; chainId = 0; chainDone = 0; held = nil; ui.say(tr("سُحب المنشور — عدّله وانشره من جديد")) } catch { ui.say(Community.msg(error)) } }
             }.presentationDetents([.medium, .large]).modifier(SheetSkin())
@@ -402,7 +404,7 @@ struct ComposeView: View {
                 var last = chainId
                 if last == 0 {
                     let r = try await cm.publish(text: text, media: media, embed: att, replyTo: reply, quoteOf: quote, poll: opts, hours: hours)
-                    if let h = r.held { held = h; busy = false; return }
+                    if let h = r.held { heldRest = rest; held = h; busy = false; return }
                     last = r.id; chainId = last; chainDone = 0
                 }
                 // a thread: each part a reply to the one before (the site allows a few posts a minute: a short wait when it asks)
@@ -413,7 +415,7 @@ struct ComposeView: View {
                         do { r = try await cm.publish(text: t, media: [], embed: "", replyTo: last, quoteOf: 0); break }
                         catch let e as CmError where e.code == "c_slow_down" && tries < 8 { tries += 1; try await Task.sleep(nanoseconds: 10_000_000_000) }
                     }
-                    if let h = r.held { held = h; busy = false; progress = ""; return }
+                    if let h = r.held { heldRest = Array(rest.dropFirst(k + 1)); held = h; busy = false; progress = ""; return }
                     last = r.id; chainId = last; chainDone = k + 1
                 }
                 finish(); ui.say(tr("نُشر ✓")); leave()
@@ -422,6 +424,12 @@ struct ComposeView: View {
             }
             busy = false; progress = ""
         }
+    }
+    /// the parts of a thread after one kept back: a draft of their own (as on the site)
+    private func keepHeldRest() {
+        guard let first = heldRest.first else { return }
+        Drafts.save(Draft(id: UUID().uuidString, text: first, parts: Array(heldRest.dropFirst()), poll: nil, hours: 24, media: [], embed: "", at: Date().timeIntervalSince1970))
+        ui.say(tr("حُفظ باقي السلسلة في المسودات"))
     }
     private func finish() {
         decided = true

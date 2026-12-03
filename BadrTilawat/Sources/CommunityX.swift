@@ -20,7 +20,17 @@ struct Poll: Hashable {
         let s = max(60, Double(endsAt) - Date().timeIntervalSince1970)
         let f = DateComponentsFormatter(); var cal = Calendar(identifier: .gregorian); cal.locale = L.locale; f.calendar = cal
         f.unitsStyle = .full; f.maximumUnitCount = 1; f.allowedUnits = s >= 86400 ? [.day] : s >= 3600 ? [.hour] : [.minute]
-        return tr("متبقٍ {0}", f.string(from: s) ?? "")
+        return tr("متبقٍ {0}", L.digits(f.string(from: s) ?? ""))
+    }
+    /// «N صوت» — in Arabic with its number's form (صوت واحد · صوتان · ٣ أصوات · ١١ صوتًا), as the site writes it
+    @MainActor var votesText: String {
+        guard L.ar else { return tr("{0} صوت", Community.num(total)) }
+        let n = total
+        if n == 1 { return "صوت واحد" }
+        if n == 2 { return "صوتان" }
+        if n >= 3 && n <= 10 { return "\(n.ar) أصوات" }
+        if n >= 1000 || n == 0 { return "\(Community.num(n)) صوت" }
+        return "\(n.ar) صوتًا"
     }
 }
 

@@ -379,7 +379,7 @@ struct PollView: View {
                         }.buttonStyle(Press()).disabled(busy)
                     }
                 }
-                Text(tr("{0} صوت", Community.num(q.total)) + " · " + q.left).font(F.plex(12.5)).foregroundStyle(c.muted)
+                Text(q.votesText + " · " + q.left).font(F.plex(12.5)).foregroundStyle(c.muted)
             }
             .padding(.top, 10)
             .onAppear { if reveal && !shown { withAnimation(.easeOut(duration: 0.35)) { shown = true } } }
