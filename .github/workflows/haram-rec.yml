@@ -70,10 +70,14 @@ jobs:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      - name: keep the sound (artifact, 14 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'rec-${{ matrix.item.mosque }}-${{ matrix.item.date }}-${{ matrix.item.prayer }}', path: 'out/audio.m4a', retention-days: 14, if-no-files-found: ignore }
       - name: keep the log (branch rec-log)
         if: always()
         run: |
-          K="$MOSQUE-$PDATE-$PRAYER"; mkdir -p /tmp/stage && cp out/report.json out/transcript.json out/publish.json out/*.png /tmp/stage/ 2>/dev/null || true
+          K="$MOSQUE-$PDATE-$PRAYER"; mkdir -p /tmp/stage && cp out/report.json out/transcript.json out/words.json out/publish.json out/*.png /tmp/stage/ 2>/dev/null || true
           mkdir -p /tmp/l && cd /tmp/l && git init -q && git config user.email rec@users.noreply.github.com && git config user.name haram-rec
           R="https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY.git"
           for i in 1 2 3 4 5; do
