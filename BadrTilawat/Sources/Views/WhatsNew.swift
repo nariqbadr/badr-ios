@@ -29,31 +29,42 @@ enum WhatsNew {
         return d.bool(forKey: "onboarded") && d.string(forKey: "wnInstall") != round
     }
     static func card(_ s: Site?, _ k: String) -> Bool { w(s)?["cards"][k].bool(true) ?? true }
+    /// the collections the dashboard picked (empty on «اختيار تلقائي»)
     static func collections(_ s: Site?) -> [TrackCollection] {
         guard let all = s?.collections else { return [] }
-        let picked = ["col1", "col2"].compactMap { k -> TrackCollection? in let id = w(s)?[k].str ?? ""; return id.isEmpty ? nil : all.first { $0.id == id } }
-        if !picked.isEmpty { return picked }
         var out: [TrackCollection] = []
-        if let a = all.last(where: { $0.name.contains("1425") || $0.name.contains("١٤٢٥") }) { out.append(a) }
-        if let b = all.last(where: { $0.name.contains("فجر") }), !out.contains(b) { out.append(b) }
+        for k in ["col1", "col2"] { let id = w(s)?[k].str ?? ""; if !id.isEmpty, let c = all.first(where: { $0.id == id }), !out.contains(c) { out.append(c) } }
         return out
     }
     /// a tile of «تلاوات جديدة»: its picture (from the site, or bundled with the app), its title, the reciter, and where it opens
     struct Tile: Identifiable { let id: String; let title, sub: String; let image: String?; let asset: String?; let go: () -> Void }
+    /// «اختيار تلقائي» (3 Dec: «خليه يتعرف تلقائي على التلاوات كمان» — it was «تلاوات ١٤٢٥ هـ» and «الفجريات» written in the app):
+    /// the recitations added last, one for each sheikh, three at most; one in a collection shows its collection. «صلوات الحرمين»
+    /// (recorded every day by itself) is left out. The same rule as the dashboard's and Android's.
+    static let autoMax = 3
     static func tiles(_ s: Site?) -> [Tile] {
-        var out = collections(s).map { col -> Tile in
-            let r = Repo.shared.reciter(col.reciterId)
-            return Tile(id: "c" + col.id, title: col.name, sub: bare(r?.shown ?? ""), image: col.cover.isEmpty ? r?.image : col.cover, asset: nil) { UIState.shared?.go(.collection(col.id)) }
+        let picked = collections(s)
+        if !picked.isEmpty { return picked.map(colTile) }
+        guard let d = Repo.shared.data else { return [] }
+        let cols = s?.collections ?? []
+        var out: [Tile] = []; var seen = Set<String>()
+        for t in d.recitations.filter({ $0.collection != "haramain" && !$0.reciterId.isEmpty }).sorted(by: { $0.stamp > $1.stamp }) {
+            if out.count >= autoMax { break }
+            if !seen.insert(t.reciterId).inserted { continue }
+            if !t.collection.isEmpty, let col = cols.first(where: { $0.id == t.collection }) { out.append(colTile(col)); continue }
+            let r = Repo.shared.reciter(t.reciterId)
+            let img = t.cover.isEmpty ? (r?.image ?? "") : t.cover
+            out.append(Tile(id: "t" + t.id, title: shortTitle(t), sub: bare(r?.shown ?? ""), image: img.isEmpty ? nil : img, asset: nil) {
+                if let r { UIState.shared?.go(.reciter(r.id)) }
+                if t.isVideo { UIState.shared?.openWatch(t.id) } else { AudioPlayer.shared.play(t, in: [t]) }
+            })
         }
-        let all = Repo.shared.data?.reciters ?? []
-        // «الفجريات» for Shuraim (unless a collection of them is already shown) and «تلاوات مختارة» for Bandar Baleela: their pages
-        if !out.contains(where: { $0.title.contains("فجر") }) {
-            let r = all.first { $0.name.contains("الشريم") }
-            out.append(Tile(id: "shuraim", title: tr("فجريات وتلاوات مختارة"), sub: bare(r?.shown ?? tr("سعود بن إبراهيم الشريم")), image: nil, asset: "WNShuraim") { UIState.shared?.go(r.map { .reciter($0.id) } ?? .recitations) })
-        }
-        let b = all.first { $0.name.contains("بليلة") }
-        out.append(Tile(id: "baleela", title: tr("تلاوات مختارة"), sub: bare(b?.shown ?? tr("بندر بن عبدالعزيز بليلة")), image: nil, asset: "WNBaleela") { UIState.shared?.go(b.map { .reciter($0.id) } ?? .recitations) })
         return out
+    }
+    private static func colTile(_ col: TrackCollection) -> Tile {
+        let r = Repo.shared.reciter(col.reciterId)
+        let img = col.cover.isEmpty ? (r?.image ?? "") : col.cover
+        return Tile(id: "c" + col.id, title: col.name, sub: bare(r?.shown ?? ""), image: img.isEmpty ? nil : img, asset: nil) { UIState.shared?.go(.collection(col.id)) }
     }
     static func reciters(_ s: Site?) -> [Reciter] {
         guard let all = Repo.shared.data?.reciters else { return [] }
