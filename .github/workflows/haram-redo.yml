@@ -9,6 +9,7 @@ on:
       prayer: { type: choice, options: [fajr, maghrib, isha], default: maghrib }
       date: { description: 'YYYY-MM-DD (Makkah)', required: true }
       yt_id: { description: 'its YouTube video, if it was uploaded already', required: false, default: '' }
+      again: { description: 'update it if it is published already (its video added, say)', type: boolean, default: false }
 permissions: { contents: write, actions: read }
 jobs:
   redo:
@@ -46,6 +47,7 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           YT_ID: ${{ inputs.yt_id }}
+          REPUBLISH: ${{ inputs.again && '1' || '' }}
       - name: keep the log (branch rec-log)
         if: always()
         run: |
