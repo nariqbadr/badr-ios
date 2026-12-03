@@ -15,7 +15,8 @@
    "surah": 3,
    "from": 130,
    "to": 141,
-   "matched": 17
+   "matched": 17,
+   "at_in_video": 0.0
   },
   {
    "rakah": 2,
@@ -27,7 +28,8 @@
    "surah": 3,
    "from": 142,
    "to": 145,
-   "matched": 9
+   "matched": 9,
+   "at_in_video": 283.3
   }
  ],
  "fatiha_at": [
@@ -39,7 +41,8 @@
  "iqama_after_adhan_min": 11.9,
  "video": {
   "file": "prayer.mp4",
-  "len": 476.7
+  "len": 434.1,
+  "from": "720p kept video"
  },
  "fixed": "3 Dec: cut again by the words (the ruku' found by the pause before «سمع الله لمن حمده»)"
 }
