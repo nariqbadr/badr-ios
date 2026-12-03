@@ -7,7 +7,7 @@ on:
     - cron: '*/15 * * * *'
   workflow_dispatch:
     inputs:
-      mosque: { description: 'mk = Makkah, md = Madinah', type: choice, options: [mk, md], default: mk }
+      mosque: { description: 'mk = Makkah, md = Madinah, auto = as the schedule (the clock)', type: choice, options: [mk, md, auto], default: mk }
       prayer: { description: 'the prayer', type: choice, options: [fajr, maghrib, isha], default: maghrib }
       now: { description: 'start recording now (not 3 min before the adhan)', type: boolean, default: false }
 permissions: { contents: write }
