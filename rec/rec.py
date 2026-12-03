@@ -111,6 +111,9 @@ def analyze(a):
         segl.append({'s': round(s.start, 2), 'e': round(s.end, 2), 't': s.text.strip()})
         for w in (s.words or []): words.append({'s': w.start, 'e': w.end, 'w': w.word.strip()})
     json.dump(segl, open(f'{OUT}/transcript.json', 'w'), ensure_ascii=False, indent=0)
+    json.dump([{'s': round(w['s'], 2), 'e': round(w['e'], 2), 'w': w['w']} for w in words], open(f'{OUT}/words.json', 'w'), ensure_ascii=False)
+    # the whole sound kept (an artifact of the run), so a cut can be checked and the analysis run again
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', f'{OUT}/all.ts', '-vn', '-ac', '1', '-c:a', 'aac', '-b:a', '48k', f'{OUT}/audio.m4a'])
     log(f'{len(segl)} segments')
     env = rms_env(pcm)
     thr = max(np.percentile(env, 30) * 3, 0.004)
@@ -125,19 +128,53 @@ def analyze(a):
             elif idx is not None and not voiced[i] and not voiced[max(0, i - 15):i].any(): break
         return (idx if idx is not None else int(t * 100)) / 100
 
-    # 1) the Fatiha of each loud rak'ah: «الحمد لله رب العالمين»
+    # 0) the iqama: «قد قامت الصلاة» — nothing before it is the prayer (the du'a before it ends «… يا رب العالمين», which was
+    # taken for a Fatiha on 3 Dec Fajr)
+    iq = next((s['s'] for s in segl if 'قامت' in norm(s['t']) and fuzz.partial_ratio('قد قامت الصلاه', ' '.join(norm(s['t']))) >= 85), None)
+    after = (iq or 0) + 5
+    nw = [(w['s'], (norm(w['w']) or [''])[0]) for w in words]
+    # 1) the Fatiha of each loud rak'ah: the words «الحمد لله … العالمين» (the word's own time: a segment's start can be
+    # far before it when whisper joins a silence to it), never «ربنا لك الحمد» / «ولك الحمد»; Fajr, Maghrib and Isha
+    # have two loud rak'ahs
+    LOUD = {'fajr': 2, 'maghrib': 2, 'isha': 2}.get(a.prayer, 2)
     fat = []
-    for i, s in enumerate(segl):
-        w = ' '.join(norm(s['t']))
-        if fuzz.partial_ratio('الحمد لله رب العالمين', w) >= 80 and (not fat or s['s'] - fat[-1] > 60): fat.append(s['s'])
+    for i, (t, w) in enumerate(nw):
+        if t < after or w != 'الحمد' or (i > 0 and nw[i - 1][1] in ('لك', 'ولك')): continue
+        nxt3 = ' '.join(x[1] for x in nw[i + 1:i + 6])
+        if not (nxt3.startswith('لله') and fuzz.partial_ratio('لله رب العالمين', nxt3) >= 75): continue
+        if fat and t - fat[-1] <= 60: continue
+        fat.append(round(t, 2))
+        if len(fat) >= LOUD: break
+    if not fat:
+        for s in segl:
+            w = ' '.join(norm(s['t']))
+            if s['s'] >= after and 'الحمد' in w and fuzz.partial_ratio('الحمد لله رب العالمين', w) >= 80 and (not fat or s['s'] - fat[-1] > 60): fat.append(s['s'])
+        fat = fat[:LOUD]
     log('fatiha at', fat)
+
+    def gap_before(t, min_len=3.0, max_back=45.0):
+        """going back from t: the first silence of at least min_len s (blips under 0.15 s inside it let pass); where it starts"""
+        i = int(t * 100); lo = max(0, int((t - max_back) * 100))
+        while i > lo:
+            while i > lo and voiced[i]: i -= 1
+            j = i
+            while j > lo:
+                if not voiced[j]: j -= 1; continue
+                k = j
+                while k > lo and voiced[k]: k -= 1
+                if j - k < 15: j = k; continue
+                break
+            if (i - j) / 100 >= min_len: return (j + 1) / 100
+            i = j
+        return None
     # takbir candidates: segments that are only «الله أكبر», plus short voiced bursts (≤3 s) followed by ≥4 s silence
     tak = [s for s in segl if is_takbir(s['t'])]
     rakahs = []
     for k, f0 in enumerate(fat):
         nxt = fat[k + 1] if k + 1 < len(fat) else dur
         # start: the takbir just before this Fatiha (≤ 60 s before: the opening du'a is silent)
-        before = [t for t in tak if f0 - 60 <= t['s'] < f0] if k == 0 else []
+        # (not the takbirs ending the iqama itself)
+        before = [t for t in tak if f0 - 60 <= t['s'] < f0 and (iq is None or t['s'] > iq + 18)] if k == 0 else []
         start = onset_near(before[-1]['s']) if before else None
         how_s = 'whisper' if before else 'energy'
         if start is None and k > 0:
@@ -164,8 +201,17 @@ def analyze(a):
         # the Haram is silent) after the Fatiha and the surah; the sound just before it is the takbir, so the rak'ah ends
         # where that silence starts. (2 Dec Maghrib: «سمع الله لمن حمده» came out garbled and the old fallback cut 35 s
         # late in the 1st rak'ah, and ran to the end of the recording in the 2nd.)
-        end = None; how_e = 'silence'
-        i = int((f0 + 25) * 100); stop = min(len(voiced) - 1, int(nxt * 100))
+        end = None; how_e = 'sami'
+        # the rising from the ruku': «سمع الله لمن حمده» (its first word's time); the rak'ah ends where the silence of the
+        # ruku' before it starts (the takbir of the ruku' just said). The silence after «آمين» (the imam waits for the people)
+        # is not the ruku' (3 Dec Fajr was cut there, 40 s in)
+        sami = next((t for k2, (t, w) in enumerate(nw) if f0 + 20 < t < nxt and w in ('سمع', 'سميع', 'سمعا') and ' '.join(x[1] for x in nw[k2 + 1:k2 + 3]).startswith('الله')), None)
+        if sami is not None:
+            g = gap_before(sami, 3.0, 45.0)
+            if g is not None and g > f0 + 20: end = g + 0.25
+        how_e = 'sami' if end is not None else 'silence'
+        i = int((f0 + 60) * 100); stop = min(len(voiced) - 1, int((sami if sami else nxt) * 100))
+        if end is not None: i = stop
         while i < stop:
             if not voiced[i]:
                 j = i
@@ -174,7 +220,7 @@ def analyze(a):
                     end = i / 100 + 0.25; break
                 i = j
             i += 1
-        if end is None:
+        if end is None and sami is None:
             sseg = next((x for x in segl if f0 + 20 < x['e'] and x['s'] < nxt and fuzz.partial_ratio('سمع الله لمن حمده', ' '.join(norm(x['t']))) >= 70), None)
             if sseg:
                 i = int(sseg['s'] * 100)
@@ -185,8 +231,6 @@ def analyze(a):
         if end is None: continue
         start = max(0, start - 0.25)   # a breath before the takbir
         rakahs.append({'rakah': k + 1, 'start': round(start, 2), 'end': round(end, 2), 'start_by': how_s, 'end_by': how_e, 'len': round(end - start, 1)})
-    # 2) iqama: «قد قامت الصلاة»
-    iq = next((s['s'] for s in segl if 'قامت' in norm(s['t']) and fuzz.partial_ratio('قد قامت الصلاه', ' '.join(norm(s['t']))) >= 85), None)
     # 3) the ayahs of each rak'ah: best match in the Quran text, word windows
     quran = json.loads(get('https://api.alquran.cloud/v1/quran/quran-simple-clean', 60))['data']['surahs']
     ayat = [(s['number'], a['numberInSurah'], ' '.join(norm(a['text']))) for s in quran for a in s['ayahs']]
