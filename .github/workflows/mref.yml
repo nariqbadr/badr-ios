@@ -1,0 +1,19 @@
+name: mushaf-ref
+on: { push: { branches: [mushaf-ref] } }
+permissions: { contents: write }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: fetch pages
+        timeout-minutes: 30
+        run: |
+          mkdir -p out && cd out
+          seq 1 604 | xargs -P 12 -I{} sh -c 'curl -sfL --retry 4 -o {}.jpg https://www.islamicbook.ws/2/{}.jpg || echo miss {}'
+          ls | wc -l; du -sh .
+          file 1.jpg 548.jpg
+      - name: publish
+        if: always()
+        run: |
+          cd out && git init -q && git checkout -q -b mushaf-ref-out && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "mushaf ref" --allow-empty && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" mushaf-ref-out
