@@ -1,0 +1,57 @@
+name: haram-redo
+# Publish a prayer that was recorded and cut but held back (the guard): its kept 720p video (artifact of the run) and its
+# report (branch rec-log) are cut again (rec/redo.py) and published as the run would have (rec/publish.py).
+on:
+  workflow_dispatch:
+    inputs:
+      run_id: { description: 'the haram-rec run that recorded it', required: true }
+      mosque: { description: 'mk / md', type: choice, options: [mk, md] }
+      prayer: { type: choice, options: [fajr, maghrib, isha], default: maghrib }
+      date: { description: 'YYYY-MM-DD (Makkah)', required: true }
+permissions: { contents: write, actions: read }
+jobs:
+  redo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MOSQUE: ${{ inputs.mosque }}
+      PRAYER: ${{ inputs.prayer }}
+      PDATE: ${{ inputs.date }}
+      GITHUB_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ github.token }}
+      SITE_URL: ${{ vars.SITE_URL || 'https://bawazirquran.com' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: haram-rec }
+      - name: tools
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null
+          pip install -q internetarchive
+      - name: the kept video and the report
+        run: |
+          mkdir -p out
+          gh run download "${{ inputs.run_id }}" -R "$GITHUB_REPOSITORY" -n "video-$MOSQUE-$PDATE-$PRAYER" -D out
+          git fetch -q origin rec-log && git show "FETCH_HEAD:$MOSQUE-$PDATE-$PRAYER/report.json" > out/report.json
+          ls -la out
+      - name: cut again
+        run: python3 rec/redo.py
+      - name: publish
+        run: python3 rec/publish.py
+        env:
+          BZ_REC_KEY: ${{ secrets.BZ_REC_KEY }}
+          IA_ACCESS_KEY: ${{ secrets.IA_ACCESS_KEY }}
+          IA_SECRET_KEY: ${{ secrets.IA_SECRET_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      - name: keep the log (branch rec-log)
+        if: always()
+        run: |
+          K="$MOSQUE-$PDATE-$PRAYER"; mkdir -p /tmp/stage && cp out/report.json out/publish.json /tmp/stage/ 2>/dev/null || true
+          mkdir -p /tmp/l && cd /tmp/l && git init -q && git config user.email rec@users.noreply.github.com && git config user.name haram-rec
+          R="https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+          for i in 1 2 3 4 5; do
+            git fetch -q "$R" rec-log && git checkout -q -f -B rec-log FETCH_HEAD
+            mkdir -p "$K" && cp /tmp/stage/* "$K/" 2>/dev/null; git add -A && git commit -qm "redo $K" || true
+            git push -q "$R" HEAD:rec-log && break; sleep $((i*3))
+          done
