@@ -10,8 +10,8 @@ enum Tajweed {
     static let order = ["m6", "m45", "m246", "m2", "gh", "sl", "qq"]
     static let labels: [String: String] = ["m6": "مد لازم ٦", "m45": "مد واجب ٤ أو ٥", "m246": "مد جائز ٢ أو ٤ أو ٦", "m2": "مد حركتان",
                                            "gh": "غنة وإخفاء", "sl": "إدغام، وحروف لا تُنطق", "qq": "قلقلة"]
-    private static let light: [String: UInt32] = ["m6": 0xFF8B1A1A, "m45": 0xFFE3242B, "m246": 0xFFD8722A, "m2": 0xFFA8820F, "gh": 0xFF149A3D, "sl": 0xFF8C8C8C, "qq": 0xFF1A8FC4]
-    private static let darkC: [String: UInt32] = ["m6": 0xFFD9534F, "m45": 0xFFFF5C6C, "m246": 0xFFFFA048, "m2": 0xFFE8C55A, "gh": 0xFF46D483, "sl": 0xFF8B929B, "qq": 0xFF5CC8F2]
+    private static let light: [String: UInt32] = ["m6": 0xFF7A1238, "m45": 0xFFE3242B, "m246": 0xFFD8722A, "m2": 0xFFA8820F, "gh": 0xFF149A3D, "sl": 0xFF8C8C8C, "qq": 0xFF1A8FC4]
+    private static let darkC: [String: UInt32] = ["m6": 0xFFC2407F, "m45": 0xFFFF5C6C, "m246": 0xFFFFA048, "m2": 0xFFE8C55A, "gh": 0xFF46D483, "sl": 0xFF8B929B, "qq": 0xFF5CC8F2]
     static func color(_ k: String, dark: Bool) -> Color { Color(hex: (dark ? darkC : light)[k] ?? 0xFF888888) }
 
     nonisolated(unsafe) private static var data: [String: [String: [[Any]]]]? = nil
@@ -70,7 +70,13 @@ struct TajweedLabel: UIViewRepresentable {
     }
     func updateUIView(_ l: UILabel, context: Context) {
         let f = UIFont(name: MushafData.font, size: size) ?? .systemFont(ofSize: size)
-        l.attributedText = Tajweed.nsColoured(text, runs, font: f, base: base, dark: dark)
+        let new = Tajweed.nsColoured(text, runs, font: f, base: base, dark: dark)
+        if let old = l.attributedText, old.isEqual(to: new) { return }
+        // the reading moving on: the word's letters pass softly to gold and back (as the plain words do), never at a jump
+        if let old = l.attributedText, old.string == new.string, old.length > 0,
+           let f0 = old.attribute(.font, at: 0, effectiveRange: nil) as? UIFont, f0.pointSize == f.pointSize {
+            UIView.transition(with: l, duration: 0.35, options: [.transitionCrossDissolve, .allowUserInteraction, .beginFromCurrentState]) { l.attributedText = new }
+        } else { l.attributedText = new }
     }
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
         CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
