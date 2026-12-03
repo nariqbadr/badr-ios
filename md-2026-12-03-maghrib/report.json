@@ -45,6 +45,7 @@
  "iqama_after_adhan_min": 11.2,
  "video": {
   "file": "prayer.mp4",
-  "len": 308.8
+  "len": 308.8,
+  "from": "720p kept video"
  }
 }
