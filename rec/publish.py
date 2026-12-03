@@ -58,7 +58,8 @@ def main():
     if not rep.get('iqama_at_s') or not rk or not os.path.exists(f'{OUT}/prayer.mp4'):
         log('not published: iqama', bool(rep.get('iqama_at_s')), 'rakahs with a surah', len(rk)); return 0
     st = state.load()
-    if KEY in st['published']: log('already published', KEY); return 0
+    # haram-redo with «again» updates a prayer published already (its video added on archive.org, say)
+    if KEY in st['published'] and os.environ.get('REPUBLISH') != '1': log('already published', KEY); return 0
     names = surah_names(); sn = []
     for r in rk:
         n = names[r['surah'] - 1] if len(names) >= r['surah'] else ''
@@ -86,7 +87,7 @@ def main():
             files = {'prayer.mp4': f'{OUT}/prayer.mp4', 'prayer-480.mp4': f'{OUT}/prayer-480.mp4', 'prayer.m4a': f'{OUT}/prayer.m4a', 'poster.jpg': f'{OUT}/poster.jpg'}
             meta = {'mediatype': 'movies', 'collection': 'opensource_movies', 'title': title, 'description': desc.replace('\n', '<br>'), 'language': 'ara',
                     'subject': ['Quran', 'Salah', 'Makkah' if MOSQUE == 'mk' else 'Madinah', 'القرآن الكريم', 'صلوات الحرمين'], 'date': DATE, 'creator': MNAME[MOSQUE]}
-            rs = upload(ident, files=files, metadata=meta, access_key=os.environ['IA_ACCESS_KEY'], secret_key=os.environ['IA_SECRET_KEY'], retries=8, retries_sleep=20, verbose=False)
+            rs = upload(ident, files=files, metadata=meta, access_key=os.environ['IA_ACCESS_KEY'].strip(), secret_key=os.environ['IA_SECRET_KEY'].strip(), retries=8, retries_sleep=20, verbose=False)
             if all(r.status_code == 200 for r in rs):
                 base = f'https://archive.org/download/{ident}/'
                 media.update(video_url=base + 'prayer.mp4', video_480_url=base + 'prayer-480.mp4', audio_url=base + 'prayer.m4a', poster_url=base + 'poster.jpg')
