@@ -584,7 +584,9 @@ struct MushafPage: View {
                                 }
                             }
                             .backgroundPreferenceValue(HiWords.self) { a in hiBand(a, font) }
-                            .frame(width: last ? nil : w / sx, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
+                            // 2.10.193: a stretched line is centred before it is stretched from its middle (it was kept at the start, the right side
+                            // in Arabic, so stretching from the middle pushed its first letters past the frame); the last short line keeps to the start
+                            .frame(width: last ? nil : w / sx).frame(maxWidth: .infinity, alignment: last ? .leading : .center)
                             .scaleEffect(x: sx, y: 1, anchor: .center)
                         }
                     }
