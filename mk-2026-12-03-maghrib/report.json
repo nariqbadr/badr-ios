@@ -8,7 +8,7 @@
   {
    "rakah": 1,
    "start": 750.48,
-   "end": 877.76,
+   "end": 880.92,
    "start_by": "whisper",
    "end_by": "sami",
    "len": 127.2,
@@ -33,7 +33,7 @@
    "matched": 3,
    "head": "الله أكبر الله أكبر",
    "tail": "اللهم اللهم",
-   "at_in_video": 127.28
+   "at_in_video": 130.44
   }
  ],
  "fatiha_at": [
@@ -45,7 +45,7 @@
  "iqama_after_adhan_min": 9.0,
  "video": {
   "file": "prayer.mp4",
-  "len": 209.6,
+  "len": 212.8,
   "from": "720p kept video"
  }
 }
