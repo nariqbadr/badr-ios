@@ -105,21 +105,19 @@ struct TajweedToggle: View {
 /// page keeps its room (2.10.195: it was two centred rows of the full names)
 struct TajweedLegend: View {
     @Environment(\.pal) private var c
-    static let short: [String: String] = ["m6": "لازم ٦", "m45": "واجب ٤-٥", "m246": "جائز ٢-٤-٦", "m2": "حركتان", "gh": "غنة", "sl": "لا تُنطق", "qq": "قلقلة"]
+    // 2.10.201: the madd names in full (it was «لازم ٦»), on two centred lines when the screen is narrow — nothing slides away
+    static let short: [String: String] = ["m6": "مد لازم ٦ حركات", "m45": "مد واجب ٤–٥ حركات", "m246": "مد جائز ٢–٤–٦ حركات", "m2": "مد حركتان", "gh": "غنة", "sl": "لا تُنطق", "qq": "قلقلة"]
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 11) {
-                ForEach(Tajweed.order, id: \.self) { k in
-                    HStack(spacing: 4) {
-                        Circle().fill(Tajweed.color(k, dark: c.dark)).frame(width: 6.5, height: 6.5)
-                        Text(tr(TajweedLegend.short[k] ?? "")).font(F.plex(10.5)).foregroundStyle(c.muted).lineLimit(1).fixedSize()
-                    }
-                    .accessibilityElement(children: .ignore).accessibilityLabel(tr(Tajweed.labels[k] ?? ""))
+        CenteredFlow(spacing: 11, rowSpacing: 2) {
+            ForEach(Tajweed.order, id: \.self) { k in
+                HStack(spacing: 4) {
+                    Circle().fill(Tajweed.color(k, dark: c.dark)).frame(width: 6.5, height: 6.5)
+                    Text(tr(TajweedLegend.short[k] ?? "")).font(F.plex(10.5)).foregroundStyle(c.muted).lineLimit(1).fixedSize()
                 }
+                .accessibilityElement(children: .ignore).accessibilityLabel(tr(Tajweed.labels[k] ?? ""))
             }
-            .padding(.horizontal, 14)
-            .frame(minWidth: UIScreen.main.bounds.width)
         }
+        .padding(.horizontal, 12)
         .environment(\.layoutDirection, L.dir)
     }
 }
