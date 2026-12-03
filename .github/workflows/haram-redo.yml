@@ -8,6 +8,7 @@ on:
       mosque: { description: 'mk / md', type: choice, options: [mk, md] }
       prayer: { type: choice, options: [fajr, maghrib, isha], default: maghrib }
       date: { description: 'YYYY-MM-DD (Makkah)', required: true }
+      yt_id: { description: 'its YouTube video, if it was uploaded already', required: false, default: '' }
 permissions: { contents: write, actions: read }
 jobs:
   redo:
@@ -44,6 +45,7 @@ jobs:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_ID: ${{ inputs.yt_id }}
       - name: keep the log (branch rec-log)
         if: always()
         run: |
