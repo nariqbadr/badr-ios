@@ -70,6 +70,17 @@ jobs:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      - name: keep the prayer's video (720p, from the iqama; artifact, 7 days) — to cut again by hand if the analysis missed
+        if: always()
+        run: |
+          [ -f out/all.ts ] || exit 0
+          S=$(python3 -c "import json;r=json.load(open('out/report.json'));print(max(0,(r.get('iqama_at_s') or 0)-30))" 2>/dev/null || echo 0)
+          ffmpeg -loglevel error -y -ss "$S" -i out/all.ts -vf scale=-2:720 -c:v libx264 -preset veryfast -crf 27 -c:a aac -b:a 96k -movflags +faststart out/prayer-720-from-iqama.mp4 || true
+          echo "$S" > out/prayer-720-offset.txt
+      - name: upload the prayer's video
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'video-${{ matrix.item.mosque }}-${{ matrix.item.date }}-${{ matrix.item.prayer }}', path: 'out/prayer-720-*', retention-days: 7, if-no-files-found: ignore, compression-level: 0 }
       - name: keep the sound (artifact, 14 days)
         if: always()
         uses: actions/upload-artifact@v4
