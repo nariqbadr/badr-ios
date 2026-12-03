@@ -7,11 +7,15 @@ adb shell cmd locale set-app-locales $P --locales ar || true
 noanr() { for j in 1 2 3; do if adb shell dumpsys window windows | grep -qE "Application Not Responding|isn.t responding"; then adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; sleep 2; fi; done; }
 run() { adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity --ez shot true "$@" > /dev/null; }
 run; sleep 60; noanr
-run --es theme dark --es open whatsnew --es wx "3,24" --ez nomaint true; sleep 30; noanr
-adb exec-out screencap -p > shots/wn-0.png
-for i in 1 2 3 4 5 6 7 8 9; do adb shell input swipe 540 1900 540 700 700; sleep 3; noanr; adb exec-out screencap -p > shots/wn-$i.png; done
-adb logcat -d -b crash > shots/crash.txt
-run --es theme light --es open whatsnew --ez nomaint true; sleep 25; noanr
-adb exec-out screencap -p > shots/wnl-0.png
-adb shell input swipe 540 1900 540 700 700; sleep 3; adb exec-out screencap -p > shots/wnl-1.png
+for pg in 548 1 2 602 312; do
+  run --es tj 1 --es theme parchment --es open page/$pg --es msize 1 --ez nomaint true; sleep 14; noanr
+  adb exec-out screencap -p > shots/p$pg-light.png
+done
+run --es tj 1 --es theme dark --es open page/548 --es msize 1 --ez nomaint true; sleep 14; noanr
+adb exec-out screencap -p > shots/p548-dark.png
+run --es tj 1 --es theme dark --es open page/602 --es msize 1 --ez nomaint true; sleep 14; noanr
+adb exec-out screencap -p > shots/p602-dark.png
+run --es tj 1 --es theme parchment --es open page/548 --es msize 2 --ez nomaint true; sleep 14; noanr
+adb exec-out screencap -p > shots/p548-zoom.png
+adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 exit 0
