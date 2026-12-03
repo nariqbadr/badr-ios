@@ -5,10 +5,16 @@ adb install -r app-debug.apk > shots/install.txt 2>&1
 adb shell cmd locale set-app-locales $P --locales ar || true
 run() { adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity --ez shot true "$@" > /dev/null; }
 run; sleep 50
-run --es theme dark --es open recitations; sleep 25
-adb shell dumpsys window | grep -m1 mCurrentFocus > shots/focus.txt
-for i in 1 2 3 4; do adb shell input swipe 540 1800 540 1000 600; sleep 3; adb exec-out screencap -p > shots/rec-$i.png; done
-run --es theme dark --es open home; sleep 25
-adb shell dumpsys window | grep -m1 mCurrentFocus >> shots/focus.txt
-adb exec-out screencap -p > shots/home-0.png
-for i in 1 2 3 4 5; do adb shell input swipe 540 1800 540 1000 600; sleep 3; adb exec-out screencap -p > shots/home-$i.png; done
+# What's New: the new recitations picked by themselves
+run --es theme dark --es open whatsnew; sleep 30
+adb exec-out screencap -p > shots/wn-0.png
+for i in 1 2; do adb shell input swipe 540 1700 540 900 600; sleep 3; adb exec-out screencap -p > shots/wn-$i.png; done
+# the iqama's notification: «لإيقاف الإقامة»
+run --ei adhanin 12 --es alarmkind iqama --es alarmkey dhuhr; sleep 6
+adb shell input keyevent KEYCODE_HOME; sleep 14
+adb shell cmd statusbar expand-notifications; sleep 3
+adb exec-out screencap -p > shots/iq-0.png
+adb shell dumpsys notification --noredact | grep -E "android.text=|android.title=" | head -20 > shots/iq-notes.txt
+sleep 8; adb exec-out screencap -p > shots/iq-1.png
+adb shell cmd statusbar collapse
+exit 0
