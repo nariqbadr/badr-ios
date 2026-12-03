@@ -103,7 +103,9 @@ def main():
     # YouTube
     if all(os.environ.get(k) for k in ('YT_CLIENT_ID', 'YT_CLIENT_SECRET', 'YT_REFRESH_TOKEN')):
         # uploaded already (a try that stopped after YouTube, or haram-redo given its id): the same video, not a second one
-        had = os.environ.get('YT_ID', '').strip() or (st.get('yt_ids') or {}).get(KEY, '')
+        # haram-redo with «yt_replace»: a cut that was wrong — the new video is uploaded and the old one deleted
+        old_yt = os.environ.get('YT_REPLACE', '').strip()
+        had = '' if old_yt else (os.environ.get('YT_ID', '').strip() or (st.get('yt_ids') or {}).get(KEY, ''))
         if had: media['youtube_id'] = had; log('YouTube: uploaded before —', had)
         elif st['yt_uploads'].get(DATE, 0) >= YT_DAY_MAX: log('YouTube: the day quota is used —', YT_DAY_MAX)
         else:
@@ -111,6 +113,9 @@ def main():
                 yid = youtube(title, desc, st); media['youtube_id'] = yid
                 def keep(s): s['yt_uploads'][DATE] = s['yt_uploads'].get(DATE, 0) + 1; s.setdefault('yt_ids', {})[KEY] = yid
                 state.update(keep, f'yt upload {KEY}')
+                if old_yt and old_yt != yid:
+                    try: yt_delete(old_yt); log('YouTube: the old cut deleted —', old_yt)
+                    except Exception as e: log('YouTube delete failed:', str(e)[:200])
             except Exception as e: log('YouTube failed:', str(e)[:300])
     else: log('YouTube: no YT_* secrets — skipped')
     if not (media.get('video_url') or media.get('youtube_id')) and os.environ.get('PUBLISH_AUDIO_ONLY') != '1':
@@ -156,6 +161,13 @@ def main():
     json.dump({'key': KEY, 'site': res, **{k: v for k, v in media.items() if k != 'video_size'}}, open(f'{OUT}/publish.json', 'w'), ensure_ascii=False, indent=1)
     state.update(lambda s: s['published'].__setitem__(KEY, {'at': dt.datetime.now(dt.timezone.utc).isoformat(), 'site': res.get('id'), 'yt': media.get('youtube_id', ''), 'ia': media.get('video_url', '')}), f'published {KEY}')
     return 0
+
+def yt_token():
+    return json.loads(http('https://oauth2.googleapis.com/token', urllib.parse.urlencode({'client_id': os.environ['YT_CLIENT_ID'], 'client_secret': os.environ['YT_CLIENT_SECRET'],
+        'refresh_token': os.environ['YT_REFRESH_TOKEN'], 'grant_type': 'refresh_token'}).encode(), {'Content-Type': 'application/x-www-form-urlencoded'}, 'POST')[1])['access_token']
+
+def yt_delete(vid):
+    http(f'https://www.googleapis.com/youtube/v3/videos?id={urllib.parse.quote(vid)}', None, {'Authorization': 'Bearer ' + yt_token()}, 'DELETE')
 
 def youtube(title, desc, st):
     tok = json.loads(http('https://oauth2.googleapis.com/token', urllib.parse.urlencode({'client_id': os.environ['YT_CLIENT_ID'], 'client_secret': os.environ['YT_CLIENT_SECRET'],

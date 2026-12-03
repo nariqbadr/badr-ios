@@ -76,6 +76,9 @@ def record(a):
 
 # ------------------------------------------------------------------ analysis
 AR_DIAC = re.compile('[ؐ-ًؚ-ٰٟۖ-ۭـ]')
+# a word of «سمع الله لمن حمده» / «ربنا ولك الحمد» as Whisper writes it (سميع، حميده، ربلك …)
+SAMI_W = re.compile(r'^(سمع|سميع|سمعا|لمن|ربلك|ولك|لك)$|حم[يى]?د')
+
 def norm(s):
     s = AR_DIAC.sub('', s)
     for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ٱ', 'ا'), ('ى', 'ي'), ('ة', 'ه'), ('ؤ', 'و'), ('ئ', 'ي'), ('ء', '')): s = s.replace(a, b)
@@ -150,6 +153,11 @@ def analyze(a):
             w = ' '.join(norm(s['t']))
             if s['s'] >= after and 'الحمد' in w and fuzz.partial_ratio('الحمد لله رب العالمين', w) >= 80 and (not fat or s['s'] - fat[-1] > 60): fat.append(s['s'])
         fat = fat[:LOUD]
+    # Whisper may place the Fatiha's first word a minute early (3 Dec Isha in Makkah: «الحمد» at 623 s, «لله» at 684 s — the
+    # sujud between them): when the next word is > 8 s after it, the Fatiha starts just before that next word
+    for k, f in enumerate(fat):
+        i = next((n for n, w in enumerate(words) if w['s'] >= f - 0.5), None)
+        if i is not None and i + 1 < len(words) and words[i + 1]['s'] - words[i]['e'] > 8: fat[k] = round(words[i + 1]['s'] - 1.0, 2)
     log('fatiha at', fat)
 
     def gap_before(t, min_len=3.0, max_back=45.0):
@@ -228,16 +236,22 @@ def analyze(a):
                 j = i
                 while j > i - 3000 and not voiced[j]: j -= 1
                 if i - j >= 150: end = (j + 1) / 100 + 0.25; how_e = 'sami'
-        # the ruku' by the words (3 Dec Isha in Madinah: the people's sound filled its silence, and Whisper heard the ruku'
-        # takbir as «سمع»/«من» — the 1st rak'ah ran on past «ربنا ولك الحمد», the 2nd was lost): the first pause of ≥ 6 s
-        # between the words, 50 s or more after the Fatiha began (past the pause for «آمين»); the rak'ah ends with the word
-        # before it (the ruku' takbir)
+        # the ruku' by the words first (3 Dec Isha: in Madinah the people's sound filled the ruku' silence and the 2nd rak'ah
+        # was lost; in Makkah Whisper heard the ruku' takbir as «الله سمع» and the 2nd rak'ah was cut 20 s early): the first
+        # pause of ≥ 6 s between the words, 50 s or more after the Fatiha began (past the pause for «آمين»), that is followed
+        # by «سمع الله لمن حمده» / «ربنا ولك الحمد» (not by a takbir, not by the next Fatiha); the rak'ah ends 1 s after the
+        # word before it (the ruku' takbir). Whisper's own gaps inside the recitation are followed by ayat, so they are passed.
         wend = None
         for a, b in zip(words, words[1:]):
             if a['e'] < f0 + 50: continue
             if a['e'] >= nxt: break
-            if b['s'] - a['e'] >= 6.0: wend = a['e'] + 0.3; break
-        if wend is not None and (end is None or (how_e == 'silence' and wend < end)): end = wend; how_e = 'words'
+            if b['s'] - a['e'] < 6.0: continue
+            after = [norm(w['w'])[0] if norm(w['w']) else '' for w in words if b['s'] <= w['s'] <= b['s'] + 25][:5]
+            if after and after[0] not in ('أكبر', 'اكبر') and 'لله' not in after[:3] and any(SAMI_W.search(x) for x in after):
+                wend = min(b['s'] - 0.5, a['e'] + 1.0); break
+            # a pause of ≥ 20 s with no «سمع الله لمن حمده» after it: the sujud — the recitation is over, the other ways decide
+            if b['s'] - a['e'] >= 20: break
+        if wend is not None: end = wend; how_e = 'words'
         if end is None: continue
         start = max(0, start - 0.25)   # a breath before the takbir
         rakahs.append({'rakah': k + 1, 'start': round(start, 2), 'end': round(end, 2), 'start_by': how_s, 'end_by': how_e, 'len': round(end - start, 1)})
