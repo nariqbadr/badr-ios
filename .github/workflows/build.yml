@@ -101,7 +101,8 @@ jobs:
             for r in cmpreview cmcompose cmpoll cmfeed cmfeed2 cmtrends cmedits; do CMS en $r; done
             CMS ar cmfeed marble; CMS ar cmcompose marble; CMS ar cmthread silver
             CMS ar cmfeed dark none; CMS ar cmcompose dark none; CMS ar cmthread dark none
-            # (2.10.208: the photos' preview was found closed once after its picture — looked at again, twice, later in the run)
+            # (2.10.208: the photos' preview was found closed once after its picture — looked at again, twice, later in the run;
+            # the «closed» ones were the busy runner: no report of the app, only of the simulator's own MobileCal and searchd)
             CMS ar cmpreviewimg; CMS en cmpreviewimg
             ls -la ~/Library/Logs/DiagnosticReports/ > shots/CM-reports.txt 2>&1 || true
             find ~/Library/Logs/DiagnosticReports -name "BadrTilawat*" -exec cp {} shots/ \; 2>/dev/null || true
