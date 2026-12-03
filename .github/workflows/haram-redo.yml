@@ -10,6 +10,7 @@ on:
       date: { description: 'YYYY-MM-DD (Makkah)', required: true }
       yt_id: { description: 'its YouTube video, if it was uploaded already', required: false, default: '' }
       yt_replace: { description: 'its YouTube video that was cut wrong: a new one is uploaded and this one deleted', required: false, default: '' }
+      probe: { description: 'only look: «from-to» seconds of the recording (comma-separated) — the sound and the words, no publishing', required: false, default: '' }
       again: { description: 'update it if it is published already (its video added, say)', type: boolean, default: false }
 permissions: { contents: write, actions: read }
 jobs:
@@ -36,9 +37,20 @@ jobs:
           gh run download "${{ inputs.run_id }}" -R "$GITHUB_REPOSITORY" -n "video-$MOSQUE-$PDATE-$PRAYER" -D out
           git fetch -q origin rec-log && git show "FETCH_HEAD:$MOSQUE-$PDATE-$PRAYER/report.json" > out/report.json
           ls -la out
+      - name: probe (only a look)
+        if: inputs.probe != ''
+        env: { PROBE: '${{ inputs.probe }}' }
+        run: |
+          pip install -q faster-whisper
+          python3 rec/probe.py
+          K="$MOSQUE-$PDATE-$PRAYER"; mkdir -p /tmp/l && cd /tmp/l && git init -q && git config user.email rec@users.noreply.github.com && git config user.name haram-rec
+          R="https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+          for i in 1 2 3 4 5; do git fetch -q "$R" rec-log && git checkout -q -f -B rec-log FETCH_HEAD; mkdir -p "$K" && cp "$GITHUB_WORKSPACE/out/probe.json" "$K/"; git add -A && git commit -qm "probe $K" || true; git push -q "$R" HEAD:rec-log && break; sleep $((i*3)); done
       - name: cut again
+        if: inputs.probe == ''
         run: python3 rec/redo.py
       - name: publish
+        if: inputs.probe == ''
         run: python3 rec/publish.py
         env:
           BZ_REC_KEY: ${{ secrets.BZ_REC_KEY }}
