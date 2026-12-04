@@ -22,6 +22,9 @@ MNAME = {'mk': 'المسجد الحرام', 'md': 'المسجد النبوي'}
 ORD = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة']
 YT_DAY_MAX = 6
 
+# Arabic-Indic digits: in an Arabic line the range reads from its first ayah on the right («(٣–٢١)», not «21–3»)
+ar = lambda n: str(n).translate(str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩'))
+
 def log(*a): print(time.strftime('%H:%M:%S'), *a, flush=True)
 def http(url, data=None, headers=None, method=None, timeout=120):
     req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
@@ -80,7 +83,7 @@ def main():
     for r in rep['rakahs']:
         s = names[r['surah'] - 1] if r.get('surah') and len(names) >= r['surah'] else ''
         mm, ss = divmod(int(t0), 60)
-        chap.append(f"{mm}:{ss:02d} الركعة {ORD[min(3, r['rakah'] - 1)]}" + (f": سورة {s} ({r['from']}–{r['to']})" if s else ''))
+        chap.append(f"{mm}:{ss:02d} الركعة {ORD[min(3, r['rakah'] - 1)]}" + (f": سورة {s} ({ar(r['from'])}–{ar(r['to'])})" if s else ''))
         t0 += r['end'] - max(0, r['start'])
     desc = f"صلاة {PNAME[PRAYER]} من {MNAME[MOSQUE]} — {hj} الموافق {DATE}\n\n" + '\n'.join(chap) + "\n\nمن تطبيق «بدر التلاوات» — bawazirquran.com"
     media = {'video_size': os.path.getsize(f'{OUT}/prayer.mp4')}

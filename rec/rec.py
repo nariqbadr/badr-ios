@@ -269,12 +269,39 @@ def analyze(a):
             if len(w) < 8 or is_takbir(s['t']): continue
             best = max(ayat, key=lambda x: fuzz.partial_ratio(w, x[2]) if len(x[2]) >= len(w) * .6 else fuzz.ratio(w, x[2]))
             sc = fuzz.partial_ratio(w, best[2])
-            if sc >= 70: found.append((best[0], best[1], sc))
+            if sc >= 70: found.append((best[0], best[1], sc, s['s']))
         found = [f for f in found if f[0] != 1]   # the Fatiha itself
         if found:
             from collections import Counter
             su = Counter(f[0] for f in found).most_common(1)[0][0]
             ay = sorted(f[1] for f in found if f[0] == su)
+            # a stray match far from the rest (3 Dec Isha: «وَٱللَّهُ لَا يُحِبُّ ٱلظَّٰلِمِينَ» of 3:140 matched 3:57): the
+            # biggest run of ayahs with gaps under 6 is the recitation
+            runs_ = [[ay[0]]]
+            for x in ay[1:]:
+                if x - runs_[-1][-1] < 6: runs_[-1].append(x)
+                else: runs_.append([x])
+            ay = max(runs_, key=len)
+            found = [f for f in found if f[0] != su or ay[0] <= f[1] <= ay[-1]]
+            # the surah's first ayahs are often short («وَالَّيۡلِ إِذَا يَغۡشَىٰ») and match another surah better (91:4), or
+            # are under the length kept: once the surah is known, the speech before its first match is matched again
+            # against this surah's earlier ayahs only (4 Dec Maghrib, Makkah: al-Layl 1-2 were read, the cut said 3-21)
+            t1 = min(f[3] for f in found if f[0] == su and f[1] == ay[0])
+            early = [x for x in ayat if x[0] == su and x[1] < ay[0]]
+            fatx = [x[2] for x in ayat if x[0] == 1]
+            ws = [(s['s'], ' '.join(norm(s['t']))) for s in txt if s['s'] <= t1 and not is_takbir(s['t'])]
+            ws = [(t, w) for t, w in ws if len(w) >= 4]
+            fat_end = max([t for t, w in ws if max(fuzz.partial_ratio(w, f) for f in fatx) >= 75] or [r['start'] - 1])
+            got = set()
+            for t, w in ws:
+                if t <= fat_end: continue
+                got |= {x[1] for x in early[-6:] if fuzz.partial_ratio(x[2], w) >= 80}
+            while ay[0] - 1 in got: ay.insert(0, ay[0] - 1)   # only a run that reaches the first match (at most 6 back)
+            # Whisper often drops a surah's short opening ayah outright (3 Dec Maghrib: «قُلۡ يَٰٓأَيُّهَا ٱلۡكَٰفِرُونَ» and «قُلۡ هُوَ ٱللَّهُ
+            # أَحَدٌ» had no words at all; 4 Dec: «وَٱلَّيۡلِ إِذَا يَغۡشَىٰ» heard as «والليل يغشى»). An imam does not begin a surah
+            # at its 2nd or 3rd ayah, nor a short surah (≤ 30 ayahs) at its 4th or 5th: a first match there is the surah from its start
+            n_su = sum(1 for x in ayat if x[0] == su)
+            if 2 <= ay[0] <= (5 if n_su <= 30 else 3) and not any(q.get('surah') == su for q in rakahs if q is not r): ay = list(range(1, ay[0])) + ay
             r.update({'surah': su, 'from': ay[0], 'to': ay[-1], 'matched': len(found)})
     rep = {'mosque': meta['mosque'], 'prayer': meta['prayer'], 'adhan': meta['adhan'], 'record_start': dt.datetime.fromtimestamp(meta['parts'][0]['wall'], AST).isoformat() if meta['parts'] else '',
            'iqama_at_s': iq, 'rakahs': rakahs, 'fatiha_at': fat, 'audio_min': round(dur / 60, 1)}
