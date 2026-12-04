@@ -121,14 +121,15 @@ func shortTitle(_ t: Track) -> String {
 /// «منذ ٣ أيام» from the date it was added.
 func relAgo(_ t: Track) -> String {
     guard let d = Fmt.parse(t.createdAt.isEmpty ? t.publishAt : t.createdAt) else { return "" }
-    // calendar days, not 24-hour spans: last night's Isha is «أمس» this morning
-    let cal = Calendar.current
-    let days = max(0, cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: Date())).day ?? 0)
+    // 2.10.225: counted as YouTube counts — minutes, then hours, then days, weeks, months and years since it went up
+    let mins = max(0, Int(Date().timeIntervalSince(d) / 60))
+    func ar(_ n: Int, _ one: String, _ two: String, _ few: String, _ many: String) -> String { n == 1 ? tr(one) : n == 2 ? tr(two) : n <= 10 ? tr(few, n.ar) : tr(many, n.ar) }
+    if mins < 1 { return tr("الآن") }
+    if mins < 60 { return ar(mins, "منذ دقيقة", "منذ دقيقتين", "منذ {0} دقائق", "منذ {0} دقيقة") }
+    let h = mins / 60; if h < 24 { return ar(h, "منذ ساعة", "منذ ساعتين", "منذ {0} ساعات", "منذ {0} ساعة") }
+    let days = h / 24
     switch days {
-    case ..<1: return tr("اليوم")
-    case ..<2: return tr("أمس")
-    case ..<3: return tr("منذ يومين")
-    case ..<7: return tr("منذ {0} أيام", days.ar)
+    case ..<7: return ar(days, "منذ يوم", "منذ يومين", "منذ {0} أيام", "منذ {0} أيام")
     case ..<30: let w = days / 7; return w == 1 ? tr("منذ أسبوع") : w == 2 ? tr("منذ أسبوعين") : tr("منذ {0} أسابيع", w.ar)
     case ..<365: let m = days / 30; return m == 1 ? tr("منذ شهر") : m == 2 ? tr("منذ شهرين") : m <= 10 ? tr("منذ {0} أشهر", m.ar) : tr("منذ {0} شهرًا", m.ar)
     default: let y = days / 365; return y == 1 ? tr("منذ سنة") : y == 2 ? tr("منذ سنتين") : tr("منذ {0} سنوات", y.ar)
