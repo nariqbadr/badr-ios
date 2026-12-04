@@ -112,6 +112,8 @@ private struct LogoPaths {
 private let introCols: [String: [UInt32]] = ["silver": [0x1F2022, 0x444547, 0x8E949B, 0xF2F3F5], "emerald": [0x070D0C, 0x173029, 0x9A7434, 0xFFF3D0], "marble": [0xE4DFD3, 0xF9F6F0, 0x836837, 0xA59266], "gold": [0xB48840, 0xE3C584, 0x0A1A16, 0x2A4A42], "graphite": [0x1F2023, 0x44464A, 0x8E949B, 0xF2F3F5], "maroon": [0x17060A, 0x39111B, 0xDFAB9C, 0xF0C6B8], "navy": [0x050D13, 0x102535, 0x7CCDC6, 0x9EE3DD], "sky": [0xA6CDEC, 0xDDEDF9, 0x2E74B1, 0x3D89C8], "turquoise": [0x062123, 0x124948, 0xA2E0D2, 0xC3EFE4], "nightblue": [0x0A1B2B, 0x1B3956, 0xA7D3F1, 0xC5E4F8], "dusk": [0x110C23, 0x2C2250, 0xCDBCF0, 0xE3D7F9]]
 /// a theme chosen by hand (المظهر) decides: the logo in its gold on its background; otherwise the icon's colours
 private let introPal: [UInt32] = {
+    // «ليلي زمردي» chosen by hand: the emerald drawing, whatever the icon
+    if UserDefaults.standard.bool(forKey: "themeChosen"), UserDefaults.standard.string(forKey: "theme") == "dark", let e = introCols["emerald"] { return e }
     if UserDefaults.standard.bool(forKey: "themeChosen"), let k = UserDefaults.standard.string(forKey: "theme"), k != "dark", let c = Themes.rawColors(k), c.count > 9 {
         let m = { (v: UInt32) in v & 0xFFFFFF }
         let dk = { (v: UInt32) -> UInt32 in let r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255; return (r * 6 / 10) << 16 | (g * 6 / 10) << 8 | b * 6 / 10 }
