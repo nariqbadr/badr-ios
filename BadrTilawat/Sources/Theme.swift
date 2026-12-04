@@ -34,7 +34,11 @@ extension Color {
 }
 
 enum Themes {
+    /// each theme's own numbers (the intro draws the logo in them: its background and its gold)
+    static private(set) var raw: [String: [UInt32]] = [:]
+    static func rawColors(_ k: String) -> [UInt32]? { _ = all; return raw[k] }
     private static func p(_ k: String, _ n: String, _ c: [UInt32], _ dark: Bool) -> Palette {
+        raw[k] = c
         Palette(key: k, name: n, bg: Color(hex: c[0]), bg2: Color(hex: c[1]), surface: Color(hex: c[2]), surface2: Color(hex: c[3]), surface3: Color(hex: c[4]),
                 text: Color(hex: c[5]), muted: Color(hex: c[6]), faint: Color(hex: c[7]), gold: Color(hex: c[8]), gold2: Color(hex: c[9]), onGold: Color(hex: c[10]),
                 line: Color(hex: c[11]), lineSoft: Color(hex: c[12]), danger: Color(hex: c[13]), ok: Color(hex: c[14]), dark: dark)

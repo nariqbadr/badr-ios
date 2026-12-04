@@ -110,7 +110,16 @@ private struct LogoPaths {
 /// drawing's own colours (gold on dark green) are carried over by their lightness: dark ones to the icon's background,
 /// light ones to its logo.
 private let introCols: [String: [UInt32]] = ["silver": [0x1F2022, 0x444547, 0x8E949B, 0xF2F3F5], "emerald": [0x070D0C, 0x173029, 0x9A7434, 0xFFF3D0], "marble": [0xE4DFD3, 0xF9F6F0, 0x836837, 0xA59266], "gold": [0xB48840, 0xE3C584, 0x0A1A16, 0x2A4A42], "graphite": [0x1F2023, 0x44464A, 0x8E949B, 0xF2F3F5], "maroon": [0x17060A, 0x39111B, 0xDFAB9C, 0xF0C6B8], "navy": [0x050D13, 0x102535, 0x7CCDC6, 0x9EE3DD], "sky": [0xA6CDEC, 0xDDEDF9, 0x2E74B1, 0x3D89C8], "turquoise": [0x062123, 0x124948, 0xA2E0D2, 0xC3EFE4], "nightblue": [0x0A1B2B, 0x1B3956, 0xA7D3F1, 0xC5E4F8], "dusk": [0x110C23, 0x2C2250, 0xCDBCF0, 0xE3D7F9]]
-private let introPal = introCols[AppIconPicker.currentKey] ?? introCols["emerald"]!
+/// a theme chosen by hand (المظهر) decides: the logo in its gold on its background; otherwise the icon's colours
+private let introPal: [UInt32] = {
+    if UserDefaults.standard.bool(forKey: "themeChosen"), let k = UserDefaults.standard.string(forKey: "theme"), k != "dark", let c = Themes.rawColors(k), c.count > 9 {
+        let m = { (v: UInt32) in v & 0xFFFFFF }
+        let dk = { (v: UInt32) -> UInt32 in let r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255; return (r * 6 / 10) << 16 | (g * 6 / 10) << 8 | b * 6 / 10 }
+        let light = !(Themes.get(k).dark)
+        return light ? [m(c[2]), m(c[0]), m(c[9]), m(c[8])] : [dk(m(c[0])), m(c[2]), m(c[8]), m(c[9])]
+    }
+    return introCols[AppIconPicker.currentKey] ?? introCols["emerald"]!
+}()
 private func mix(_ a: UInt32, _ b: UInt32, _ t: Double) -> (Double, Double, Double) {
     let t = max(0, min(1, t)), f = { (v: UInt32, s: UInt32) in Double((v >> s) & 255) }
     return (f(a, 16) + (f(b, 16) - f(a, 16)) * t, f(a, 8) + (f(b, 8) - f(a, 8)) * t, f(a, 0) + (f(b, 0) - f(a, 0)) * t)
