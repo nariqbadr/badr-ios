@@ -27,6 +27,7 @@ struct RootView: View {
     static let shot = ProcessInfo.processInfo.environment["BZ_ROUTE"]
     /// what lasts for the whole run of the app, though the screen is drawn again (a language change): the intro and What's New, once
     static var introDone = false, wnSettled = false
+    static let launchedAt = Date()
     @State private var intro = (RootView.shot == nil && !RootView.introDone) || RootView.shot == "intro"
     /// the intro is decided once, from the saved copy of the site at the opening; the site's newer word only fades it out
     @State private var introAtStart = Repo.shared.data?.site.introOn != false
@@ -138,7 +139,15 @@ struct RootView: View {
         .task(id: intro) { if !intro && !repo.fresh { try? await Task.sleep(nanoseconds: 2_000_000_000); withAnimation(.easeOut(duration: 0.3)) { wnWaitOver = true } } }
         .onChange(of: repo.fresh) { f in if f && !intro { withAnimation(.easeOut(duration: 0.3)) { wnWaitOver = true } } }
         // decided once a run (as on Android): not to be shown now, it does not pop up later over the home page
-        .task(id: repo.data != nil) { if RootView.shot == nil, repo.data != nil, !wnDone, !WhatsNew.shouldShow(repo.data?.site, existing: wnExisting) { wnDone = true; RootView.wnSettled = true } }
+        // settled only once the site has answered (or the 2 s wait is over): settled on the saved copy at once, a round sent
+        // again from the dashboard waited for the next launch
+        .task(id: "\(repo.data != nil) \(repo.fresh) \(wnWaitOver)") { _ = RootView.launchedAt; if RootView.shot == nil, repo.data != nil, repo.fresh || wnWaitOver, !wnDone, !WhatsNew.shouldShow(repo.data?.site, existing: wnExisting) { wnDone = true; RootView.wnSettled = true } }
+        // the dashboard's «إعادة العرض للجميع»: the app opens on its saved copy of the site, and the new round comes with the
+        // fresh copy a few seconds later — it was decided on the old one and the screen waited for the next launch. A new
+        // round that arrives in the first minute after launch is shown now.
+        .onChange(of: WhatsNew.key(repo.data?.site)) { _ in
+            if RootView.shot == nil, wnDone, Date().timeIntervalSince(RootView.launchedAt) < 60, WhatsNew.shouldShow(repo.data?.site, existing: wnExisting) { RootView.wnSettled = false; wnDone = false }
+        }
         .task {
             #if targetEnvironment(simulator)
             // the CI's screenshots of the community as a signed-in test member (never in a real build)

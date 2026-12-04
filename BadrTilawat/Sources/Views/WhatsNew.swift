@@ -9,7 +9,7 @@ enum WhatsNew {
     /// The round of «ما الجديد» this build carries: changed only for an update that has a new screen (a bug-fix update keeps
     /// it, so the screen does not come again) — the same round as on Android. The dashboard's «إعادة العرض للجميع» adds its count.
     static let round = "2.10.215"
-    private static func key(_ s: Site?) -> String { round + "#" + String(w(s)?["rev"].int ?? 0) }
+    static func key(_ s: Site?) -> String { round + "#" + String(w(s)?["rev"].int ?? 0) }
     static func shouldShow(_ s: Site?, existing: Bool) -> Bool {
         // a site that has no «ما الجديد» settings yet (its theme not updated): the defaults — on, for those who had the app
         let j = w(s)
