@@ -105,12 +105,19 @@ private struct LogoPaths {
     static let dots: [(CGFloat, CGFloat)] = [(170, 180), (860, 150), (790, 290), (120, 420), (900, 560), (230, 860), (820, 840), (640, 120), (340, 120), (930, 380)]
 }
 
-/// 2.10.218: with the app's own icon (silver) the logo is drawn in silver on charcoal, as the icon; a colour chosen for the
-/// icon keeps the gold drawing on green
-private let introSilver = AppIconPicker.currentKey == "silver"
+/// 2.10.218: the intro in the colours of the icon on the home screen — its background behind the drawing, its logo's metal
+/// for the lines and the fill (silver on charcoal for the app's own icon, gold on green for the emerald one, …). The
+/// drawing's own colours (gold on dark green) are carried over by their lightness: dark ones to the icon's background,
+/// light ones to its logo.
+private let introCols: [String: [UInt32]] = ["silver": [0x1F2022, 0x444547, 0x8E949B, 0xF2F3F5], "emerald": [0x070D0C, 0x173029, 0x9A7434, 0xFFF3D0], "marble": [0xE4DFD3, 0xF9F6F0, 0x836837, 0xA59266], "gold": [0xB48840, 0xE3C584, 0x0A1A16, 0x2A4A42], "graphite": [0x1F2023, 0x44464A, 0x8E949B, 0xF2F3F5], "maroon": [0x17060A, 0x39111B, 0xDFAB9C, 0xF0C6B8], "navy": [0x050D13, 0x102535, 0x7CCDC6, 0x9EE3DD], "sky": [0xA6CDEC, 0xDDEDF9, 0x2E74B1, 0x3D89C8], "turquoise": [0x062123, 0x124948, 0xA2E0D2, 0xC3EFE4], "nightblue": [0x0A1B2B, 0x1B3956, 0xA7D3F1, 0xC5E4F8], "dusk": [0x110C23, 0x2C2250, 0xCDBCF0, 0xE3D7F9]]
+private let introPal = introCols[AppIconPicker.currentKey] ?? introCols["emerald"]!
+private func mix(_ a: UInt32, _ b: UInt32, _ t: Double) -> (Double, Double, Double) {
+    let t = max(0, min(1, t)), f = { (v: UInt32, s: UInt32) in Double((v >> s) & 255) }
+    return (f(a, 16) + (f(b, 16) - f(a, 16)) * t, f(a, 8) + (f(b, 8) - f(a, 8)) * t, f(a, 0) + (f(b, 0) - f(a, 0)) * t)
+}
 private func hexC(_ v: UInt32, _ a: Double = 1) -> Color {
-    var r = Double((v >> 16) & 255), g = Double((v >> 8) & 255), b = Double(v & 255)
-    if introSilver { let l = 0.299 * r + 0.587 * g + 0.114 * b; r = min(255, l * 0.98); g = min(255, l); b = min(255, l * 1.05 + 4) }
+    let l = 0.299 * Double((v >> 16) & 255) + 0.587 * Double((v >> 8) & 255) + 0.114 * Double(v & 255)
+    let (r, g, b) = l < 70 ? mix(introPal[0], introPal[1], (l - 11) / 30) : mix(introPal[2], introPal[3], (l - 120) / 120)
     return Color(red: r / 255, green: g / 255, blue: b / 255, opacity: a)
 }
 private let STROKE = hexC(0xE3C88D), FRAME = hexC(0xC9A45C)
