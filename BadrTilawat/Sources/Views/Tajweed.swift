@@ -121,6 +121,7 @@ enum Tajweed {
 final class TajweedUILabel: UILabel {
     var marks: Tajweed.WordMarks? { didSet { setNeedsDisplay() } }
     var dark = false
+    var baseColor: UIColor = .label
     override func drawText(in rect: CGRect) {
         super.drawText(in: rect)
         guard let m = marks, let f = font, let ctx = UIGraphicsGetCurrentContext() else { return }
@@ -130,7 +131,9 @@ final class TajweedUILabel: UILabel {
         for g in m.marks {
             ctx.saveGState()
             ctx.translateBy(x: tr.minX + g.x * s * k, y: baseY - g.y * s); ctx.scaleBy(x: s * k, y: -s)
-            ctx.addPath(g.path); ctx.setFillColor(Tajweed.uiColor(g.rule, dark: dark).cgColor); ctx.setStrokeColor(Tajweed.uiColor(g.rule, dark: dark).cgColor)
+            // «tx»: a mark with no colour of its own on a coloured letter (a pause mark, a plain tanween): the text's colour
+            let col = g.rule == "tx" ? baseColor.cgColor : Tajweed.uiColor(g.rule, dark: dark).cgColor
+            ctx.addPath(g.path); ctx.setFillColor(col); ctx.setStrokeColor(col)
             ctx.setLineWidth(36); ctx.setLineJoin(.round); ctx.drawPath(using: .fillStroke)
             ctx.restoreGState()
         }
@@ -151,7 +154,7 @@ struct TajweedLabel: UIViewRepresentable {
     func updateUIView(_ l: UILabel, context: Context) {
         let f = UIFont(name: MushafData.font, size: size) ?? .systemFont(ofSize: size)
         let new = Tajweed.nsColoured(text, runs, font: f, base: base, dark: dark)
-        if let tl = l as? TajweedUILabel { tl.dark = dark; tl.marks = marks }
+        if let tl = l as? TajweedUILabel { tl.dark = dark; tl.baseColor = base; tl.marks = marks }
         if let old = l.attributedText, old.isEqual(to: new) { return }
         // the reading moving on: the word's letters pass softly to gold and back (as the plain words do), never at a jump
         if let old = l.attributedText, old.string == new.string, old.length > 0,
