@@ -26,8 +26,8 @@ final class Store: ObservableObject {
     let visitorId: String
 
     private init() {
-        theme = d.string(forKey: "theme") ?? "dark"
         themeChosen = d.bool(forKey: "themeChosen")
+        theme = themeChosen ? (d.string(forKey: "theme") ?? "silver") : Self.iconTheme()
         name = d.string(forKey: "name") ?? ""
         favs = d.stringArray(forKey: "favs") ?? []
         later = d.stringArray(forKey: "later") ?? []
@@ -42,8 +42,17 @@ final class Store: ObservableObject {
     }
 
     /// The dashboard's default theme, until the user picks one.
-    func applyDefaultTheme(_ t: String) {
-        if !themeChosen, Themes.all.contains(where: { $0.key == t }), theme != t { theme = t; themeChosen = false; d.set(false, forKey: "themeChosen") }
+    /// 2.10.221: until the user picks a look, the app wears the colour of its icon (silver by default, emerald for those who
+    /// keep the emerald icon), so the app, the drawn emblem and the icon agree; the dashboard's default no longer paints it green
+    func applyDefaultTheme(_ t: String = "") {
+        let k = Self.iconTheme()
+        if !themeChosen, theme != k { theme = k; themeChosen = false; d.set(false, forKey: "themeChosen") }
+    }
+    static func iconTheme() -> String {
+        let map = ["emerald": "dark", "gold": "dark", "graphite": "silver", "dusk": "stars"]
+        let i = AppIconPicker.currentKey
+        let k = map[i] ?? i
+        return Themes.all.contains(where: { $0.key == k }) ? k : "silver"
     }
 
     func toggleFav(_ id: String) { if let i = favs.firstIndex(of: id) { favs.remove(at: i) } else { favs.insert(id, at: 0) } }
