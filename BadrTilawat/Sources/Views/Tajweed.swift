@@ -218,13 +218,13 @@ struct TajweedToggle: View {
                 HStack(spacing: 3) { ForEach(["m45", "gh", "qq"], id: \.self) { k in Circle().fill(Tajweed.color(k, dark: c.dark)).frame(width: 6, height: 6) } }
                 Text(tr("التجويد")).font(F.plex(13.5, .semibold)).foregroundStyle(c.text).lineLimit(1)
                 ZStack(alignment: on ? .trailing : .leading) {
-                    Capsule().fill(on ? c.gold : c.muted.opacity(0.35)).frame(width: 30, height: 18)
-                    Circle().fill(on ? c.onGold : c.bg).frame(width: 14, height: 14).padding(2)
+                    Capsule().fill(on ? Tajweed.color("gh", dark: c.dark) : c.muted.opacity(0.35)).frame(width: 30, height: 18)
+                    Circle().fill(on ? Color.white : c.bg).frame(width: 14, height: 14).padding(2)
                 }
                 .environment(\.layoutDirection, .leftToRight)
             }
             .padding(.horizontal, 11).padding(.vertical, 7)
-            .background(Capsule().fill(c.surface.opacity(0.6))).overlay(Capsule().stroke(on ? c.gold.opacity(0.55) : c.line))
+            .background(Capsule().fill(c.surface.opacity(0.6))).overlay(Capsule().stroke(on ? Tajweed.color("gh", dark: c.dark).opacity(0.55) : c.line))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
