@@ -105,7 +105,14 @@ private struct LogoPaths {
     static let dots: [(CGFloat, CGFloat)] = [(170, 180), (860, 150), (790, 290), (120, 420), (900, 560), (230, 860), (820, 840), (640, 120), (340, 120), (930, 380)]
 }
 
-private func hexC(_ v: UInt32, _ a: Double = 1) -> Color { Color(red: Double((v >> 16) & 255) / 255, green: Double((v >> 8) & 255) / 255, blue: Double(v & 255) / 255, opacity: a) }
+/// 2.10.218: with the app's own icon (silver) the logo is drawn in silver on charcoal, as the icon; a colour chosen for the
+/// icon keeps the gold drawing on green
+private let introSilver = AppIconPicker.currentKey == "silver"
+private func hexC(_ v: UInt32, _ a: Double = 1) -> Color {
+    var r = Double((v >> 16) & 255), g = Double((v >> 8) & 255), b = Double(v & 255)
+    if introSilver { let l = 0.299 * r + 0.587 * g + 0.114 * b; r = min(255, l * 0.98); g = min(255, l); b = min(255, l * 1.05 + 4) }
+    return Color(red: r / 255, green: g / 255, blue: b / 255, opacity: a)
+}
 private let STROKE = hexC(0xE3C88D), FRAME = hexC(0xC9A45C)
 
 /// Opening: the site's intro, frame for frame (front-page.php .intro + site.css): the same elements, delays, durations and easing.
@@ -188,7 +195,7 @@ struct IntroView: View {
                 Canvas(rendersAsynchronously: true) { ctx, size in
                     let u = size.width / 200
                     let glow = k(1.6, 1.4, IntroView.ease)
-                    if glow > 0 { ctx.addFilter(.shadow(color: Color(red: 201 / 255, green: 164 / 255, blue: 92 / 255, opacity: 0.45 * glow), radius: 9)) }
+                    if glow > 0 { ctx.addFilter(.shadow(color: hexC(0xC9A45C, 0.45 * glow), radius: 9)) }
                     func sq(_ x: CGFloat, _ w: CGFloat, rot: Bool) -> Path {
                         var p = Path()
                         p.move(to: CGPoint(x: x, y: x)); p.addLine(to: CGPoint(x: x + w, y: x)); p.addLine(to: CGPoint(x: x + w, y: x + w)); p.addLine(to: CGPoint(x: x, y: x + w)); p.closeSubpath()

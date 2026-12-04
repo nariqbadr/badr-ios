@@ -321,9 +321,13 @@ struct WidgetsHelpView: View {
 /// «أيقونة التطبيق»: the colour of the app's icon on the home screen (alternate icons «AppIcon-<key>» in the asset catalog).
 struct AppIconPicker: View {
     let c: Palette
-    static let all: [(String, String)] = [("emerald", "زمردي"), ("marble", "رخام الحرم"), ("gold", "ذهبي"), ("graphite", "رمادي"), ("maroon", "عنابي"),
+    // 2.10.218: the silver icon is the app's own (the default); the emerald one is a choice like the others. Whoever chose a
+    // colour keeps it; whoever left the icon as it came now has the silver one
+    static let all: [(String, String)] = [("silver", "فضي"), ("emerald", "زمردي"), ("marble", "رخام الحرم"), ("gold", "ذهبي"), ("graphite", "رمادي"), ("maroon", "عنابي"),
                                           ("navy", "كحلي"), ("sky", "سماوي"), ("turquoise", "فيروزي"), ("nightblue", "ليل أزرق"), ("dusk", "شفق")]
-    @State private var current: String = UIApplication.shared.alternateIconName.map { String($0.dropFirst("AppIcon-".count)) } ?? "emerald"
+    /// the icon on the home screen: «silver» is the default one (no alternate icon)
+    static var currentKey: String { UIApplication.shared.alternateIconName.map { String($0.dropFirst("AppIcon-".count)) } ?? "silver" }
+    @State private var current: String = AppIconPicker.currentKey
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(tr("أيقونة التطبيق")).font(F.plex(16, .bold)).foregroundStyle(c.text)
@@ -333,7 +337,7 @@ struct AppIconPicker: View {
                     let on = current == k
                     Button {
                         guard UIApplication.shared.supportsAlternateIcons, !on else { return }
-                        UIApplication.shared.setAlternateIconName(k == "emerald" ? nil : "AppIcon-\(k)") { err in
+                        UIApplication.shared.setAlternateIconName(k == "silver" ? nil : "AppIcon-\(k)") { err in
                             if err == nil { Task { @MainActor in current = k } }
                         }
                     } label: {

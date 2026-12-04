@@ -159,7 +159,7 @@ struct WhatsNewView: View {
             }.padding(.horizontal, 20).padding(.bottom, 26)
             VStack {
                 HStack(spacing: 10) {
-                    Image("IconPreview-\(UIApplication.shared.alternateIconName.map { String($0.dropFirst("AppIcon-".count)) } ?? "emerald")").resizable().scaledToFill()
+                    Image("IconPreview-\(AppIconPicker.currentKey)").resizable().scaledToFill()
                         .frame(width: 36, height: 36).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     Text(tr("بدر التلاوات")).font(F.amiri(18)).foregroundStyle(c.text).lineLimit(1)
                     Spacer(minLength: 4)
@@ -291,7 +291,7 @@ struct WhatsNewView: View {
     private var head: some View {
         VStack(spacing: 12) {
             // the home-screen icon the user picked under «أيقونة التطبيق»
-            Image("IconPreview-\(UIApplication.shared.alternateIconName.map { String($0.dropFirst("AppIcon-".count)) } ?? "emerald")").resizable().scaledToFill()
+            Image("IconPreview-\(AppIconPicker.currentKey)").resizable().scaledToFill()
                 .frame(width: 80, height: 80).clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous)).shadow(color: .black.opacity(0.4), radius: 10, y: 4)
             Text(tr("الإصدار {0}", L.digits(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? WhatsNew.round))).font(F.plex(13, .semibold)).foregroundStyle(c.gold2)
                 .padding(.horizontal, 14).padding(.vertical, 5).background(Capsule().fill(c.gold.opacity(0.08))).overlay(Capsule().strokeBorder(c.gold.opacity(0.35)))
