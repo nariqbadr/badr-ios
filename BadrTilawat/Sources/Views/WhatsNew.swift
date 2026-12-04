@@ -146,8 +146,10 @@ struct WhatsNewView: View {
     private var inset: Color { c.dark ? Color.black.opacity(0.2) : c.gold.opacity(0.08) }
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
-            Image("WNMushaf").resizable().scaledToFill()
-                .frame(maxWidth: .infinity).frame(height: 540).clipped()
+            // the picture fills a box of the screen's width (an image laid out «to fill» reports its own width — wider than
+            // the screen — and the whole page grew with it, cut on both sides)
+            Color.clear.frame(maxWidth: .infinity).frame(height: 540)
+                .overlay(Image("WNMushaf").resizable().scaledToFill()).clipped()
             LinearGradient(stops: [.init(color: c.bg.opacity(0.92), location: 0), .init(color: c.bg.opacity(0.15), location: 0.26), .init(color: c.bg.opacity(0.05), location: 0.48),
                                    .init(color: c.bg.opacity(0.88), location: 0.76), .init(color: c.bg, location: 1)], startPoint: .top, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 10) {
