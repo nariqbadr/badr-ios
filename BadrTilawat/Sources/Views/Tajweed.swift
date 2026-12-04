@@ -266,9 +266,13 @@ struct CenteredFlow: Layout {
         return out
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let w = proposal.width ?? 360, rs = rows(w, subviews)
+        // an open width (a ScrollView / Button measuring its ideal size) must not lay the chips out in one endless row:
+        // the What's New card then grew wider than the screen and was cut on both sides
+        let fin = proposal.width.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+        let w = fin ?? 320, rs = rows(w, subviews)
         let h = rs.reduce(CGFloat(0)) { $0 + ($1.map(\.1.height).max() ?? 0) } + rowSpacing * CGFloat(max(0, rs.count - 1))
-        return CGSize(width: w, height: h)
+        let used = rs.map { r in r.reduce(CGFloat(0)) { $0 + $1.1.width } + spacing * CGFloat(max(0, r.count - 1)) }.max() ?? 0
+        return CGSize(width: fin ?? min(w, used), height: h)
     }
     func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var y = b.minY
