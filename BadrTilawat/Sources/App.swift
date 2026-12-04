@@ -74,8 +74,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 if p[1] == "true" || p[1] == "false" { UserDefaults.standard.set(p[1] == "true", forKey: p[0]) }
                 else if let i = Int(p[1]) { UserDefaults.standard.set(i, forKey: p[0]) } else if let d = Double(p[1]) { UserDefaults.standard.set(d, forKey: p[0]) } else { UserDefaults.standard.set(p[1], forKey: p[0]) }
                 if p[0] == "theme" { let t = p[1]; Task { @MainActor in Store.shared.theme = t } }
+                if p[0] == "notheme" { Task { @MainActor in Store.shared.resetThemeForShot() } }
             }
         }
+        if let ic = ProcessInfo.processInfo.environment["BZ_ICON"], !ic.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { UIApplication.shared.setAlternateIconName(ic == "silver" ? nil : "AppIcon-\(ic)") { _ in } } }
         if ProcessInfo.processInfo.environment["BZ_EXISTING"] == "1" { UserDefaults.standard.set(true, forKey: "onboarded"); UserDefaults.standard.removeObject(forKey: "wnSeen"); UserDefaults.standard.removeObject(forKey: "wnInstall") }
         Repo.shared.event("view")
         // the simulator's test of the Quran radio (BZ_RADIO=1): it starts, and every 2 s its state goes to Documents/radio.txt

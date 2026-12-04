@@ -49,6 +49,8 @@ final class Store: ObservableObject {
     }
     /// 2.10.223: the look until one is chosen is silver; the icon outside changes nothing inside the app
     static func iconTheme() -> String { "silver" }
+    /// tests: back to «no look chosen»
+    func resetThemeForShot() { theme = Self.iconTheme(); themeChosen = false; d.set(false, forKey: "themeChosen") }
 
     func toggleFav(_ id: String) { if let i = favs.firstIndex(of: id) { favs.remove(at: i) } else { favs.insert(id, at: 0) } }
     @discardableResult func toggleLater(_ id: String) -> Bool { if let i = later.firstIndex(of: id) { later.remove(at: i); return false }; later.insert(id, at: 0); return true }

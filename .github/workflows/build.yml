@@ -49,6 +49,7 @@ jobs:
           SWEEP: ${{ contains(github.event.head_commit.message, '[sweep]') }}
           CM: ${{ contains(github.event.head_commit.message, '[cm]') }}
           WN: ${{ contains(github.event.head_commit.message, '[wn]') }}
+          LOOKS: ${{ contains(github.event.head_commit.message, '[looks]') }}
           VT: ${{ contains(github.event.head_commit.message, '[vt]') || contains(github.event.head_commit.message, '[vtonly]') }}
         continue-on-error: true
         timeout-minutes: 140
@@ -116,6 +117,27 @@ jobs:
             ls -la ~/Library/Logs/DiagnosticReports/ > shots/CM-reports.txt 2>&1 || true
             find ~/Library/Logs/DiagnosticReports -name "BadrTilawat*" -exec cp {} shots/ \; 2>/dev/null || true
           }
+          # [looks] (2.10.223): the look and the icon — the intro's drawing and the app inside, for each case; then stop
+          if [ "${LOOKS:-}" = true ]; then
+            LK() { # name, BZ_SET, icon
+              if [ -n "$3" ]; then SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_ICON=$3 SIMCTL_CHILD_BZ_ROUTE=home T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true; sleep 8; fi
+              SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOWN=1 SIMCTL_CHILD_BZ_SET="$2" SIMCTL_CHILD_BZ_ROUTE=intro T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+              sleep 1.5; T 10 xcrun simctl io "$UDID" screenshot /tmp/l.png >/dev/null 2>&1 && sips -Z 700 -s format jpeg -s formatOptions 70 /tmp/l.png --out "shots/LK-$1-i1.jpg" >/dev/null 2>&1 || true
+              sleep 2; T 10 xcrun simctl io "$UDID" screenshot /tmp/l.png >/dev/null 2>&1 && sips -Z 700 -s format jpeg -s formatOptions 70 /tmp/l.png --out "shots/LK-$1-i2.jpg" >/dev/null 2>&1 || true
+              SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOWN=1 SIMCTL_CHILD_BZ_ROUTE=home T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+              sleep 20; T 10 xcrun simctl io "$UDID" screenshot /tmp/l.png >/dev/null 2>&1 && sips -Z 700 -s format jpeg -s formatOptions 70 /tmp/l.png --out "shots/LK-$1-home.jpg" >/dev/null 2>&1 || true
+              xcrun simctl spawn "$UDID" defaults read com.bawazirquran.app 2>/dev/null | grep -E '"?theme"?|themeChosen' | tr -d '\n' > /tmp/d.txt; echo "$1: $(cat /tmp/d.txt)" >> shots/runs.txt
+            }
+            LK a-default "notheme=1" silver
+            LK b-icon-navy "notheme=1" navy
+            LK c-icon-emerald "notheme=1" emerald
+            LK d-copper "theme=copper" silver
+            LK e-nightblue-iconemerald "theme=nightblue" emerald
+            LK f-dark-chosen "theme=dark" silver
+            LK g-marble-iconnavy "theme=marble" navy
+            LK h-back-silver "theme=silver" navy
+            cat shots/runs.txt; exit 0
+          fi
           if [ "${CM:-}" = true ]; then cmrun; cat shots/runs.txt; exit 0; fi
           # [play] (2.10.191): the mushaf recites al-A'la from ayah 12, enlarged (as on the phone where the page slid back with
           # each ayah): a picture every ~2 s and the app's own log of the ayah heard, the page shown and the voice (mplay.txt)
