@@ -23,7 +23,8 @@ enum Tajweed {
     /// per piece, [wordStart, W, [rule, glyph, x, y]…] in the font's units, and the glyphs' outlines. CoreText colours a mark
     /// apart from its letter, but not one the font joined into its letter's glyph (a ligature: «ٱلرَّحۡمَٰنِ», «أَنۢبِئۡهُم») — the
     /// marks are drawn again over the word from their outlines.
-    struct MarkGlyph { let rule: String; let path: CGPath; let x: CGFloat; let y: CGFloat }
+    /// box > 0: a box of the print at a pause mark (side, lower-left x, y), no path
+    struct MarkGlyph { let rule: String; let path: CGPath?; let x: CGFloat; let y: CGFloat; var box: CGFloat = 0 }
     struct WordMarks { let w: CGFloat; let marks: [MarkGlyph] }
     nonisolated(unsafe) private static var marksData: (upem: CGFloat, pages: [String: [String: [[Any]]]], glyphs: [Int: CGPath], basmala: [[Any]])? = nil
     private static let lock = NSLock()
@@ -70,8 +71,10 @@ enum Tajweed {
         guard let md = marksData, e.count > from, let w = (e[from] as? NSNumber)?.doubleValue, w > 0 else { return nil }
         var out: [MarkGlyph] = []
         for m in e.dropFirst(from + 1) {
-            guard let a = m as? [Any], a.count == 4, let r = a[0] as? String, let g = (a[1] as? NSNumber)?.intValue, let path = md.glyphs[g],
+            guard let a = m as? [Any], a.count == 4, let r = a[0] as? String, let g = (a[1] as? NSNumber)?.intValue,
                   let x = (a[2] as? NSNumber)?.doubleValue, let y = (a[3] as? NSNumber)?.doubleValue else { continue }
+            if g < 0 { out.append(MarkGlyph(rule: r, path: nil, x: CGFloat(x), y: CGFloat(y), box: CGFloat(-g))); continue }
+            guard let path = md.glyphs[g] else { continue }
             out.append(MarkGlyph(rule: r, path: path, x: CGFloat(x), y: CGFloat(y)))
         }
         return out.isEmpty ? nil : WordMarks(w: CGFloat(w), marks: out)
@@ -126,27 +129,52 @@ enum Tajweed {
 }
 
 /// a tajweed-coloured word drawn by UIKit, laid exactly over the plain SwiftUI word that keeps the line's measure
-final class TajweedUILabel: UILabel {
-    var marks: Tajweed.WordMarks? { didSet { setNeedsDisplay() } }
+/// The coloured marks (and the print's boxes at a pause mark) drawn over a word. A layer of its own, larger than the label:
+/// a box sits past the word's end, and what a label draws itself is clipped to its bounds.
+final class TajweedMarksLayer: CALayer {
+    var marks: Tajweed.WordMarks?
+    var font: UIFont?
     var dark = false
     var baseColor: UIColor = .label
-    var mushafFont: UIFont?   // the word's font (the label's own font property is not the attributed text's)
-    override func drawText(in rect: CGRect) {
-        super.drawText(in: rect)
-        guard let m = marks, let f = mushafFont, let ctx = UIGraphicsGetCurrentContext() else { return }
-        // the text's box as UILabel draws it: its left edge and baseline; the outlines in font units, y up
-        let tr = textRect(forBounds: rect, limitedToNumberOfLines: 1)
+    var textRect: CGRect = .zero     // the text's box in this layer's coordinates
+    override func draw(in ctx: CGContext) {
+        guard let m = marks, let f = font else { return }
+        let tr = textRect
         let s = f.pointSize / Tajweed.upem, k = m.w > 0 ? tr.width / (m.w * s) : 1, baseY = tr.minY + f.ascender
+        UIGraphicsPushContext(ctx); defer { UIGraphicsPopContext() }
         for g in m.marks {
             ctx.saveGState()
             ctx.translateBy(x: tr.minX + g.x * s * k, y: baseY - g.y * s); ctx.scaleBy(x: s * k, y: -s)
             // «tx»: a mark with no colour of its own on a coloured letter (a pause mark, a plain tanween): the text's colour
             let col = g.rule == "tx" ? baseColor.cgColor : Tajweed.uiColor(g.rule, dark: dark).cgColor
-            ctx.addPath(g.path); ctx.setFillColor(col); ctx.setStrokeColor(col)
-            ctx.setLineWidth(36); ctx.setLineJoin(.round); ctx.drawPath(using: .fillStroke)
+            if g.box > 0 {
+                ctx.setStrokeColor(baseColor.withAlphaComponent(0.7).cgColor); ctx.setLineWidth(40); ctx.stroke(CGRect(x: 0, y: 0, width: g.box, height: g.box))
+            } else if let p = g.path {
+                ctx.addPath(p); ctx.setFillColor(col); ctx.setStrokeColor(col)
+                ctx.setLineWidth(36); ctx.setLineJoin(.round); ctx.drawPath(using: .fillStroke)
+            }
             ctx.restoreGState()
         }
     }
+}
+
+final class TajweedUILabel: UILabel {
+    private let overlay: TajweedMarksLayer = { let l = TajweedMarksLayer(); l.contentsScale = UIScreen.main.scale; l.needsDisplayOnBoundsChange = true; return l }()
+    var marks: Tajweed.WordMarks? { didSet { refresh() } }
+    var dark = false
+    var baseColor: UIColor = .label
+    var mushafFont: UIFont?   // the word's font (the label's own font property is not the attributed text's)
+    private func refresh() {
+        if overlay.superlayer == nil { layer.addSublayer(overlay) }
+        guard let f = mushafFont, marks != nil else { overlay.marks = nil; overlay.isHidden = true; return }
+        let pad = f.pointSize * 1.2
+        overlay.isHidden = false
+        overlay.frame = bounds.insetBy(dx: -pad, dy: -pad)
+        overlay.textRect = textRect(forBounds: bounds, limitedToNumberOfLines: 1).offsetBy(dx: pad, dy: pad)
+        overlay.marks = marks; overlay.font = f; overlay.dark = dark; overlay.baseColor = baseColor
+        overlay.setNeedsDisplay()
+    }
+    override func layoutSubviews() { super.layoutSubviews(); refresh() }
 }
 
 struct TajweedLabel: UIViewRepresentable {

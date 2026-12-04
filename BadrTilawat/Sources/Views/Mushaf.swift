@@ -782,7 +782,8 @@ struct MushafPage: View {
         // a mark — «مَٰلِكِ» showed «مَلِ»); the plain word, clear, keeps the measure, so the line and its stretch stay the same
         // 2.10.201: the ayah being read keeps its tajweed colours (its other letters turn gold); the coloured word stays drawn
         // by UIKit whether it is read or not — it was swapped for a plain gold word, so the colours went and the change flashed
-        let coloured = !t.runs.isEmpty
+        // (a word with the print's box at a pause mark, or marks drawn over it, is a coloured word too)
+        let coloured = !t.runs.isEmpty || t.marks != nil
         return Text(t.w)
             .font(.custom(MushafData.font, size: font)).foregroundStyle(coloured ? Color.clear : t.g == hi ? c.gold2 : t.mark ? c.gold : c.text).lineLimit(1).fixedSize()
             .overlay { if coloured { TajweedLabel(text: t.w, runs: t.runs, size: font, base: UIColor(t.g == hi && hi > 0 ? c.gold2 : c.text), dark: c.dark, marks: t.marks).allowsHitTesting(false) } }
