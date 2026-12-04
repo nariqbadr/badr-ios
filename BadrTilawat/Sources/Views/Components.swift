@@ -54,7 +54,7 @@ struct RemoteImage: View {
         // takes exactly the space it is given (a «fill» picture never pushes its container wider)
         Color.clear.overlay {
             if let img { Image(uiImage: img).resizable().aspectRatio(contentMode: mode).transition(.opacity) }
-            else { ZStack { Rectangle().fill(c.surface2); Image("Logo").resizable().scaledToFit().padding(12).opacity(0.25) } }
+            else { ZStack { Rectangle().fill(c.surface2); Image("Logo").resizable().scaledToFit().logoTint().padding(12).opacity(0.25) } }
         }
         .clipped()
         .task(id: raw) {
@@ -621,3 +621,12 @@ struct LoadingRing: View {
             .onAppear { withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) { turn = true } }
     }
 }
+
+/// The emblem is drawn in gold; in any other look it takes that look's metal (silver in «فضي»), its shading kept
+struct LogoTint: ViewModifier {
+    @Environment(\.pal) private var c
+    func body(content: Content) -> some View {
+        if c.key == "dark" { content } else { content.grayscale(1).brightness(0.08).colorMultiply(c.gold2) }
+    }
+}
+extension View { func logoTint() -> some View { modifier(LogoTint()) } }

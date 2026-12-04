@@ -94,6 +94,7 @@ struct MushafView: View {
     @State private var line: [[Int]] = []      // [surah, ayah, start, end, first word] of the recitation playing
     @State private var lineId = ""
     @State private var followG = 0
+    @State private var pageFade = 1.0
     @State private var lastFollow = 0
     @State private var turnAt = Date.distantPast   // when the mushaf's recitation last moved to a new ayah
     @State private var full = false                 // «ملء الشاشة»: only the pages, the bars hidden
@@ -145,7 +146,7 @@ struct MushafView: View {
             // (a swipe by hand later is left alone)
             if ma.current > 0, Date().timeIntervalSince(turnAt) < 1.5 { let want = MushafData.pageOf(ma.current); if p != want { page = want } }
         }
-        .onChange(of: ma.current) { g in if g > 0 { turnAt = Date(); let p = MushafData.pageOf(g); if p != page { withAnimation { page = p } } } }
+        .onChange(of: ma.current) { g in if g > 0 { turnAt = Date(); let p = MushafData.pageOf(g); if p != page { turn(p) } } }
         .onDisappear { if ma.current != 0 { ma.stop() } }
         .task(id: player.current?.id ?? "") { await loadTimes() }
         .task(id: lineId) {
@@ -153,7 +154,7 @@ struct MushafView: View {
             while !Task.isCancelled && !line.isEmpty {
                 followG = follow(Int(player.currentTime * 1000))
                 if followG > 0 && player.playing && followG != lastFollow {
-                    lastFollow = followG; let p = MushafData.pageOf(followG); if p != page { withAnimation { page = p } }
+                    lastFollow = followG; let p = MushafData.pageOf(followG); if p != page { turn(p) }
                 }
                 try? await Task.sleep(nanoseconds: 150_000_000)
             }
@@ -206,7 +207,7 @@ struct MushafView: View {
             }
             if !marks.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) { ForEach(marks.sorted(), id: \.self) { m in Pill(title: tr("صفحة {0}", m.ar), on: m == page, icon: "bookmark") { withAnimation { page = m } } } }.padding(.horizontal, 12).padding(.vertical, 2)
+                    HStack(spacing: 6) { ForEach(marks.sorted(), id: \.self) { m in Pill(title: tr("صفحة {0}", m.ar), on: m == page, icon: "bookmark") { turn(m) } } }.padding(.horizontal, 12).padding(.vertical, 2)
                 }
             }
             // pages: the next page is to the left, as in a printed mushaf
@@ -221,6 +222,7 @@ struct MushafView: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .environment(\.layoutDirection, .leftToRight)
+            .opacity(pageFade)
             .modifier(PinchSize(size: $size))
             // what each colour means, always in sight under the page while the colours are on
             if tajweed { TajweedLegend().padding(.top, 1).padding(.bottom, 3) }
@@ -246,6 +248,17 @@ struct MushafView: View {
         .bzSheet(isPresented: $search) { MushafSearch { p, g in search = false; page = p; if g > 0 { followG = g } }.presentationDetents([.large]) }
     }
 
+    /// the next or the previous page slides in; a far jump (another surah, a bookmark) does not race through every page
+    /// between: the page fades out and the new one fades in
+    private func turn(_ p: Int) {
+        if abs(p - page) <= 1 { withAnimation { page = p }; return }
+        withAnimation(.easeIn(duration: 0.15)) { pageFade = 0 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+            var t = Transaction(); t.disablesAnimations = true
+            withTransaction(t) { page = p }
+            withAnimation(.easeOut(duration: 0.25)) { pageFade = 1 }
+        }
+    }
     private func toggleMark() {
         if let i = marks.firstIndex(of: page) { marks.remove(at: i); ui.say(tr("أُزيلت العلامة")) } else { marks.append(page); ui.say(tr("حُفظت علامة على هذه الصفحة")) }
         UserDefaults.standard.set(marks.sorted().map(String.init).joined(separator: ","), forKey: "mushafMarks")
@@ -268,7 +281,7 @@ struct MushafView: View {
         }
         guard (1...114).contains(sn), !ay.isEmpty else {
             // no ayah timings: at least open its surah
-            if (1...114).contains(t.surahNumber) && player.playing && ma.current == 0 && MushafData.sa(MushafData.firstG(page)).0 != t.surahNumber { page = Quran.surahPage[t.surahNumber - 1] }
+            if (1...114).contains(t.surahNumber) && player.playing && ma.current == 0 && MushafData.sa(MushafData.firstG(page)).0 != t.surahNumber { turn(Quran.surahPage[t.surahNumber - 1]) }
             return
         }
         line = (ay.enumerated().map { i, x in [sn, x[0], x[1], x.count > 2 ? x[2] : 0, ws[safe: i]?.first?[safe: 1] ?? 0] } + extra)

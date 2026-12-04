@@ -10,7 +10,7 @@ struct Onboarding: View {
         ZStack {
             Backdrop()
             VStack(spacing: 14) {
-                Image("Logo").resizable().scaledToFit().frame(width: 80)
+                Image("Logo").resizable().scaledToFit().logoTint().frame(width: 80)
                 Text(tr("أهلًا بك")).font(F.amiri(32)).foregroundStyle(c.goldGradient)
                 Text(tr("لتكون مواقيت الصلاة والأذان دقيقة لمدينتك، يحتاج التطبيق بعض الأذونات:")).font(F.plex(15)).foregroundStyle(c.muted).multilineTextAlignment(.center).padding(.bottom, 8)
                 need("mappin.and.ellipse", tr("الموقع"), busy ? tr("جارٍ تحديد مدينتك…") : (prayers.place.isEmpty ? tr("لحساب مواقيت الصلاة واتجاه القبلة لمدينتك") : prayers.place))
@@ -61,7 +61,7 @@ struct AppMessages: View {
         ZStack {
             Color.black.opacity(closable ? 0.6 : 0.92).ignoresSafeArea().onTapGesture { if closable { close() } }
             VStack(spacing: 12) {
-                if !image.isEmpty { RemoteImage(raw: image).aspectRatio(16 / 9, contentMode: .fill).clipShape(RoundedRectangle(cornerRadius: 18)) } else { Image("Logo").resizable().scaledToFit().frame(width: 64) }
+                if !image.isEmpty { RemoteImage(raw: image).aspectRatio(16 / 9, contentMode: .fill).clipShape(RoundedRectangle(cornerRadius: 18)) } else { Image("Logo").resizable().scaledToFit().logoTint().frame(width: 64) }
                 if !title.isEmpty { Text(title).font(F.amiri(24)).foregroundStyle(c.goldGradient).multilineTextAlignment(.center) }
                 if !text.isEmpty { Text(text).font(F.plex(15)).foregroundStyle(c.muted).multilineTextAlignment(.center) }
                 HStack {

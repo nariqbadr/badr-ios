@@ -370,7 +370,7 @@ struct TopBar: View {
             if !tab {
                 Button { if ui.leaveGuard?() == true { return }; if !ui.path.isEmpty { ui.path.removeLast() } else { dismiss() } } label: { Ico(name: "arrow.right", size: 24.0).foregroundStyle(c.text).frame(width: 48, height: 48) }.accessibilityLabel(tr("رجوع"))
             } else {
-                Image("Logo").resizable().scaledToFit().frame(width: 38, height: 38).padding(.leading, 6).padding(.trailing, 8)
+                Image("Logo").resizable().scaledToFit().logoTint().frame(width: 38, height: 38).padding(.leading, 6).padding(.trailing, 8)
             }
             if home { Text(tr("بدر التلاوات")).font(F.amiri(22)).foregroundStyle(c.goldBrushV) }
             else { Text(title).font(F.amiri(21)).foregroundStyle(c.text).lineLimit(1) }
@@ -421,7 +421,7 @@ struct DrawerView: View {
             Color.black.opacity(shown ? 0.55 : 0).ignoresSafeArea().onTapGesture { close() }
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 10) {
-                    Image("Logo").resizable().scaledToFit().frame(width: 34, height: 34)
+                    Image("Logo").resizable().scaledToFit().logoTint().frame(width: 34, height: 34)
                     Text(tr("بدر التلاوات")).font(F.plex(16, .bold)).foregroundStyle(c.goldBrushV)
                     Spacer()
                     Button { close() } label: { SiteIcon(name: "close", size: 22, color: c.muted).frame(width: 44, height: 44) }.accessibilityLabel(tr("إغلاق"))
@@ -474,7 +474,7 @@ struct Maintenance: View {
     var body: some View {
         ZStack { Backdrop()
             VStack(spacing: 14) {
-                Image("Logo").resizable().scaledToFit().frame(width: 90)
+                Image("Logo").resizable().scaledToFit().logoTint().frame(width: 90)
                 Text(title.isEmpty ? tr("نجري بعض التحديثات") : title).font(F.amiri(28)).foregroundStyle(c.text)
                 Text(message).font(F.plex(16)).foregroundStyle(c.muted).multilineTextAlignment(.center)
             }.padding(32)
