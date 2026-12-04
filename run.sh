@@ -12,7 +12,7 @@ unanr() { for t in 1 2 3; do adb shell uiautomator dump /sdcard/u.xml >/dev/null
 shoot() {
   W=$(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+' | cut -dx -f1); H=$(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+' | cut -dx -f2)
   adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true --es open whatsnew > /dev/null; sleep 50; unanr; sleep 5
-  for k in 1 2 3 4 5 6 7 8; do unanr; adb exec-out screencap -p > "shots/wn-$1-$k.png"; adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*3/10)) 600; sleep 4; done
+  for k in 1 2 3 4 5 6 7 8 9 10; do unanr; adb exec-out screencap -p > "shots/wn-$1-$k.png"; adb shell input touchscreen swipe $((W/2)) $((H*8/10)) $((W/2)) $((H*2/10)) 1500; sleep 8; done
 }
 shoot normal
 adb shell wm size 720x1280; adb shell wm density 320; sleep 3
