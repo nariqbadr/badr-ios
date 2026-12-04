@@ -96,7 +96,7 @@ struct QuickHead: View {
                     if greet {
                         HStack(spacing: 4) {
                             Ico(name: "pencil", size: 13, color: c.gold)
-                            Text(store.name.isEmpty ? tr("عرّفنا باسمك") : tr("تغيير")).font(F.plex(11.5, .medium)).foregroundStyle(c.gold)
+                            Text(store.name.isEmpty ? tr("اكتب اسمك") : tr("تغيير")).font(F.plex(11.5, .medium)).foregroundStyle(c.gold)
                         }
                         .padding(.horizontal, 9).padding(.vertical, 4)
                         .background(Capsule().fill(c.gold.opacity(0.12))).overlay(Capsule().stroke(c.gold.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
