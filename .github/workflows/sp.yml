@@ -12,13 +12,15 @@ jobs:
           sudo apt-get -qq update >/dev/null 2>&1 || true
           curl -sL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz | tar xJ && export PATH=$PWD/$(ls -d ffmpeg-*-static):$PATH
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
-          for u in https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku/index.m3u8 https://cdn-globecast.akamaized.net/live/eds/saudi_sunnah/hls_roku/index.m3u8; do
-            echo "=== $u"; curl -s -A "$UA" -D - "$u" | head -30
-            timeout 40 ffmpeg -loglevel info -y -user_agent "$UA" -rw_timeout 15000000 -i "$u" -map 0:v:0 -map 0:a:0? -t 20 -c copy /tmp/t.ts 2>&1 | tail -25; ls -la /tmp/t.ts || true
-          done
+          B=https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku
+          curl -s -A "$UA" "$B/saudi_quran-avc1_600000=2-mp4a_145600_ara=3.m3u8" | tee /tmp/v.m3u8 | head -20
+          SEG=$(grep -v '^#' /tmp/v.m3u8 | tail -1); echo "seg: $SEG"
+          curl -s -A "$UA" -o /tmp/s.ts -w "%{http_code} %{size_download}\n" "$B/$SEG"; file /tmp/s.ts
+          ffprobe -hide_banner /tmp/s.ts 2>&1 | tail -8
+          timeout 40 ffmpeg -hide_banner -loglevel info -y -user_agent "$UA" -rw_timeout 15000000 -i "$B/index.m3u8" -map 0:v:0 -map 0:a:0? -t 15 -c copy /tmp/t.ts > /tmp/ff.log 2>&1; echo "exit $?"; cat /tmp/ff.log | tail -30; ls -la /tmp/t.ts || true
           python3 - <<'PY'
           import sys; sys.argv=['x']
-          src=open('probe_src.py').read().split("def record")[0]
+          src=open('probe_src.py').read().split("def record")[0].replace("if __name__", "if False and __name__")
           ns={}; exec(src, ns)
           for m in ('mk','md'):
               try: print(m, ns['stream_url'](m))
