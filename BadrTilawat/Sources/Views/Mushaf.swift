@@ -751,7 +751,9 @@ struct MushafPage: View {
         return segs.flatMap { sg -> [Tok] in
             // the words with where each starts in the piece (UTF-16, as the tajweed ranges are counted)
             var ws: [(String, Int)] = [], at = 0
-            for w in sg.text.split(separator: " ", omittingEmptySubsequences: false) {
+            // tajweed mode: the piece may read with the colour-coded mushaf's own pause marks (tajweed.json «_text»)
+            let text = (tajweed ? Tajweed.text(pg, sg.li, sg.si) : nil) ?? sg.text
+            for w in text.split(separator: " ", omittingEmptySubsequences: false) {
                 if !w.isEmpty { ws.append((String(w), at)) }
                 at += w.utf16.count + 1
             }

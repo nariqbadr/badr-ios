@@ -36,6 +36,7 @@ enum Tajweed {
         if let u = Bundle.main.url(forResource: "tajweed", withExtension: "json"), let raw = try? Data(contentsOf: u),
            let o = try? JSONSerialization.jsonObject(with: raw) as? [String: Any] {
             for (k, v) in o where !k.hasPrefix("_") { if let pg = v as? [String: [[Any]]] { d[k] = pg } }
+            if let t = o["_text"] as? [String: [String: String]] { texts = t }
             if let m = o["_marks"] as? [String: Any] {
                 var gl: [Int: CGPath] = [:]
                 for (k, v) in (m["g"] as? [String: String]) ?? [:] { if let g = Int(k) { gl[g] = svgPath(v) } }
@@ -85,6 +86,9 @@ enum Tajweed {
         guard let e = marksData?.pages[String(page)]?["\(li).\(si)"]?.first(where: { ($0.first as? NSNumber)?.intValue == w0 }) else { return nil }
         return wordMarks(e, from: 1)
     }
+    nonisolated(unsafe) private static var texts: [String: [String: String]] = [:]
+    /// the piece's text with the colour-coded mushaf's own pause marks, where they differ from the Madinah text
+    static func text(_ page: Int, _ li: Int, _ si: Int) -> String? { _ = load(); return texts[String(page)]?["\(li).\(si)"] }
     static var basmalaMarks: WordMarks? { _ = load(); return marksData?.basmala.first.flatMap { wordMarks($0, from: 1) } }
     static var upem: CGFloat { marksData?.upem ?? 2048 }
     /// the ranges on one printed piece of a page
