@@ -121,7 +121,9 @@ func shortTitle(_ t: Track) -> String {
 /// «منذ ٣ أيام» from the date it was added.
 func relAgo(_ t: Track) -> String {
     guard let d = Fmt.parse(t.createdAt.isEmpty ? t.publishAt : t.createdAt) else { return "" }
-    let days = Int(Date().timeIntervalSince(d) / 86400)
+    // calendar days, not 24-hour spans: last night's Isha is «أمس» this morning
+    let cal = Calendar.current
+    let days = max(0, cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: Date())).day ?? 0)
     switch days {
     case ..<1: return tr("اليوم")
     case ..<2: return tr("أمس")
