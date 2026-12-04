@@ -338,7 +338,7 @@ struct AppIconPicker: View {
                     Button {
                         guard UIApplication.shared.supportsAlternateIcons, !on else { return }
                         UIApplication.shared.setAlternateIconName(k == "silver" ? nil : "AppIcon-\(k)") { err in
-                            if err == nil { Task { @MainActor in current = k; Store.shared.applyDefaultTheme() } }
+                            if err == nil { Task { @MainActor in current = k } }
                         }
                     } label: {
                         VStack(spacing: 5) {

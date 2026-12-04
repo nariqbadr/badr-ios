@@ -120,7 +120,8 @@ private let introPal: [UInt32] = {
         let light = !(Themes.get(k).dark)
         return light ? [m(c[2]), m(c[0]), m(c[9]), m(c[8])] : [dk(m(c[0])), m(c[2]), m(c[8]), m(c[9])]
     }
-    return introCols[AppIconPicker.currentKey] ?? introCols["emerald"]!
+    // no look chosen: silver, whatever the icon outside
+    return introCols["silver"]!
 }()
 private func mix(_ a: UInt32, _ b: UInt32, _ t: Double) -> (Double, Double, Double) {
     let t = max(0, min(1, t)), f = { (v: UInt32, s: UInt32) in Double((v >> s) & 255) }
