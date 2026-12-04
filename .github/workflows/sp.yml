@@ -3,14 +3,14 @@ on: { push: { branches: [streamprobe] } }
 permissions: { contents: write }
 jobs:
   run:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - name: probe
         run: |
           sudo apt-get -qq update >/dev/null 2>&1 || true
-          curl -sL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz | tar xJ && export PATH=$PWD/$(ls -d ffmpeg-*-static):$PATH
+          curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n7.1-latest-linux64-gpl-7.1.tar.xz | tar xJ && export PATH=$PWD/$(ls -d ffmpeg-n7.1-*)/bin:$PATH && ffmpeg -version | head -1
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
           B=https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku
           curl -s -A "$UA" "$B/saudi_quran-avc1_600000=2-mp4a_145600_ara=3.m3u8" | tee /tmp/v.m3u8 | head -20
