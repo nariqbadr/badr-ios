@@ -1,28 +1,19 @@
 name: streamprobe
 on: { push: { branches: [streamprobe] } }
-permissions: { contents: write }
+permissions: { contents: read }
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
+    strategy: { matrix: { m: [mk, md] }, fail-fast: false }
     steps:
       - uses: actions/checkout@v4
-      - name: probe
+      - name: tools (as haram-rec)
+        timeout-minutes: 8
         run: |
-          sudo apt-get -qq update >/dev/null 2>&1 || true
-          curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz | tar xJ && export PATH=$PWD/ffmpeg-master-latest-linux64-gpl/bin:$PATH && ffmpeg -version | head -1
-          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
-          B=https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku
-          curl -s -A "$UA" "$B/saudi_quran-avc1_600000=2-mp4a_145600_ara=3.m3u8" | tee /tmp/v.m3u8 | head -20
-          SEG=$(grep -v '^#' /tmp/v.m3u8 | tail -1); echo "seg: $SEG"
-          curl -s -A "$UA" -o /tmp/s.ts -w "%{http_code} %{size_download}\n" "$B/$SEG"; file /tmp/s.ts
-          ffprobe -hide_banner /tmp/s.ts 2>&1 | tail -8
-          timeout 40 ffmpeg -hide_banner -loglevel info -y -user_agent "$UA" -rw_timeout 15000000 -i "$B/index.m3u8" -map 0:v:0 -map 0:a:0? -t 15 -c copy /tmp/t.ts > /tmp/ff.log 2>&1; echo "exit $?"; cat /tmp/ff.log | tail -30; ls -la /tmp/t.ts || true
-          python3 - <<'PY'
-          import sys; sys.argv=['x']
-          src=open('probe_src.py').read().split("def record")[0].replace("if __name__", "if False and __name__")
-          ns={}; exec(src, ns)
-          for m in ('mk','md'):
-              try: print(m, ns['stream_url'](m))
-              except Exception as e: print(m,'ERR',e)
-          PY
+          (curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz | tar -xJ -C /tmp && sudo cp /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffmpeg /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffprobe /usr/local/bin/) || (sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null)
+          which ffmpeg; ffmpeg -version | head -1
+      - name: record 1 min
+        run: |
+          mkdir -p out; python3 rec/rec.py record --mosque ${{ matrix.m }} --prayer fajr --minutes 1 --now
+          ls -la out; cat out/rec.json; ffprobe -hide_banner out/part00.ts 2>&1 | grep -E "Duration|Stream"
