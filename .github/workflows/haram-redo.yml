@@ -31,7 +31,7 @@ jobs:
         timeout-minutes: 8
         run: |
           # (3 Dec: apt hung 20 min twice) an ffmpeg build first (4 Dec: johnvansickle's fully static build crashed on reading the live stream — a static glibc can't look up hosts — so the Fajr recordings got nothing; BtbN's build links the system's libc), apt only if that fails
-          (curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz | tar -xJ -C /tmp \&\& sudo cp /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffmpeg /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffprobe /usr/local/bin/) || (sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null)
+          (curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz | tar -xJ -C /tmp && sudo cp /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffmpeg /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffprobe /usr/local/bin/) || (sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null)
           pip install -q internetarchive numpy
       - name: the kept video and the report
         run: |
