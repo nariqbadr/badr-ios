@@ -46,9 +46,11 @@ enum NewTracks {
         await Repo.shared.refresh()
         guard !Repo.shared.offline, let d = Repo.shared.data else { return }
         guard d.site.sec("notifications"), d.site.j["app"]["newTracksNotify"].bool(true) else { return }
+        // the site announces them at once now (Push): the list is kept up to date, nothing announced a second time
+        let pushed = UserDefaults.standard.bool(forKey: Push.okKey)
         let known = Set((UserDefaults.standard.string(forKey: knownKey) ?? "").split(separator: ",").map(String.init))
         UserDefaults.standard.set(d.recitations.map(\.id).joined(separator: ","), forKey: knownKey)
-        if known.isEmpty { return }
+        if known.isEmpty || pushed { return }
         let fresh = d.recitations.filter { !known.contains($0.id) && $0.collection != "haramain" }.prefix(3)
         if fresh.isEmpty { return }
         let c = UNUserNotificationCenter.current()

@@ -31,6 +31,7 @@ struct BadrApp: App {
             // «تلاوة جديدة»: the next background check
             if p == .background { NewTracks.schedule() }
             if p == .active {
+                Push.start()   // allowed since the last time (the adhan's question): the token now
                 Task { await repo.refresh(); if let t = repo.data?.site.defaultTheme { store.applyDefaultTheme(t) }; NewTracks.seed() }
                 // the place follows the phone each time the app opens or comes back (a guess from the internet is replaced; a city chosen by hand stays)
                 if RootView.shot == nil { Task { await Prayers.shared.relocateIfStale() } }
@@ -54,9 +55,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     /// portrait, except while a video is in full screen
     static var orientation: UIInterfaceOrientationMask = .portrait
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask { AppDelegate.orientation }
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) { Push.token(deviceToken) }
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {}
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         NewTracks.register()
+        Push.start()
         // (the simulator's check of the first open after an update) someone who already had the app
         // tests: the welcome done at the first opening (as «سماح ومتابعة» or «لاحقًا» leaves it)
         if ProcessInfo.processInfo.environment["BZ_ONBOARDED"] == "1" { UserDefaults.standard.set(true, forKey: "onboarded") }
