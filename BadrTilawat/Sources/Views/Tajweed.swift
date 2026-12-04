@@ -111,8 +111,16 @@ enum Tajweed {
     }
     static func nsColoured(_ w: String, _ runs: [(Int, Int, String)], font: UIFont, base: UIColor, dark: Bool) -> NSAttributedString {
         let a = NSMutableAttributedString(string: w, attributes: [.font: font, .foregroundColor: base])
-        let n = (w as NSString).length
-        for (s, e, k) in runs where s < e && e <= n { a.addAttribute(.foregroundColor, value: uiColor(k, dark: dark), range: NSRange(location: s, length: e - s)) }
+        let ns = w as NSString, n = ns.length
+        // 2.10.216: a run of marks alone is drawn by TajweedUILabel from its outline, never as a colour of its own (CoreText then
+        // shaped it apart from its letter and drew it astray); a colour reaches over its last letter's marks, so a letter and its
+        // marks are shaped together
+        func isMark(_ c: unichar) -> Bool { (0x610...0x61A).contains(c) || (0x64B...0x65F).contains(c) || c == 0x670 || (0x6D6...0x6ED).contains(c) || (0x8D3...0x8FF).contains(c) }
+        for (s, e, k) in runs where s < e && e <= n {
+            if (s..<e).allSatisfy({ isMark(ns.character(at: $0)) }) { continue }
+            var end = e; while end < n && isMark(ns.character(at: end)) { end += 1 }
+            a.addAttribute(.foregroundColor, value: uiColor(k, dark: dark), range: NSRange(location: s, length: end - s))
+        }
         return a
     }
 }
@@ -122,9 +130,10 @@ final class TajweedUILabel: UILabel {
     var marks: Tajweed.WordMarks? { didSet { setNeedsDisplay() } }
     var dark = false
     var baseColor: UIColor = .label
+    var mushafFont: UIFont?   // the word's font (the label's own font property is not the attributed text's)
     override func drawText(in rect: CGRect) {
         super.drawText(in: rect)
-        guard let m = marks, let f = font, let ctx = UIGraphicsGetCurrentContext() else { return }
+        guard let m = marks, let f = mushafFont, let ctx = UIGraphicsGetCurrentContext() else { return }
         // the text's box as UILabel draws it: its left edge and baseline; the outlines in font units, y up
         let tr = textRect(forBounds: rect, limitedToNumberOfLines: 1)
         let s = f.pointSize / Tajweed.upem, k = m.w > 0 ? tr.width / (m.w * s) : 1, baseY = tr.minY + f.ascender
@@ -154,7 +163,7 @@ struct TajweedLabel: UIViewRepresentable {
     func updateUIView(_ l: UILabel, context: Context) {
         let f = UIFont(name: MushafData.font, size: size) ?? .systemFont(ofSize: size)
         let new = Tajweed.nsColoured(text, runs, font: f, base: base, dark: dark)
-        if let tl = l as? TajweedUILabel { tl.dark = dark; tl.baseColor = base; tl.marks = marks }
+        if let tl = l as? TajweedUILabel { tl.dark = dark; tl.baseColor = base; tl.mushafFont = f; tl.marks = marks }
         if let old = l.attributedText, old.isEqual(to: new) { return }
         // the reading moving on: the word's letters pass softly to gold and back (as the plain words do), never at a jump
         if let old = l.attributedText, old.string == new.string, old.length > 0,
