@@ -11,14 +11,21 @@ GEO=$!
 unanr() { for t in 1 2 3; do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; b=$(adb shell cat /sdcard/u.xml | grep -oE 'text="(Wait|انتظار)"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '\[[0-9]+,[0-9]+\]' | head -1 | tr -d '[]' | tr ',' ' '); [ -z "$b" ] && return; adb shell input tap $b; sleep 5; done; }
 go() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true --es open "$2" > /dev/null; sleep "$3"; unanr; sleep 3; adb exec-out screencap -p > "shots/$1.png"; }
 go() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true --es theme silver --es tj "$4" --es open "$2" > /dev/null; sleep "$3"; unanr; sleep 3; adb exec-out screencap -p > "shots/$1.png"; }
-goS() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true --es theme silver --es tj 0 --es open "$2" > /dev/null; sleep "$3"; unanr; adb shell input swipe 540 1900 540 1050 700; sleep 4; adb exec-out screencap -p > "shots/$1.png"; }
-go home home 45 0
-go mushaf mushaf 40 1
-goS recitations recitations 30
-go watch watch 35 0
+sc() { # name, extra flags
+  adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true $2 --es open intro > /dev/null; sleep 2; adb exec-out screencap -p > "shots/$1-i1.png"; sleep 2; adb exec-out screencap -p > "shots/$1-i2.png"
+  adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true $2 --es open home > /dev/null; sleep 25; unanr; sleep 2; adb exec-out screencap -p > "shots/$1-home.png"
+}
+adb shell am start -W -n $P/.MainActivity --ez shot true --es open home > /dev/null; sleep 40; unanr
+sc a-default "--ez notheme true --es icon silver"
+sc b-icon-navy "--ez notheme true --es icon navy"
+sc c-icon-emerald "--ez notheme true --es icon emerald"
+sc d-copper "--es theme copper --es icon silver"
+sc e-nightblue-iconemerald "--es theme nightblue --es icon emerald"
+sc f-dark-chosen "--es theme dark --es icon silver"
+sc g-marble-iconnavy "--es theme marble --es icon navy"
+sc h-back-silver "--es theme silver --es icon navy"
+adb shell "setprop persist.sys.timezone Asia/Riyadh; cmd alarm set-timezone Asia/Riyadh; service call alarm 3 s16 Asia/Riyadh" || true; sleep 3; adb shell date > shots/date.txt
 go prayer prayer 30 0
-go adhkar adhkar 20 0
-go listen listen 25 0
 adb shell wm size > shots/size.txt
 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 kill $GEO 2>/dev/null || true
