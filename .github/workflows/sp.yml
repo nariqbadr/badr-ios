@@ -1,0 +1,26 @@
+name: streamprobe
+on: { push: { branches: [streamprobe] } }
+permissions: { contents: write }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: probe
+        run: |
+          sudo apt-get -qq update >/dev/null 2>&1 || true
+          curl -sL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz | tar xJ && export PATH=$PWD/$(ls -d ffmpeg-*-static):$PATH
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
+          for u in https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku/index.m3u8 https://cdn-globecast.akamaized.net/live/eds/saudi_sunnah/hls_roku/index.m3u8; do
+            echo "=== $u"; curl -s -A "$UA" -D - "$u" | head -30
+            timeout 40 ffmpeg -loglevel info -y -user_agent "$UA" -rw_timeout 15000000 -i "$u" -map 0:v:0 -map 0:a:0? -t 20 -c copy /tmp/t.ts 2>&1 | tail -25; ls -la /tmp/t.ts || true
+          done
+          python3 - <<'PY'
+          import sys; sys.argv=['x']
+          src=open('probe_src.py').read().split("def record")[0]
+          ns={}; exec(src, ns)
+          for m in ('mk','md'):
+              try: print(m, ns['stream_url'](m))
+              except Exception as e: print(m,'ERR',e)
+          PY

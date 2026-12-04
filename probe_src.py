@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+"""
+Records one prayer of the Two Holy Mosques from the official broadcast and cuts each loud rak'ah's recitation:
+from the takbir that starts it (takbirat al-ihram, or the takbir rising from sujood) up to the takbir of ruku'.
+
+  rec.py record  --mosque mk --prayer fajr [--minutes 65] [--now]   wait for the adhan, record the whole prayer
+  rec.py analyze --mosque mk --prayer fajr                            find the takbirs, the rak'ahs, the ayahs; cut
+"""
+import argparse, json, os, re, subprocess, sys, time, datetime as dt, urllib.request, math
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cut import echo_end, takbir_end_before
+
+# the official platform «الأولى» (1080p): its player API gives a signed address; the old 480p feed stays as the fallback
+ALOULA = {'mk': 7, 'md': 6}
+STREAMS = {'mk': 'https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku/index.m3u8',
+           'md': 'https://cdn-globecast.akamaized.net/live/eds/saudi_sunnah/hls_roku/index.m3u8'}
+UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36'
+
+def stream_url(mosque):
+    """the 1080p variant of the official stream (signed, fetched fresh), or the 480p fallback"""
+    try:
+        req = urllib.request.Request(f'https://aloula.faulio.com/api/v1.1/channels/{ALOULA[mosque]}/player',
+                                     headers={'User-Agent': UA, 'Accept': 'application/json', 'Referer': 'https://aloula.sba.sa/', 'Origin': 'https://aloula.sba.sa'})
+        master = json.loads(urllib.request.urlopen(req, timeout=20).read())['streams']['hls']
+        txt = urllib.request.urlopen(urllib.request.Request(master, headers={'User-Agent': UA}), timeout=20).read().decode()
+        best, bw = None, -1
+        lines = txt.splitlines()
+        for i, l in enumerate(lines):
+            if l.startswith('#EXT-X-STREAM-INF'):
+                b = int(re.search(r'BANDWIDTH=(\d+)', l).group(1)); u = lines[i + 1].strip()
+                if b > bw: bw, best = b, u
+        if best:
+            # the signed query has slashes of its own: the base is taken from the path only
+            return best if best.startswith('http') else master.split('?', 1)[0].rsplit('/', 1)[0] + '/' + best, 'aloula'
+    except Exception as e:
+        log('aloula failed:', e)
+    return STREAMS[mosque], 'globecast'
+PLACE = {'mk': (21.4225, 39.8262), 'md': (24.4672, 39.6111)}
+AST = dt.timezone(dt.timedelta(hours=3))
+OUT = os.environ.get('OUT', 'out')
+os.makedirs(OUT, exist_ok=True)
+
+def log(*a): print(time.strftime('%H:%M:%S'), *a, flush=True)
+def get(url, timeout=30):
+    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 haram-recorder'})
+    with urllib.request.urlopen(req, timeout=timeout) as r: return r.read()
+
+def prayer_time(mosque, prayer, day=None):
+    day = day or dt.datetime.now(AST).date()
+    lat, lon = PLACE[mosque]
+    j = json.loads(get(f'https://api.aladhan.com/v1/timings/{day.strftime("%d-%m-%Y")}?latitude={lat}&longitude={lon}&method=4'))
+    hm = j['data']['timings'][{'fajr': 'Fajr', 'dhuhr': 'Dhuhr', 'asr': 'Asr', 'maghrib': 'Maghrib', 'isha': 'Isha'}[prayer]][:5]
+    h, m = map(int, hm.split(':'))
+    return dt.datetime.combine(day, dt.time(h, m), AST)
+
+def record(a):
+    adhan = prayer_time(a.mosque, a.prayer)
+    start = dt.datetime.now(AST) if a.now else adhan - dt.timedelta(minutes=3)
+    end = start + dt.timedelta(minutes=a.minutes)
+    log('adhan', adhan.isoformat(), 'record', start.isoformat(), '→', end.isoformat())
+    wait = (start - dt.datetime.now(AST)).total_seconds()
+    if wait > 0: log(f'waiting {wait/60:.1f} min'); time.sleep(wait)
+    parts = []; fails = 0
+    while dt.datetime.now(AST) < end - dt.timedelta(seconds=5):
+        left = int((end - dt.datetime.now(AST)).total_seconds())
+        fn = f'{OUT}/part{len(parts):02d}.ts'
+        t0 = time.time()
+        # two quick failures of the official stream in a row: the 480p fallback for this part
+        url, src = stream_url(a.mosque) if fails < 2 else (STREAMS[a.mosque], 'globecast')
+        log('source', src)
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-user_agent', UA, '-rw_timeout', '15000000', '-i', url, '-map', '0:v:0', '-map', '0:a:0?', '-t', str(left), '-c', 'copy', fn])
+        if os.path.exists(fn) and os.path.getsize(fn) > 100000:
+            parts.append({'file': fn, 'wall': t0, 'src': src}); fails = 0
+        else:
+            fails += 1; time.sleep(3)
+        log('part', fn, 'ended after', int(time.time() - t0), 's')
+    json.dump({'mosque': a.mosque, 'prayer': a.prayer, 'adhan': adhan.isoformat(), 'parts': parts}, open(f'{OUT}/rec.json', 'w'))
+
+# ------------------------------------------------------------------ analysis
+AR_DIAC = re.compile('[ؐ-ًؚ-ٰٟۖ-ۭـ]')
+# a word of «سمع الله لمن حمده» / «ربنا ولك الحمد» as Whisper writes it (سميع، حميده، ربلك …)
+SAMI_W = re.compile(r'^(سمع|سميع|سمعا|لمن|ربلك|ولك|لك)$|حم[يى]?د')
+
+def norm(s):
+    s = AR_DIAC.sub('', s)
+    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ٱ', 'ا'), ('ى', 'ي'), ('ة', 'ه'), ('ؤ', 'و'), ('ئ', 'ي'), ('ء', '')): s = s.replace(a, b)
+    return re.sub(r'[^ء-ي ]', ' ', s).split()
+
+def is_takbir(text):
+    w = ''.join(norm(text))
+    return 'اللهاكبر' in w or ('اكبر' in w and len(w) <= 14)
+
+def rms_env(pcm, sr=16000, hop=160):
+    import numpy as np
+    n = len(pcm) // hop
+    x = pcm[:n * hop].reshape(n, hop)
+    return np.sqrt((x ** 2).mean(axis=1) + 1e-12)   # one value per 10 ms
+
+def analyze(a):
+    import numpy as np
+    from faster_whisper import WhisperModel
+    from rapidfuzz import fuzz
+    meta = json.load(open(f'{OUT}/rec.json'))
+    # one audio track for the whole recording (parts joined)
+    with open(f'{OUT}/list.txt', 'w') as f:
+        for p in meta['parts']: f.write(f"file '{os.path.basename(p['file'])}'\n")
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', f'{OUT}/list.txt', '-c', 'copy', f'{OUT}/all.ts'], check=True)
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', f'{OUT}/all.ts', '-ac', '1', '-ar', '16000', '-f', 's16le', f'{OUT}/a.raw'], check=True)
+    pcm = np.frombuffer(open(f'{OUT}/a.raw', 'rb').read(), dtype=np.int16).astype(np.float32) / 32768
+    dur = len(pcm) / 16000
+    log(f'audio {dur/60:.1f} min')
+    model = WhisperModel(os.environ.get('WHISPER', 'small'), device='cpu', compute_type='int8', cpu_threads=os.cpu_count())
+    segs, _ = model.transcribe(pcm, language='ar', word_timestamps=True, vad_filter=True, vad_parameters={'min_silence_duration_ms': 700}, beam_size=2, condition_on_previous_text=False)
+    words = []; segl = []
+    for s in segs:
+        segl.append({'s': round(s.start, 2), 'e': round(s.end, 2), 't': s.text.strip()})
+        for w in (s.words or []): words.append({'s': w.start, 'e': w.end, 'w': w.word.strip()})
+    json.dump(segl, open(f'{OUT}/transcript.json', 'w'), ensure_ascii=False, indent=0)
+    json.dump([{'s': round(w['s'], 2), 'e': round(w['e'], 2), 'w': w['w']} for w in words], open(f'{OUT}/words.json', 'w'), ensure_ascii=False)
+    # the whole sound kept (an artifact of the run), so a cut can be checked and the analysis run again
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', f'{OUT}/all.ts', '-vn', '-ac', '1', '-c:a', 'aac', '-b:a', '48k', f'{OUT}/audio.m4a'])
+    log(f'{len(segl)} segments')
+    env = rms_env(pcm)
+    thr = max(np.percentile(env, 30) * 3, 0.004)
+    voiced = env > thr
+
+    def onset_near(t, back=1.5, fwd=0.6):
+        """the first 10 ms frame of speech at or just before t (the true start of the word)"""
+        i0, i1 = max(0, int((t - back) * 100)), min(len(env) - 1, int((t + fwd) * 100))
+        idx = None
+        for i in range(i1, i0 - 1, -1):
+            if voiced[i]: idx = i
+            elif idx is not None and not voiced[i] and not voiced[max(0, i - 15):i].any(): break
+        return (idx if idx is not None else int(t * 100)) / 100
+
+    # 0) the iqama: «قد قامت الصلاة» — nothing before it is the prayer (the du'a before it ends «… يا رب العالمين», which was
+    # taken for a Fatiha on 3 Dec Fajr)
+    iq = next((s['s'] for s in segl if 'قامت' in norm(s['t']) and fuzz.partial_ratio('قد قامت الصلاه', ' '.join(norm(s['t']))) >= 85), None)
+    after = (iq or 0) + 5
+    nw = [(w['s'], (norm(w['w']) or [''])[0]) for w in words]
+    # 1) the Fatiha of each loud rak'ah: the words «الحمد لله … العالمين» (the word's own time: a segment's start can be
+    # far before it when whisper joins a silence to it), never «ربنا لك الحمد» / «ولك الحمد»; Fajr, Maghrib and Isha
+    # have two loud rak'ahs
+    LOUD = {'fajr': 2, 'maghrib': 2, 'isha': 2}.get(a.prayer, 2)
+    fat = []
+    for i, (t, w) in enumerate(nw):
+        if t < after or w != 'الحمد' or (i > 0 and nw[i - 1][1] in ('لك', 'ولك')): continue
+        nxt3 = ' '.join(x[1] for x in nw[i + 1:i + 6])
+        if not (nxt3.startswith('لله') and fuzz.partial_ratio('لله رب العالمين', nxt3) >= 75): continue
+        if fat and t - fat[-1] <= 60: continue
+        fat.append(round(t, 2))
+        if len(fat) >= LOUD: break
+    if not fat:
+        for s in segl:
+            w = ' '.join(norm(s['t']))
+            if s['s'] >= after and 'الحمد' in w and fuzz.partial_ratio('الحمد لله رب العالمين', w) >= 80 and (not fat or s['s'] - fat[-1] > 60): fat.append(s['s'])
+        fat = fat[:LOUD]
+    # Whisper may place the Fatiha's first word a minute early (3 Dec Isha in Makkah: «الحمد» at 623 s, «لله» at 684 s — the
+    # sujud between them): when the next word is > 8 s after it, the Fatiha starts just before that next word
+    for k, f in enumerate(fat):
+        i = next((n for n, w in enumerate(words) if w['s'] >= f - 0.5), None)
+        if i is not None and i + 1 < len(words) and words[i + 1]['s'] - words[i]['e'] > 8: fat[k] = round(words[i + 1]['s'] - 1.0, 2)
+    log('fatiha at', fat)
+
+    def gap_before(t, min_len=3.0, max_back=45.0):
+        """going back from t: the first silence of at least min_len s (blips under 0.15 s inside it let pass); where it starts"""
+        i = int(t * 100); lo = max(0, int((t - max_back) * 100))
+        while i > lo:
+            while i > lo and voiced[i]: i -= 1
+            j = i
+            while j > lo:
+                if not voiced[j]: j -= 1; continue
+                k = j
+                while k > lo and voiced[k]: k -= 1
+                if j - k < 15: j = k; continue
+                break
+            if (i - j) / 100 >= min_len: return (j + 1) / 100
+            i = j
+        return None
+    # takbir candidates: segments that are only «الله أكبر», plus short voiced bursts (≤3 s) followed by ≥4 s silence
+    tak = [s for s in segl if is_takbir(s['t'])]
+    rakahs = []
+    for k, f0 in enumerate(fat):
+        nxt = fat[k + 1] if k + 1 < len(fat) else dur
+        # start: the takbir just before this Fatiha (≤ 60 s before: the opening du'a is silent)
+        # (not the takbirs ending the iqama itself)
+        before = [t for t in tak if f0 - 60 <= t['s'] < f0 and (iq is None or t['s'] > iq + 18)] if k == 0 else []
+        start = onset_near(before[-1]['s']) if before else None
+        how_s = 'whisper' if before else 'energy'
+        if start is None and k > 0:
+            # rising for this rak'ah: back from the Fatiha over its first words, a short pause, then the takbir burst,
+            # which starts after ≥2 s of silence (the prostration)
+            i = int(f0 * 100)
+            while i > 0 and voiced[i]: i -= 1
+            j = i
+            while j > i - 400 and not voiced[j]: j -= 1
+            t1 = j
+            while t1 > j - 1200 and (voiced[t1] or voiced[max(0, t1 - 200):t1].any()): t1 -= 1
+            start = (t1 + 1) / 100
+            while not voiced[int(start * 100)] and start < j / 100: start += 0.01
+        if start is None:
+            # the last short burst after a silence before the Fatiha
+            i = int(f0 * 100) - 1
+            while i > 0 and voiced[i]: i -= 1
+            j = i
+            while j > max(0, i - 6000) and not voiced[j]: j -= 1
+            k2 = j
+            while k2 > 0 and voiced[k2]: k2 -= 1
+            start = onset_near((k2 + 1) / 100 + 0.3, back=1.5, fwd=0.3)
+        # end: as he bows — the end of the ruku' takbir. The ruku' is the first long silence (≥6.5 s: the imam bows and
+        # the Haram is silent) after the Fatiha and the surah; the sound just before it is the takbir, so the rak'ah ends
+        # where that silence starts. (2 Dec Maghrib: «سمع الله لمن حمده» came out garbled and the old fallback cut 35 s
+        # late in the 1st rak'ah, and ran to the end of the recording in the 2nd.)
+        end = None; how_e = 'sami'
+        # the rising from the ruku': «سمع الله لمن حمده» (its first word's time); the rak'ah ends where the silence of the
+        # ruku' before it starts (the takbir of the ruku' just said). The silence after «آمين» (the imam waits for the people)
+        # is not the ruku' (3 Dec Fajr was cut there, 40 s in)
+        sami = next((t for k2, (t, w) in enumerate(nw) if f0 + 20 < t < nxt and w in ('سمع', 'سميع', 'سمعا') and ' '.join(x[1] for x in nw[k2 + 1:k2 + 3]).startswith('الله')), None)
+        if sami is not None:
+            g = gap_before(sami, 3.0, 45.0)
+            if g is not None and g > f0 + 20: end = g + 0.25
+        how_e = 'sami' if end is not None else 'silence'
+        i = int((f0 + 60) * 100); stop = min(len(voiced) - 1, int((sami if sami else nxt) * 100))
+        if end is not None: i = stop
+        while i < stop:
+            if not voiced[i]:
+                j = i
+                while j < stop and not voiced[j]: j += 1
+                if j - i >= 650 and voiced[max(0, i - 120):i].any():
+                    end = i / 100 + 0.25; break
+                i = j
+            i += 1
+        if end is None and sami is None:
+            sseg = next((x for x in segl if f0 + 20 < x['e'] and x['s'] < nxt and fuzz.partial_ratio('سمع الله لمن حمده', ' '.join(norm(x['t']))) >= 70), None)
+            if sseg:
+                i = int(sseg['s'] * 100)
+                while i > 0 and voiced[i]: i -= 1
+                j = i
+                while j > i - 3000 and not voiced[j]: j -= 1
+                if i - j >= 150: end = (j + 1) / 100 + 0.25; how_e = 'sami'
+        # the ruku' by the words first (3 Dec Isha: in Madinah the people's sound filled the ruku' silence and the 2nd rak'ah
+        # was lost; in Makkah Whisper heard the ruku' takbir as «الله سمع» and the 2nd rak'ah was cut 20 s early): the first
+        # pause of ≥ 6 s between the words, 50 s or more after the Fatiha began (past the pause for «آمين»), that is followed
+        # by «سمع الله لمن حمده» / «ربنا ولك الحمد» (not by a takbir, not by the next Fatiha); the rak'ah ends 1 s after the
+        # word before it (the ruku' takbir). Whisper's own gaps inside the recitation are followed by ayat, so they are passed.
+        wend = None
+        for a, b in zip(words, words[1:]):
+            if a['e'] < f0 + 50: continue
+            if a['e'] >= nxt: break
+            if b['s'] - a['e'] < 6.0: continue
+            after = [norm(w['w'])[0] if norm(w['w']) else '' for w in words if b['s'] <= w['s'] <= b['s'] + 25][:5]
+            if after and after[0] not in ('أكبر', 'اكبر') and 'لله' not in after[:3] and any(SAMI_W.search(x) for x in after):
+                te = takbir_end_before(voiced, b['s'])
+                wend = te if te is not None and te > a['e'] else max(min(b['s'] - 0.5, a['e'] + 1.0), echo_end(voiced, a['e'], min(b['s'] - 0.5, a['e'] + 9.0))); break
+            # a pause of ≥ 20 s with no «سمع الله لمن حمده» after it: the sujud — the recitation is over, the other ways decide
+            if b['s'] - a['e'] >= 20: break
+        if wend is not None: end = wend; how_e = 'words'
+        if end is None: continue
+        start = max(0, start - 0.25)   # a breath before the takbir
+        rakahs.append({'rakah': k + 1, 'start': round(start, 2), 'end': round(end, 2), 'start_by': how_s, 'end_by': how_e, 'len': round(end - start, 1)})
+    # 3) the ayahs of each rak'ah: best match in the Quran text, word windows
+    quran = json.loads(get('https://api.alquran.cloud/v1/quran/quran-simple-clean', 60))['data']['surahs']
+    ayat = [(s['number'], a['numberInSurah'], ' '.join(norm(a['text']))) for s in quran for a in s['ayahs']]
+    for r in rakahs:
+        txt = [s for s in segl if r['start'] - 0.5 <= s['s'] < r['end']]
+        found = []
+        for s in txt:
+            w = ' '.join(norm(s['t']))
+            if len(w) < 8 or is_takbir(s['t']): continue
+            best = max(ayat, key=lambda x: fuzz.partial_ratio(w, x[2]) if len(x[2]) >= len(w) * .6 else fuzz.ratio(w, x[2]))
+            sc = fuzz.partial_ratio(w, best[2])
+            if sc >= 70: found.append((best[0], best[1], sc))
+        found = [f for f in found if f[0] != 1]   # the Fatiha itself
+        if found:
+            from collections import Counter
+            su = Counter(f[0] for f in found).most_common(1)[0][0]
+            ay = sorted(f[1] for f in found if f[0] == su)
+            r.update({'surah': su, 'from': ay[0], 'to': ay[-1], 'matched': len(found)})
+    rep = {'mosque': meta['mosque'], 'prayer': meta['prayer'], 'adhan': meta['adhan'], 'record_start': dt.datetime.fromtimestamp(meta['parts'][0]['wall'], AST).isoformat() if meta['parts'] else '',
+           'iqama_at_s': iq, 'rakahs': rakahs, 'fatiha_at': fat, 'audio_min': round(dur / 60, 1)}
+    if iq is not None and meta['parts']:
+        t_iq = dt.datetime.fromtimestamp(meta['parts'][0]['wall'] + iq, AST)
+        rep['iqama_clock'] = t_iq.strftime('%H:%M:%S'); rep['iqama_after_adhan_min'] = round((t_iq - dt.datetime.fromisoformat(meta['adhan'])).total_seconds() / 60, 1)
+    json.dump(rep, open(f'{OUT}/report.json', 'w'), ensure_ascii=False, indent=1)
+    log(json.dumps(rep, ensure_ascii=False))
+    # 4) the cuts (frame-exact: re-encoded), and pictures of the sound around each cut for checking
+    import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
+    for r in rakahs:
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-ss', str(max(0, r['start'])), '-to', str(r['end']), '-i', f'{OUT}/all.ts',
+                        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-maxrate', '6M', '-bufsize', '12M', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', f'{OUT}/rakah{r["rakah"]}.mp4'], check=True)
+        fig, ax = plt.subplots(2, 1, figsize=(10, 4))
+        for axi, (t, lab) in zip(ax, ((r['start'], 'start'), (r['end'], 'end'))):
+            i0, i1 = int((t - 4) * 100), int((t + 4) * 100)
+            xs = [x / 100 - t for x in range(max(0, i0), min(len(env), i1))]
+            axi.plot(xs, env[max(0, i0):min(len(env), i1)]); axi.axvline(0, color='r'); axi.set_title(f"rak'ah {r['rakah']} {lab} @ {t:.2f}s")
+            for s in segl:
+                if t - 4 <= s['s'] <= t + 4: axi.text(s['s'] - t, axi.get_ylim()[1] * .8, s['t'][:30], fontsize=7)
+        fig.tight_layout(); fig.savefig(f'{OUT}/cut{r["rakah"]}.png', dpi=90); plt.close(fig)
+        # what is heard in the first and last 4 s of the cut
+        for lab, ss in (('head', r['start']), ('tail', r['end'] - 4)):
+            seg = pcm[int(max(0, ss) * 16000):int((max(0, ss) + 4) * 16000)]
+            t2, _ = model.transcribe(seg, language='ar', beam_size=2)
+            r[lab] = ' '.join(x.text.strip() for x in t2)
+    # 5) the prayer as ONE video: the loud rak'ahs' recitations one after another (no ruku' or sujud between them),
+    # with a chapter at each rak'ah («الركعة الأولى: سورة …»)
+    if rakahs:
+        SUR = json.loads(get('https://api.alquran.cloud/v1/meta', 60))['data']['surahs']['references']
+        ordn = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة']
+        with open(f'{OUT}/join.txt', 'w') as f:
+            for r in rakahs: f.write(f"file 'rakah{r['rakah']}.mp4'\n")
+        meta_txt = ';FFMETADATA1\n'; t0 = 0.0
+        for r in rakahs:
+            ln = r['end'] - max(0, r['start']); name = SUR[r['surah'] - 1]['name'] if r.get('surah') else ''
+            meta_txt += f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={int(t0 * 1000)}\nEND={int((t0 + ln) * 1000)}\ntitle=الركعة {ordn[min(3, r['rakah'] - 1)]}{(': ' + name) if name else ''}\n"
+            r['at_in_video'] = round(t0, 2); t0 += ln
+        open(f'{OUT}/chapters.txt', 'w').write(meta_txt)
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', f'{OUT}/join.txt', '-i', f'{OUT}/chapters.txt',
+                        '-map_metadata', '1', '-map_chapters', '1', '-c', 'copy', '-movflags', '+faststart', f'{OUT}/prayer.mp4'], check=True)
+        rep['video'] = {'file': 'prayer.mp4', 'len': round(t0, 1)}
+    json.dump(rep, open(f'{OUT}/report.json', 'w'), ensure_ascii=False, indent=1)
+    log(json.dumps(rep, ensure_ascii=False))
+
+if __name__ == '__main__':
+    p = argparse.ArgumentParser(); p.add_argument('cmd'); p.add_argument('--mosque', default='mk'); p.add_argument('--prayer', default='fajr')
+    p.add_argument('--minutes', type=int, default=65); p.add_argument('--now', action='store_true')
+    a = p.parse_args()
+    {'record': record, 'analyze': analyze}[a.cmd](a)
