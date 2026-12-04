@@ -7,7 +7,7 @@ adb shell cmd locale set-app-locales $P --locales ar || true
 noanr() { for j in 1 2 3; do if adb shell dumpsys window windows | grep -qE "Application Not Responding|isn.t responding"; then adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; sleep 2; fi; done; }
 run() { adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity --ez shot true "$@" > /dev/null; }
 run; sleep 60; noanr
-for pg in 548 1 2 602 312; do
+for pg in 548 1 2 602 312 318 395; do
   run --es tj 1 --es theme parchment --es open page/$pg --es msize 1 --ez nomaint true; sleep 35; noanr
   adb exec-out screencap -p > shots/p$pg-light.png
 done
