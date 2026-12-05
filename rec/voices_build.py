@@ -59,6 +59,25 @@ def main():
         if prints:
             json.dump({'id': pid, 'name': nm, 'prints': prints}, open(f'{LOG}/voices/{pid}.json', 'w'), ensure_ascii=False)
             print(f'{pid}: {len(prints)} prints', flush=True)
+    # imams with no recitations on mp3quran: their own recordings on YouTube (YT_REFS «id=url,id=url», given by the site's owner)
+    for pair in [x for x in os.environ.get('YT_REFS', '').split(',') if '=' in x]:
+        pid, url = pair.split('=', 1); pid = pid.strip(); url = url.strip()
+        try:
+            subprocess.run(['yt-dlp', '-q', '--no-playlist', '-f', 'bestaudio', '--download-sections', '*20-260', '-o', '/tmp/yt.%(ext)s', url], check=True, timeout=600)
+            f = next(iter(glob.glob('/tmp/yt.*')))
+            raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', f, '-ac', '1', '-ar', '16000', '-f', 's16le', '-'], capture_output=True).stdout
+            for g in glob.glob('/tmp/yt.*'): os.remove(g)
+            pcm = np.frombuffer(raw, np.int16).astype(np.float32) / 32768
+            if len(pcm) < 16000 * 40: print(f'{pid}: youtube too short', flush=True); continue
+            n = len(pcm) / 16000; prints = []
+            for a in range(0, int(n) - 40, 60):   # one print a minute
+                v = voice.embed(pcm, [(a, min(n, a + 60))], most=8)
+                if v: prints.append({'src': f'youtube:{url}@{a}', 'v': [round(x, 5) for x in v]})
+            fp = f'{LOG}/voices/{pid}.json'
+            j = json.load(open(fp)) if os.path.exists(fp) else {'id': pid, 'name': next((t[1] for t in table if t[0] == pid), pid), 'prints': []}
+            j['prints'] = [x for x in j['prints'] if not x['src'].startswith('youtube:' + url)] + prints
+            json.dump(j, open(fp, 'w'), ensure_ascii=False); print(f'{pid}: {len(prints)} prints from youtube', flush=True)
+        except Exception as e: print(f'{pid}: youtube failed {str(e)[:160]}', flush=True)
     # how alike the imams are to each other (a check of the threshold)
     refs = voice.references(LOG)
     ks = sorted(refs); cents = {k: voice.centroid(refs[k]) for k in ks}
