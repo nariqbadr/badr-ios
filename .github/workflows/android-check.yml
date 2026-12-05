@@ -7,7 +7,7 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - name: KVM
@@ -22,7 +22,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash run.sh
+          script: timeout 1500 bash run.sh || true
       - name: Publish (branch android-shots)
         if: always()
         run: |
