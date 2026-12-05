@@ -324,7 +324,7 @@ struct SearchView: View {
         let d = repo.data
         let rs = n.isEmpty ? [] : Array((d?.reciters ?? []).filter { QuranMeta.norm($0.name).contains(n) }.prefix(5))
         let ts = n.isEmpty ? [] : Array((d?.recitations ?? []).filter { QuranMeta.norm("\($0.title) \($0.surah) \(repo.reciter($0.reciterId)?.name ?? "") \($0.tags.joined(separator: " ")) \($0.location)").contains(n) }.prefix(15))
-        let fs = n.isEmpty ? [] : Array((d?.fiqh ?? []).filter { QuranMeta.norm($0.title).contains(n) }.prefix(5))
+        let fs = n.isEmpty ? [] : Array((d?.lessons ?? []).filter { QuranMeta.norm($0.title).contains(n) }.prefix(6))
         let sn = n.replacingOccurrences(of: "^سوره", with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
         let ss = n.isEmpty ? [] : Array(Quran.surahs.indices.filter { QuranMeta.norm(Quran.surahs[$0]).contains(sn) || "\($0 + 1)" == n }.prefix(4))
         VStack(spacing: 0) {
@@ -358,12 +358,12 @@ struct SearchView: View {
                     }
                     if !ts.isEmpty { SectionHead(title: tr("التلاوات")); ForEach(ts) { TrackRow(t: $0, list: ts) } }
                     if !fs.isEmpty {
-                        SectionHead(title: tr("دروس الفقه"))
+                        SectionHead(title: Lessons.title)
                         ForEach(fs) { f in
                             Button { ui.go(.fiqh) } label: {
                                 HStack(spacing: 12) {
-                                    RemoteImage(raw: ytId(f.video).map { "https://i.ytimg.com/vi/\($0)/default.jpg" }).frame(width: 72, height: 52).clipShape(RoundedRectangle(cornerRadius: 14))
-                                    VStack(alignment: .leading, spacing: 1) { ATText(f.title).font(F.plex(14, .semibold)).foregroundStyle(c.text).lineLimit(2); Text(nm(f.teacher)).font(F.plex(12.5)).foregroundStyle(c.muted) }
+                                    RemoteImage(raw: ytId(f.video).map { "https://i.ytimg.com/vi/\($0)/default.jpg" } ?? d?.series.first { $0.id == f.series }?.cover).frame(width: 72, height: 52).clipShape(RoundedRectangle(cornerRadius: 14))
+                                    VStack(alignment: .leading, spacing: 1) { ATText(f.title).font(F.plex(14, .semibold)).foregroundStyle(c.text).lineLimit(2); Text(nm(d?.series.first { $0.id == f.series }.map { $0.speaker.isEmpty ? $0.title : $0.speaker } ?? f.teacher)).font(F.plex(12.5)).foregroundStyle(c.muted) }
                                     Spacer()
                                 }.padding(.horizontal, 18).padding(.vertical, 8)
                             }.buttonStyle(.plain)

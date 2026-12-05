@@ -60,9 +60,13 @@ final class Store: ObservableObject {
     func savePosition(_ id: String, _ sec: Double, _ dur: Double) {
         var p = d.dictionary(forKey: "positions") as? [String: Double] ?? [:]
         if dur > 0, sec > 10, sec < dur - 15 { p[id] = sec } else { p.removeValue(forKey: id) }
+        if id.hasPrefix("lesson-"), dur > 0, sec >= dur - 15 { markHeard(id) }
         d.set(p, forKey: "positions")
     }
     func position(_ id: String) -> Double { (d.dictionary(forKey: "positions") as? [String: Double])?[id] ?? 0 }
+    /// «الدروس العلمية»: lessons heard to their end (a ✓ in the list)
+    func heard(_ id: String) -> Bool { (d.stringArray(forKey: "lessonsHeard") ?? []).contains(id) }
+    func markHeard(_ id: String) { var a = d.stringArray(forKey: "lessonsHeard") ?? []; if !a.contains(id) { a.append(id); d.set(Array(a.suffix(2000)), forKey: "lessonsHeard") } }
 
     func str(_ k: String, _ def: String = "") -> String { d.string(forKey: k) ?? def }
     func set(_ k: String, _ v: String) { d.set(v, forKey: k) }

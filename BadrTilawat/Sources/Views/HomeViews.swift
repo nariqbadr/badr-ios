@@ -128,7 +128,7 @@ struct QuickTiles: View {
                 T(icon: "image", title: tr("صمّم آية"), go: "maker", sec: "maker"), T(icon: "library", title: tr("مكتبتي"), go: "library", sec: nil),
                 T(icon: "play", title: tr("القرآن كاملًا"), go: "listen", sec: "mushaf"),
                 T(icon: "chat", title: tr("المجتمع"), go: "community", sec: "community"), T(icon: "live", title: tr("البث المباشر"), go: "live", sec: "live"),
-                T(icon: "scroll", title: tr("دروس الفقه"), go: "fiqh", sec: "fiqh"), T(icon: "clock", title: tr("الخط الزمني"), go: "timeline", sec: "timeline"),
+                T(icon: "scroll", title: Lessons.title, go: "fiqh", sec: "fiqh"), T(icon: "clock", title: tr("الخط الزمني"), go: "timeline", sec: "timeline"),
                 T(icon: "user", title: tr("عن الشيخ"), go: "about", sec: "about")]
             .filter { $0.sec == nil || s?.sec($0.sec!) != false }.filter { $0.sec != "mosques" || mosquesOn }.filter { $0.go != "listen" || !repo.quranRecs().isEmpty }.filter { $0.go != "live" || s?.liveOn != false }
     }
@@ -264,7 +264,7 @@ struct ExploreTiles: View {
         let s = repo.data?.site
         let tiles: [(String, String, String, String, String?)] = [
             ("waveform", tr("اقرأ واستمع واحفظ"), tr("الآيات تضيء مع الصوت"), "read", "mushaf"), ("live", tr("البث المباشر"), tr("من المسجد الحرام"), "live", "live"),
-            ("graduationcap", tr("دروس الفقه"), tr("الفقه الشافعي"), "fiqh", "fiqh"), ("chat", tr("المجتمع"), tr("شارك وتابع"), "community", "community"),
+            ("graduationcap", Lessons.title, tr("سلاسل صوتية ومرئية"), "fiqh", "fiqh"), ("chat", tr("المجتمع"), tr("شارك وتابع"), "community", "community"),
             ("clock", tr("الخط الزمني"), tr("التلاوات والمناسبات"), "timeline", "timeline"), ("user", tr("عن الشيخ"), tr("السيرة والمحطات"), "about", "about"),
             ("wave", amb.current.isEmpty ? tr("أصوات هادئة") : tr("أصوات هادئة (تعمل)"), tr("مطر، رياح، أمواج"), "#ambient", nil),
         ].filter { $0.4 == nil || (s?.sec($0.4!) != false && ($0.3 != "live" || s?.liveOn != false)) }

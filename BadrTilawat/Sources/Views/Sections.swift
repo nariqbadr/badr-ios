@@ -1,4 +1,5 @@
 import SwiftUI
+import AVKit
 import WebKit
 
 /// YouTube player (live stream, fiqh lessons).
@@ -75,40 +76,232 @@ struct LiveEmbedFull: UIViewRepresentable {
     func updateUIView(_ w: WKWebView, context: Context) {}
 }
 
-/// «دروس الفقه»: lessons with YouTube thumbnails; plays inside the app.
+/// «الدروس العلمية» (2.10.235): the series (their covers in an arch), and a series' lessons in order — an audio lesson plays
+/// in the app's player (with the sheikh and the cover on the lock screen, and where it stopped), a video one in its row.
+/// A ✓ marks a lesson heard to its end (kept on the phone), and «أكمل» goes back to the last one.
+@MainActor enum Lessons {
+    static var title: String { let t = Repo.shared.data?.site.j["lessonsTitle"].str ?? ""; return t.isEmpty ? tr("الدروس العلمية") : tr(t) }
+    static func series(_ d: SiteData?) -> [LessonSeries] {
+        guard let d else { return [] }
+        if !d.series.isEmpty { return d.series }
+        return d.lessons.isEmpty ? [] : [LessonSeries(id: "", title: title)]
+    }
+    static func of(_ d: SiteData?, _ sid: String) -> [Fiqh] {
+        guard let d else { return [] }
+        let ids = Set(d.series.map(\.id))
+        return d.lessons.filter { $0.series == sid || (sid.isEmpty && !ids.contains($0.series)) }
+    }
+    @MainActor static func track(_ x: Fiqh, _ sr: LessonSeries?) -> Track {
+        Track(id: "lesson-" + x.id, reciterId: "ls:" + x.series, title: x.title, surah: "", surahNumber: 0, audio: x.audio, image: sr?.cover.isEmpty == false ? sr!.cover : x.poster, durationSec: x.durationSec)
+    }
+    static func heard(_ id: String) -> Bool { Store.shared.heard("lesson-" + id) }
+    static func dur(_ s: Int) -> String {
+        guard s > 0 else { return "" }
+        let h = s / 3600, m = (s % 3600) / 60
+        return h > 0 ? tr("{0} س", h.ar) + (m > 0 ? " " + tr("{0} د", m.ar) : "") : tr("{0} د", max(1, m).ar)
+    }
+    static func clock(_ s: Double) -> String {
+        let t = max(0, Int(s.rounded())), h = t / 3600, m = (t % 3600) / 60, x = t % 60
+        return (h > 0 ? String(format: "%d:%02d:%02d", h, m, x) : String(format: "%d:%02d", m, x)).ar
+    }
+}
+
+/// a series' cover in the arch of the app (an icon when it has none)
+struct LessonCover: View {
+    let raw: String; var w: CGFloat = 78
+    @Environment(\.pal) private var c
+    var body: some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: w / 2, bottomLeadingRadius: 12, bottomTrailingRadius: 12, topTrailingRadius: w / 2)
+        ZStack {
+            c.surface3
+            if raw.isEmpty { SiteIcon(name: "book", size: w * 0.36, color: c.gold) } else { RemoteImage(raw: raw) }
+        }
+        .frame(width: w, height: w * 4 / 3).clipShape(shape).overlay(shape.stroke(c.line, lineWidth: 1))
+    }
+}
+
 struct FiqhView: View {
     @EnvironmentObject var repo: Repo
     @Environment(\.pal) private var c
-    @State private var open: String?
+    @State private var sel: String?
+    @State private var rev = 0
     var body: some View {
-        let list = repo.data?.fiqh ?? []
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                if !list.isEmpty { Text(tr("{0} درسًا في الفقه الشافعي", list.count.ar)).font(F.plex(14)).foregroundStyle(c.muted) }
-                if list.isEmpty { Empty(text: tr("لا توجد دروس منشورة حاليًا."), icon: "graduationcap") }
-                ForEach(list) { f in
-                    let yid = ytId(f.video)
-                    Panel(pad: 0, lattice: false) {
-                        ZStack {
-                            Color.black
-                            if open == f.id, let yid { YouTube(id: yid, autoplay: true) }
-                            else {
-                                RemoteImage(raw: yid.map { "https://i.ytimg.com/vi/\($0)/hqdefault.jpg" })
-                                LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
-                                SiteIcon(name: "play", size: 36, color: c.onGold).frame(width: 62, height: 62).background(Circle().fill(c.goldBrush))
-                            }
+        let list = Lessons.series(repo.data)
+        Group {
+            if let sel, let sr = list.first(where: { $0.id == sel }) {
+                SeriesView(sr: sr) { withAnimation(.easeOut(duration: 0.2)) { self.sel = nil } }.transition(.move(edge: .leading).combined(with: .opacity))
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        let all = Lessons.of(repo.data, "").count + list.filter { !$0.id.isEmpty }.reduce(0) { $0 + Lessons.of(repo.data, $1.id).count }
+                        if all > 0 { Text(list.count > 1 ? tr("{0} سلاسل، {1} درسًا", list.count.ar, all.ar) : tr("{0} درسًا", all.ar)).font(F.plex(13.5)).foregroundStyle(c.muted) }
+                        if list.isEmpty { Empty(text: tr("لا توجد دروس منشورة حاليًا."), icon: "graduationcap") }
+                        ForEach(list) { sr in
+                            let ls = Lessons.of(repo.data, sr.id), au = ls.filter(\.isAudio).count, vi = ls.count - au
+                            let heard = ls.filter { Lessons.heard($0.id) }.count
+                            Button { withAnimation(.easeOut(duration: 0.2)) { sel = sr.id } } label: {
+                                HStack(spacing: 14) {
+                                    LessonCover(raw: sr.cover)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(sr.title).font(F.plex(16.5, .bold)).foregroundStyle(c.text).multilineTextAlignment(.leading)
+                                        if !sr.speaker.isEmpty { Text(nm(sr.speaker)).font(F.plex(13)).foregroundStyle(c.muted) }
+                                        HStack(spacing: 6) {
+                                            Pill(icon: au > 0 && vi == 0 ? "phones" : vi > 0 && au == 0 ? "film" : "playlist",
+                                                 text: ls.isEmpty ? tr("قريبًا") : au > 0 && vi == 0 ? tr(au > 10 ? "{0} درسًا صوتيًا" : "{0} دروس صوتية", au.ar) : vi > 0 && au == 0 ? tr(vi > 10 ? "{0} درسًا مرئيًا" : "{0} دروس مرئية", vi.ar) : tr("{0} درسًا", ls.count.ar), on: false)
+                                            if heard > 0 { Pill(icon: "check", text: "\(heard.ar)/\(ls.count.ar)", on: true) }
+                                        }.padding(.top, 5)
+                                    }
+                                    Spacer(minLength: 0)
+                                    SiteIcon(name: "chev-l", size: 18, color: c.faint)
+                                }
+                                .padding(14).background(RoundedRectangle(cornerRadius: 22).fill(c.surface)).overlay(RoundedRectangle(cornerRadius: 22).stroke(c.lineSoft))
+                            }.buttonStyle(.plain)
                         }
-                        .aspectRatio(16 / 9, contentMode: .fit).contentShape(Rectangle()).onTapGesture { AudioPlayer.shared.pause(); open = f.id }
-                        VStack(alignment: .leading, spacing: 2) {
-                            ATText(f.title).font(F.plex(16, .semibold)).foregroundStyle(c.text)
-                            if !f.teacher.isEmpty { Text(nm(f.teacher)).font(F.plex(12.5)).foregroundStyle(c.gold) }
-                            if !f.description.isEmpty { ATText(f.description).font(F.plex(12.5)).foregroundStyle(c.muted).padding(.top, 4) }
-                        }.padding(16)
-                    }
+                    }.padding(16).id(rev)
                 }
-            }.padding(16)
+                .onAppear { rev += 1 }
+            }
         }
     }
+    private struct Pill: View {
+        let icon: String, text: String, on: Bool
+        @Environment(\.pal) private var c
+        var body: some View {
+            HStack(spacing: 5) { SiteIcon(name: icon, size: 13, color: on ? c.gold : c.muted); Text(text).font(F.plex(12)).foregroundStyle(on ? c.gold : c.muted) }
+                .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(c.surface3))
+        }
+    }
+}
+
+/// one series: its cover, «تشغيل الكل» / «أكمل من الدرس …», and the lessons in order
+struct SeriesView: View {
+    let sr: LessonSeries; let back: () -> Void
+    @EnvironmentObject var repo: Repo
+    @EnvironmentObject var player: AudioPlayer
+    @Environment(\.pal) private var c
+    @State private var openVideo: String?
+    @State private var tick = 0
+    var body: some View {
+        let ls = Lessons.of(repo.data, sr.id)
+        let tracks = ls.filter(\.isAudio).map { Lessons.track($0, sr) }
+        let total = ls.reduce(0) { $0 + $1.durationSec }
+        let next: Fiqh? = ls.first { Store.shared.position("lesson-" + $0.id) > 5 } ?? (ls.contains { Lessons.heard($0.id) } ? ls.first { !Lessons.heard($0.id) } : nil)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Button(action: back) { HStack(spacing: 4) { SiteIcon(name: "chev-r", size: 16, color: c.muted); Text(Lessons.title).font(F.plex(13.5)).foregroundStyle(c.muted) } }
+                    .buttonStyle(.plain).padding(.bottom, 14)
+                HStack(alignment: .bottom, spacing: 16) {
+                    LessonCover(raw: sr.cover, w: 104)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(tr("سلسلة")).font(F.plex(12)).foregroundStyle(c.muted)
+                        Text(sr.title).font(F.plex(22, .bold)).foregroundStyle(c.text).fixedSize(horizontal: false, vertical: true)
+                        Text([nm(sr.speaker), ls.isEmpty ? "" : tr(ls.count > 10 ? "{0} درسًا" : "{0} دروس", ls.count.ar), Lessons.dur(total)].filter { !$0.isEmpty }.joined(separator: "، "))
+                            .font(F.plex(12.5)).foregroundStyle(c.muted).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                if !sr.desc.isEmpty { Text(sr.desc).font(F.plex(13.5)).foregroundStyle(c.muted).padding(.top, 10).fixedSize(horizontal: false, vertical: true) }
+                HStack(spacing: 8) {
+                    if let first = tracks.first {
+                        Button { player.play(first, in: tracks) } label: {
+                            HStack(spacing: 6) { SiteIcon(name: "play", size: 15, color: c.onGold); Text(tr("تشغيل الكل")).font(F.plex(13.5, .semibold)).foregroundStyle(c.onGold) }
+                                .padding(.horizontal, 16).padding(.vertical, 10).background(Capsule().fill(c.goldBrush))
+                        }.buttonStyle(.plain)
+                    }
+                    if let next, let i = ls.firstIndex(where: { $0.id == next.id }) {
+                        Button { tap(next, tracks) } label: {
+                            HStack(spacing: 6) { SiteIcon(name: "play", size: 14, color: c.text); Text(tr("أكمل من الدرس {0}", (i + 1).ar)).font(F.plex(13.5, .medium)).foregroundStyle(c.text) }
+                                .padding(.horizontal, 14).padding(.vertical, 10).overlay(Capsule().stroke(c.line))
+                        }.buttonStyle(.plain)
+                    }
+                }.padding(.top, 14)
+                VStack(spacing: 2) {
+                    if ls.isEmpty { Empty(text: tr("لم تُضف دروس هذه السلسلة بعد."), icon: "graduationcap").padding(.top, 20) }
+                    ForEach(Array(ls.enumerated()), id: \.element.id) { i, x in row(i, x, tracks) }
+                }.padding(.top, 18)
+            }.padding(16)
+        }
+        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in if player.current?.id.hasPrefix("lesson-") == true { tick &+= 1 } }
+    }
+    @ViewBuilder private func row(_ i: Int, _ x: Fiqh, _ tracks: [Track]) -> some View {
+        let id = "lesson-" + x.id, isCur = player.current?.id == id, playing = isCur && player.playing
+        let done = Lessons.heard(x.id), at = isCur ? player.position : Store.shared.position(id)
+        let d = isCur && player.duration > 0 ? player.duration : Double(x.durationSec)
+        VStack(spacing: 10) {
+            HStack(spacing: 12) {
+                if x.isAudio {
+                    ZStack {
+                        Circle().fill(isCur ? c.gold : .clear); Circle().stroke(isCur ? c.gold : c.line)
+                        if playing { SiteIcon(name: "pause", size: 16, color: c.onGold) }
+                        else if isCur { SiteIcon(name: "play", size: 16, color: c.onGold) }
+                        else if done { SiteIcon(name: "check", size: 16, color: c.gold) }
+                        else { Text((i + 1).ar).font(F.plex(13.5)).foregroundStyle(c.muted) }
+                    }.frame(width: 38, height: 38)
+                } else {
+                    ZStack {
+                        RemoteImage(raw: ytId(x.video).map { "https://i.ytimg.com/vi/\($0)/hqdefault.jpg" } ?? (x.poster.isEmpty ? sr.cover : x.poster))
+                        Color.black.opacity(0.25); SiteIcon(name: "play", size: 18, color: .white)
+                    }.frame(width: 80, height: 45).clipShape(RoundedRectangle(cornerRadius: 9))
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text((x.isAudio ? "" : "\((i + 1).ar). ") + x.title).font(F.plex(15, .semibold)).foregroundStyle(isCur ? c.gold2 : c.text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        if !x.isAudio { Text(tr("مرئي")).font(F.plex(11)).foregroundStyle(c.muted).padding(.horizontal, 7).padding(.vertical, 1).background(Capsule().fill(c.surface3)) }
+                    }
+                    if isCur {
+                        HStack(spacing: 8) { Wave(on: playing, color: c.gold); Text(Lessons.clock(at) + (d > 0 ? " " + tr("من") + " " + Lessons.clock(d) : "")).font(F.plex(12)).foregroundStyle(c.muted).monospacedDigit() }
+                    } else {
+                        let sub = [d > 0 ? Lessons.clock(d) : "", done ? tr("استُمع") : at > 5 ? tr("توقفت عند {0}", Lessons.clock(at)) : ""].filter { !$0.isEmpty }.joined(separator: "، ")
+                        if !sub.isEmpty { Text(sub).font(F.plex(12)).foregroundStyle(c.muted) }
+                    }
+                    if !done, d > 0, at > 5, !isCur {
+                        GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(c.lineSoft); Capsule().fill(c.gold).frame(width: g.size.width * min(1, at / d)) } }.frame(maxWidth: 220).frame(height: 3)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle()).onTapGesture { tap(x, tracks) }
+            if openVideo == x.id {
+                ZStack { Color.black; if let yid = ytId(x.video) { YouTube(id: yid, autoplay: true) } else { InlineVideo(url: Repo.media(x.video) ?? URL(string: "about:blank")!) } }
+                    .aspectRatio(16 / 9, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 14))
+            }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 11)
+        .background(RoundedRectangle(cornerRadius: 16).fill(isCur ? c.surface2 : .clear))
+        .overlay(alignment: .bottom) { if !isCur { Rectangle().fill(c.lineSoft).frame(height: 1).padding(.horizontal, 6) } }
+    }
+    private func tap(_ x: Fiqh, _ tracks: [Track]) {
+        if x.isAudio {
+            let id = "lesson-" + x.id
+            if player.current?.id == id { player.toggle(); return }
+            if let t = tracks.first(where: { $0.id == id }) { player.play(t, in: tracks) }
+        } else {
+            player.pause(); Store.shared.markHeard("lesson-" + x.id)
+            withAnimation(.easeOut(duration: 0.2)) { openVideo = openVideo == x.id ? nil : x.id }
+        }
+    }
+}
+
+/// a little moving wave beside the lesson that plays
+private struct Wave: View {
+    let on: Bool; let color: Color
+    @State private var phase = false
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(0..<14, id: \.self) { i in
+                Capsule().fill(color.opacity(0.85)).frame(width: 2.5, height: on ? (phase ? CGFloat(4 + (i * 7) % 11) : CGFloat(15 - (i * 5) % 10)) : 6)
+            }
+        }
+        .frame(height: 16)
+        .animation(on ? .easeInOut(duration: 0.55).repeatForever(autoreverses: true) : .default, value: phase)
+        .onAppear { phase.toggle() }
+    }
+}
+
+/// a lesson's own video file (not YouTube), in its row
+private struct InlineVideo: View {
+    let url: URL
+    @State private var p: AVPlayer?
+    var body: some View { VideoPlayer(player: p).onAppear { if p == nil { p = AVPlayer(url: url); p?.play() } }.onDisappear { p?.pause() } }
 }
 
 /// One sheikh on «عن الشيخ»: the main one (the dashboard's page) or one beside him (about.people: Sheikh Badr…)

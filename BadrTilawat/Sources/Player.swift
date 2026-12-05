@@ -275,7 +275,7 @@ final class AudioPlayer: ObservableObject {
     private func ended() {
         // a live radio whose connection dropped: it connects again by itself
         if let t = current, t.isLive { if playing { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in if self?.current?.isLive == true, self?.playing == true { self?.load() } } }; return }
-        if let t = current { Store.shared.savePosition(t.id, 0, 0) }
+        if let t = current { Store.shared.savePosition(t.id, 0, 0); if t.id.hasPrefix("lesson-") { Store.shared.markHeard(t.id) } }
         if repeatMode != 2 && !(repN > 1 && repDone < repN) { loaded = nil }
         if sleepEndOfTrack { sleepEndOfTrack = false; player.pause(); playing = false; nowPlaying(); return }
         if repeatMode == 2 { seek(0); player.play(); return }

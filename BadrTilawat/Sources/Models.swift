@@ -45,7 +45,19 @@ struct VideoQ: Hashable { let h: Int, url: String, size: Int64 }
 struct VideoInfo: Hashable { let q: [VideoQ], poster: String, w: Int, h: Int, audioSize: Int64 }
 
 struct Fiqh: Identifiable { let id: String, title: String, video: String, teacher: String, description: String
-    init(_ j: J) { id = j["id"].str; title = j["title"].str; video = j["video"].str; teacher = j["teacher"].str; description = j["description"].str }
+    /// «الدروس العلمية» (2.10.235): its series, heard (audio) or seen (video: YouTube, or a file), and its length
+    let series: String, kind: String, audio: String, poster: String, durationSec: Int
+    var isAudio: Bool { kind == "audio" && !audio.isEmpty }
+    init(_ j: J) {
+        id = j["id"].str; title = j["title"].str; video = j["video"].str; teacher = j["teacher"].str
+        description = j["desc"].str.isEmpty ? j["description"].str : j["desc"].str
+        series = j["series"].str; kind = j["kind"].str == "audio" ? "audio" : "video"; audio = j["audio"].str; poster = j["poster"].str; durationSec = j["durationSec"].int
+    }
+}
+/// A series of lessons (the dashboard's «الدروس العلمية»): its sheikh and cover
+struct LessonSeries: Identifiable, Hashable { let id: String, title: String, speaker: String, cover: String, desc: String
+    init(_ j: J) { id = j["id"].str; title = j["title"].str; speaker = j["speaker"].str; cover = j["cover"].str; desc = j["desc"].str }
+    init(id: String, title: String) { self.id = id; self.title = title; speaker = ""; cover = ""; desc = "" }
 }
 struct Notice: Identifiable { let id: String, title: String, text: String, link: String, date: String
     init(_ j: J) { id = j["id"].str; title = j["title"].str; text = j["body"].str.isEmpty ? j["text"].str : j["body"].str; link = j["link"].str; date = j["publishAt"].str.isEmpty ? j["createdAt"].str : j["publishAt"].str }
@@ -123,6 +135,9 @@ struct SiteData {
     let reciters: [Reciter]
     let recitations: [Track]
     let fiqh: [Fiqh]
+    /// «الدروس العلمية»: the series, and every lesson (audio ones too; «fiqh» keeps only YouTube ones for older apps)
+    let series: [LessonSeries]
+    let lessons: [Fiqh]
     let notices: [Notice]
     let events: [TimelineEvent]
     let weekly: [(id: String, count: Int)]
@@ -148,6 +163,8 @@ struct SiteData {
         reciters = j["reciters"].array.map(Reciter.init).sorted { $0.order < $1.order }
         recitations = j["recitations"].array.map(Track.init)
         fiqh = j["fiqh"].array.map(Fiqh.init)
+        series = j["series"].array.map(LessonSeries.init).filter { !$0.id.isEmpty }
+        lessons = j["lessons"].isNull ? fiqh : j["lessons"].array.map(Fiqh.init)
         notices = j["notices"].array.map(Notice.init)
         events = j["events"].array.map(TimelineEvent.init)
         weekly = j["weeklyPopular"].array.map { ($0["id"].str, $0["count"].int) }
@@ -163,7 +180,9 @@ struct SiteData {
         raw = j
         sortedTracks = recitations.sorted { $0.stamp != $1.stamp ? $0.stamp > $1.stamp : $0.order > $1.order }
         byId = Dictionary(recitations.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        reciterById = Dictionary(reciters.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        // each series' sheikh, as a «reciter» the player shows under a lesson (id «ls:<series>», never listed with the reciters)
+        let speakers = series.map { sr in Reciter(J(["id": "ls:" + sr.id, "name": sr.speaker.isEmpty ? sr.title : sr.speaker, "image": sr.cover])) }
+        reciterById = Dictionary((reciters + speakers).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     }
     /// sorted once when the data arrives (it was sorted again on every redraw of every list)
     let sortedTracks: [Track]

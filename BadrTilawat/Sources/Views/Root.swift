@@ -6,7 +6,7 @@ private var TAB_DEFS: [TabDef] { [
     TabDef(key: "home", label: tr("الرئيسية"), icon: "home", sec: nil), TabDef(key: "recitations", label: tr("التلاوات"), icon: "mic", sec: "recitations"),
     TabDef(key: "quran", label: tr("المصحف"), icon: "book", sec: "mushaf"), TabDef(key: "adhkar", label: tr("الأذكار"), icon: "beads", sec: "adhkar"),
     TabDef(key: "community", label: tr("المجتمع"), icon: "chat", sec: "community"), TabDef(key: "library", label: tr("مكتبتي"), icon: "library", sec: nil),
-    TabDef(key: "fiqh", label: tr("الفقه"), icon: "scroll", sec: "fiqh"), TabDef(key: "live", label: tr("مباشر"), icon: "live", sec: "live"),
+    TabDef(key: "fiqh", label: tr("الدروس"), icon: "scroll", sec: "fiqh"), TabDef(key: "live", label: tr("مباشر"), icon: "live", sec: "live"),
     TabDef(key: "timeline", label: tr("الخط الزمني"), icon: "clock", sec: "timeline"), TabDef(key: "about", label: tr("عن الشيخ"), icon: "user", sec: "about"),
     TabDef(key: "prayer", label: tr("الصلاة"), icon: "clock", sec: "prayer"),
 ] }
@@ -271,7 +271,7 @@ struct RootView: View {
         case .fadail: return tr("فضائل يوم الجمعة")
         case .liveAt: return tr("البث المباشر")
         case .cm(let a): return a == "notifications" ? tr("الإشعارات") : a.hasPrefix("search") ? tr("استكشف") : a == "bookmarks" ? tr("المحفوظات") : a.hasPrefix("tag:") ? "\u{2068}#\(a.dropFirst(4))\u{2069}" : tr("المجتمع")
-        default: return ["recitations": tr("التلاوات"), "quran": tr("القرآن الكريم"), "adhkar": tr("الأذكار"), "library": tr("مكتبتي"), "prayer": tr("مواقيت الصلاة"), "live": tr("مباشر"), "fiqh": tr("دروس الفقه"), "about": tr("عن الشيخ"), "timeline": tr("الخط الزمني"), "community": tr("المجتمع"), "home": tr("الرئيسية")][r.tabKey ?? ""] ?? ""
+        default: return ["recitations": tr("التلاوات"), "quran": tr("القرآن الكريم"), "adhkar": tr("الأذكار"), "library": tr("مكتبتي"), "prayer": tr("مواقيت الصلاة"), "live": tr("مباشر"), "fiqh": Lessons.title, "about": tr("عن الشيخ"), "timeline": tr("الخط الزمني"), "community": tr("المجتمع"), "home": tr("الرئيسية")][r.tabKey ?? ""] ?? ""
         }
     }
 
@@ -415,7 +415,7 @@ struct DrawerView: View {
             (tr("الصلاة والأذكار"), [Item(id: "prayer2", label: tr("مواقيت الصلاة والأذان"), icon: "clock", sec: "prayer") { ui.go(.prayer) }, Item(id: "qibla", label: tr("اتجاه القبلة"), icon: "compass", sec: nil, feat: "qibla") { push(.qibla) }, Item(id: "mosques", label: tr("بيوت الله"), icon: "mosque", sec: "mosques") { push(.mosques) },
                                  Item(id: "adhkar", label: tr("الأذكار"), icon: "beads", sec: "adhkar") { ui.go(.adhkar) }]),
             (tr("تعلّم وشارك"), [Item(id: "maker", label: tr("صمّم آية للمشاركة"), icon: "image", sec: "maker") { push(.maker(0, 0)) }, Item(id: "live", label: tr("البث المباشر والإذاعة"), icon: "live", sec: "live") { ui.go(.live) }, Item(id: "imams", label: tr("جدول أئمة الحرمين"), icon: "calendar", sec: "live") { push(.imams(Haram.chosen)) }, Item(id: "imamAlerts", label: tr("تنبيهات الأئمة"), icon: "bell", sec: "live") { push(.imamAlerts) },
-                             Item(id: "fiqh", label: tr("دروس الفقه"), icon: "scroll", sec: "fiqh") { ui.go(.fiqh) }, Item(id: "community", label: tr("المجتمع"), icon: "chat", sec: "community") { ui.go(.community) }]),
+                             Item(id: "fiqh", label: Lessons.title, icon: "scroll", sec: "fiqh") { ui.go(.fiqh) }, Item(id: "community", label: tr("المجتمع"), icon: "chat", sec: "community") { ui.go(.community) }]),
             (tr("عن الشيخ"), [Item(id: "about", label: tr("عن الشيخ"), icon: "user", sec: "about") { ui.go(.about) }, Item(id: "timeline", label: tr("الخط الزمني"), icon: "clock", sec: "timeline") { ui.go(.timeline) }]),
             (tr("الإعدادات"), [Item(id: "lang", label: tr("اللغة") + " · " + Lang.shared.name, icon: "globe", sec: nil) { sheet(.lang) }, Item(id: "theme", label: tr("المظهر"), icon: "palette", sec: nil) { sheet(.theme) }, Item(id: "name", label: tr("اسمك في التطبيق"), icon: "user", sec: nil, feat: "greeting") { sheet(.name) },
                            Item(id: "widgets", label: tr("الويدجت على الشاشة الرئيسية"), icon: "image", sec: nil) { push(.widgets) }]),
