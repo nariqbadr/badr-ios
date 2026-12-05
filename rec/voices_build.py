@@ -5,7 +5,7 @@
   3. the prayers recorded so far (their sound kept as artifacts «rec-<key>», 14 days): each prayer's print, and who of the
      imams it is closest to, against the schedule's name → voices/report.txt; a prayer is kept as its imam's print (key/voice.json,
      «sure») only when his voice confirms it"""
-import json, os, re, sys, subprocess, urllib.request, zipfile, io, glob
+import json, os, re, sys, subprocess, urllib.request, urllib.error, zipfile, io, glob
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 SITE = os.environ.get('SITE_URL', 'https://bawazirquran.com').rstrip('/')
 LOG = os.environ.get('LOG', '/tmp/rlog'); MODE = os.environ.get('MODE', 'build')
@@ -105,7 +105,16 @@ def main():
             arts = json.loads(get(f'https://api.github.com/repos/{REPO}/actions/artifacts?name=rec-{key}&per_page=5', 60, {'Authorization': f'Bearer {TOKEN}'}))['artifacts']
             arts = [a for a in arts if not a.get('expired')]
             if not arts: out.append(f'{key}: its sound is no longer kept'); continue
-            z = zipfile.ZipFile(io.BytesIO(get(arts[0]['archive_download_url'], 300, {'Authorization': f'Bearer {TOKEN}'})))
+            # the zip's address answers with a redirect to storage that refuses our token (HTTP 401): follow it without it
+            class NoRedir(urllib.request.HTTPRedirectHandler):
+                def redirect_request(self, *a, **k): return None
+            try:
+                urllib.request.build_opener(NoRedir).open(urllib.request.Request(arts[0]['archive_download_url'], headers={'Authorization': f'Bearer {TOKEN}', 'User-Agent': 'badr-voices'}), timeout=60)
+                raise RuntimeError('no redirect')
+            except urllib.error.HTTPError as he:
+                loc = he.headers.get('Location')
+                if not loc: raise
+            z = zipfile.ZipFile(io.BytesIO(get(loc, 300)))
             open('/tmp/a.m4a', 'wb').write(z.read('audio.m4a'))
             raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', '/tmp/a.m4a', '-ac', '1', '-ar', '16000', '-f', 's16le', '-'], capture_output=True).stdout
             pcm = np.frombuffer(raw, np.int16).astype(np.float32) / 32768
