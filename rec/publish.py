@@ -83,7 +83,7 @@ def main():
             ik2, how, sims = voice.decide(v, ik, refs)
             top = sorted(sims.items(), key=lambda x: -x[1])[:3]
             log(f'imam: schedule {ik or "-"} -> {ik2 or "-"} ({how}); closest voices {top}')
-            json.dump({'imam': ik2, 'scheduled': ik, 'how': how, 'sims': dict(top), 'v': v, 'sure': how in ('voice', 'schedule-voice') or (how == 'schedule' and bool(ik) and max(sims.values(), default=0) < 0.35)},
+            json.dump({'imam': ik2, 'scheduled': ik, 'how': how, 'sims': dict(top), 'v': v, 'sure': how in ('voice', 'schedule-voice') or (how == 'schedule' and bool(ik) and max(sims.values(), default=0) < 0.15)},
                       open(f'{OUT}/voice.json', 'w'), ensure_ascii=False)
             ik = ik2
     except Exception as e: log('voice check skipped:', str(e)[:160])

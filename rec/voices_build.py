@@ -48,7 +48,7 @@ def main():
             r = next(x for x in recs if x['id'] == rid)
             for m in r['moshaf'][:1]:
                 have = [int(x) for x in str(m.get('surah_list', '')).split(',') if x.strip().isdigit()]
-                pick = [s for s in (67, 36, 55, 56, 18, 19, 1, 112, 2) if s in have][:5]
+                pick = [s for s in (67, 36, 55, 56, 18, 19, 1, 112, 2, 12, 50, 75) if s in have][:8]
                 for s in pick:
                     url = f"{m['server']}{s:03d}.mp3"
                     raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-t', '95', '-i', url, '-ac', '1', '-ar', '16000', '-f', 's16le', '-'], capture_output=True, timeout=180).stdout
@@ -121,6 +121,7 @@ def main():
             v = voice.embed(pcm, spans)
             sched = schedule_imam(d, key)
             ik, how, sims = voice.decide(v, sched, {k: vs for k, vs in refs.items()})
+            if not sched: ik2 = max(sims, key=sims.get) if sims else ''; how = how + f' (closest {ik2})'
             top = sorted(sims.items(), key=lambda x: -x[1])[:3]
             out.append(f"{key}: schedule {sched or '-'} | voice → {ik or '-'} ({how}) | {top}")
             json.dump({'imam': ik, 'scheduled': sched, 'how': how, 'sims': dict(top), 'v': v, 'sure': how in ('voice', 'schedule-voice')}, open(f'{LOG}/{key}/voice.json', 'w'), ensure_ascii=False)

@@ -61,19 +61,33 @@ def centroid(vs):
         for i, x in enumerate(unit(v)): s[i] += x
     return unit(s)
 
-# cosine of ECAPA voiceprints: one man reciting ≈ 0.55–0.85, two men ≈ 0.0–0.35 (recitation is more alike than speech: kept strict)
-SAME, MARGIN = 0.50, 0.10
+# Scores (5 Dec: «عاوز دقة يجيب الإمام بالظبط»): every print is first moved by the mean of all prints (what every recording
+# from the Two Mosques shares — the hall, the microphones, the style of recitation — is taken out, so only the man is left),
+# then an imam's score is the mean of his 3 closest prints (one far recording of his does not pull him down).
+SAME, MARGIN = float(os.environ.get('VOICE_SAME', '0.35')), float(os.environ.get('VOICE_MARGIN', '0.12'))
+
+def _sub(a, m): return [x - y for x, y in zip(a, m)]
+
+def scores(v, refs):
+    allp = [unit(p) for vs in refs.values() for p in vs]
+    if not allp: return {}
+    mu = [sum(c) / len(allp) for c in zip(*allp)]
+    vc = _sub(unit(v), mu); out = {}
+    for k, vs in refs.items():
+        sims = sorted((cos(vc, _sub(unit(p), mu)) for p in vs), reverse=True)
+        if sims: out[k] = round(sum(sims[:3]) / len(sims[:3]), 3)
+    return out
 
 def decide(v, scheduled, refs):
     """→ (imam_id, how, sims): how = voice (another imam's voice), schedule-voice (the schedule's imam, heard), schedule (no
     voiceprints to tell), unknown (a voice none of the known imams has — the schedule's name kept, to be checked)"""
-    sims = {k: round(cos(v, centroid(vs)), 3) for k, vs in refs.items() if vs}
+    sims = scores(v, refs)
     if not sims: return scheduled, 'schedule', sims
     best = max(sims, key=sims.get); bs = sims[best]
     second = max([s for k, s in sims.items() if k != best], default=-1.0)
     ss = sims.get(scheduled)
+    if best == scheduled and bs >= SAME: return scheduled, 'schedule-voice', sims
     if ss is not None and ss >= SAME and bs - ss < MARGIN: return scheduled, 'schedule-voice', sims
-    if bs >= SAME and bs - second >= MARGIN and best != scheduled: return best, 'voice', sims
-    if bs >= SAME and best == scheduled: return scheduled, 'schedule-voice', sims
-    if scheduled in sims and (ss is None or ss < SAME): return scheduled, 'unknown', sims
-    return scheduled, 'schedule', sims
+    if bs >= SAME and bs - max(second, ss if ss is not None else -1.0) >= MARGIN: return best, 'voice', sims
+    if ss is None: return scheduled, 'schedule', sims
+    return scheduled, 'unknown', sims
