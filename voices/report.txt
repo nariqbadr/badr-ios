@@ -1,11 +1,11 @@
-md-2026-12-03-isha: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
-md-2026-12-03-maghrib: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
-md-2026-12-04-isha: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
-md-2026-12-04-maghrib: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
-md-2026-12-05-fajr: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
+md-2026-12-03-isha: schedule qasim | voice → qasim (schedule-voice) | [('qasim', 0.518), ('ghazzawi', 0.465), ('alihudhaifi', 0.158)]
+md-2026-12-03-maghrib: schedule qarafi | voice → qarafi (schedule-voice) | [('qarafi', 0.62), ('alsheikh', 0.443), ('maghamsi', 0.29)]
+md-2026-12-04-isha: schedule qasim | voice → qasim (schedule-voice) | [('qasim', 0.505), ('ghazzawi', 0.447), ('baleela', 0.15)]
+md-2026-12-04-maghrib: schedule qarafi | voice → qarafi (schedule-voice) | [('qarafi', 0.608), ('alsheikh', 0.339), ('maghamsi', 0.283)]
+md-2026-12-05-fajr: schedule budair | voice → budair (schedule-voice) | [('budair', 0.41), ('turki', 0.206), ('alihudhaifi', 0.168)]
 mk-2026-12-03-fajr: its sound is no longer kept
-mk-2026-12-03-isha: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
-mk-2026-12-03-maghrib: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
-mk-2026-12-04-isha: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
-mk-2026-12-04-maghrib: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
-mk-2026-12-05-fajr: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
+mk-2026-12-03-isha: schedule maher | voice → maher (schedule-voice) | [('maher', 0.534), ('shamsan', 0.291), ('dosari', 0.223)]
+mk-2026-12-03-maghrib: schedule shamsan | voice → shamsan (schedule-voice) | [('shamsan', 0.685), ('muhanna', 0.319), ('maher', 0.258)]
+mk-2026-12-04-isha: schedule maher | voice → maher (schedule-voice) | [('maher', 0.592), ('shamsan', 0.321), ('dosari', 0.273)]
+mk-2026-12-04-maghrib: schedule shamsan | voice → shamsan (schedule-voice) | [('shamsan', 0.676), ('muhanna', 0.332), ('dosari', 0.273)]
+mk-2026-12-05-fajr: schedule baleela | voice → baleela (schedule-voice) | [('baleela', 0.619), ('hudhaifi', 0.329), ('alihudhaifi', 0.278)]
