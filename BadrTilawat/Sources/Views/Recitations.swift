@@ -21,6 +21,8 @@ struct RecitationsView: View {
     @State private var rec = ""
     @State private var sort = "new"
     @State private var kind = RecKind.value.isEmpty ? "all" : RecKind.value
+    /// «مرئي» in three: the Haram (mk), the Prophet's Mosque (md), the others ("") — kept on the phone
+    @AppStorage("videoMosque") private var vmSaved = "mk"
     var body: some View {
         let all = repo.data?.recitations ?? []
         // «الكل · سمعي · مرئي» under the reciters, only when the chosen one (or all of them) has both
@@ -30,8 +32,11 @@ struct RecitationsView: View {
         let kind = bothKinds ? self.kind : "all"
         let kv = bothKinds && kind == "video", ka = kind == "all"
         let nq = QuranMeta.norm(q.trimmingCharacters(in: .whitespaces))
-        let list = sortTracks(all.filter { ka || $0.isVideo == kv }.filter { rec.isEmpty || $0.reciterId == rec }
+        let list0 = sortTracks(all.filter { ka || $0.isVideo == kv }.filter { rec.isEmpty || $0.reciterId == rec }
             .filter { nq.isEmpty || QuranMeta.norm("\($0.title) \($0.surah) \(repo.reciter($0.reciterId)?.name ?? "") \($0.tags.joined(separator: " ")) \($0.description) \($0.location)").contains(nq) }, sort, repo.data?.plays ?? [:])
+        let vmTabs = kv ? [("mk", tr("الحرم المكي")), ("md", tr("المسجد النبوي")), ("", tr("تلاوات أخرى"))].map { m in (m.0, m.1, list0.filter { $0.mosque == m.0 }.count) }.filter { $0.2 > 0 } : []
+        let vm = vmTabs.contains { $0.0 == vmSaved } ? vmSaved : (vmTabs.first?.0 ?? vmSaved)
+        let list = kv && !vmTabs.isEmpty ? list0.filter { $0.mosque == vm } : list0
         let audio = list.filter { !$0.isVideo }
         let grouped = sort == "new" && q.isEmpty && list.count > 6 && Set(list.map(ageGroup)).count > 1
         ScrollView {
@@ -49,6 +54,20 @@ struct RecitationsView: View {
                     OptMenu(label: "", value: sort, opts: SORTS) { sort = $0 }
                 }.padding(.leading, 18).padding(.trailing, 12).padding(.top, 12).padding(.bottom, 4)
                 if kv {
+                    if vmTabs.count > 1 {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(vmTabs, id: \.0) { m in
+                                    let on = m.0 == vm
+                                    Button { withAnimation(.easeOut(duration: 0.2)) { vmSaved = m.0 } } label: {
+                                        HStack(spacing: 6) { Text(m.1).font(F.plex(14, on ? .semibold : .regular)).foregroundStyle(on ? c.text : c.muted); Text(m.2.ar).font(F.plex(12)).foregroundStyle(on ? c.gold : c.faint) }
+                                            .padding(.horizontal, 16).padding(.vertical, 8)
+                                            .background(Capsule().fill(on ? c.surface3 : .clear)).overlay(Capsule().stroke(on ? c.gold : c.line))
+                                    }.buttonStyle(.plain)
+                                }
+                            }.padding(.horizontal, 16)
+                        }.padding(.vertical, 6)
+                    }
                     if list.isEmpty { Empty(text: q.isEmpty ? tr("لا توجد تلاوات مرئية بعد.") : tr("لا توجد نتائج لـ «{0}».", q.trimmingCharacters(in: .whitespaces)), icon: "film") }
                     else {
                         VideoHero(t: list[0]).padding(.horizontal, 16).padding(.vertical, 8)
