@@ -965,7 +965,7 @@ func embedRef(_ e: String) -> (Int, Int) {
     return (max(1, min(114, sa.first ?? 1)), sa.count > 1 ? sa[1] : 1)
 }
 /// the voice of the post's ayah: the one written in it, else the one of «آية اليوم» (with fit, only a voice that has this ayah)
-func embedVoice(_ e: String, _ s: Int, _ a: Int, _ p: AyahPlayer, _ repo: Repo, fit: Bool = false) -> String {
+@MainActor func embedVoice(_ e: String, _ s: Int, _ a: Int, _ p: AyahPlayer, _ repo: Repo, fit: Bool = false) -> String {
     if let i = e.firstIndex(of: "|"), !e[e.index(after: i)...].isEmpty { return String(e[e.index(after: i)...]) }
     let opts = AyahOfDay.opts(p, repo, s, a).filter { !fit || $0.ok }.map(\.value)
     let pref = Store.shared.ayahReciter.isEmpty ? (repo.data?.site.dailyReciter ?? "yasser") : Store.shared.ayahReciter
