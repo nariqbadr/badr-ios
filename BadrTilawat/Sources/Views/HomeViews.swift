@@ -48,7 +48,11 @@ struct HomeView: View {
                 ExploreTiles()
                 HomeFooter()
             }.padding(.bottom, 28)
+            // never wider than the screen (5 Dec: the page slid sideways under the finger while scrolling — a line laid out
+            // at its full length for a moment made the content wider than the screen, and the scroll view let it move across)
+            .containerRelativeFrame(.horizontal)
         }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .refreshable { await repo.refresh() }
         // tests (BZ_NAHY): the prayer card in full view
         .onAppear { if !PrayerBand.shotNahy.isEmpty || !PrayerBand.shotSky.isEmpty { for t in [4.0, 8.0, 11.0] { DispatchQueue.main.asyncAfter(deadline: .now() + t) { sp.scrollTo("prayerBand", anchor: .center) } } } }
@@ -413,7 +417,7 @@ struct AyahOfDay: View {
                     .padding(.horizontal, 12).padding(.vertical, 9).background(RoundedRectangle(cornerRadius: 14).fill(c.text.opacity(0.06))).overlay(RoundedRectangle(cornerRadius: 14).stroke(c.lineSoft))
             }
             Group {
-                if let t = text { Text(orn(t)).font(F.quran(25)).foregroundStyle(c.text).lineSpacing(18).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, 8) }
+                if let t = text { Text(orn(t)).font(F.quran(25)).foregroundStyle(c.text).lineSpacing(18).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).padding(.vertical, 8) }
                 else { RoundedRectangle(cornerRadius: 14).fill(c.surface2).frame(height: 90).padding(.vertical, 10) }
             }.animation(.easeOut(duration: 0.45), value: text)
             HStack(spacing: 12) {

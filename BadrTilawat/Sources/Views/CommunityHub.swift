@@ -496,7 +496,9 @@ struct PagedPosts<Header: View>: View {
                 }
                 if loading { ProgressView().tint(c.gold).frame(maxWidth: .infinity).padding(16) }
             }.padding(.bottom, 90)
+            .containerRelativeFrame(.horizontal)   // never wider than the screen (the page must not slide sideways)
         }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .refreshable { await reload() }
         // again when signing in or out: the feed of a signed-in member is not the visitors' one
         .task(id: key + "|\(cm.me?.id ?? 0)") { await reload() }
