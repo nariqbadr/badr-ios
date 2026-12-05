@@ -142,14 +142,17 @@ struct ComposeView: View {
     @State private var draftId: String?
     /// sent, or saved / dropped on the way out: nothing more to keep
     @State private var decided = false
+    /// the ayah shown with the post: the one it was opened with, or one picked here (📖), or none (×)
+    @State private var embedNow: String?
+    @State private var ayahPick = false
     @State private var sugPeople: [Member] = []
     @State private var sugTags: [(tag: String, posts: Int)] = []
     @FocusState private var focus: Int?
     private var reply: Int { embed.hasPrefix("reply:") ? Int(embed.dropFirst(6)) ?? 0 : 0 }
     private var quote: Int { embed.hasPrefix("quote:") ? Int(embed.dropFirst(6)) ?? 0 : 0 }
-    private var att: String { embed.hasPrefix("ayah:") || embed.hasPrefix("track:") ? embed : "" }
+    private var att: String { embedNow ?? (embed.hasPrefix("ayah:") || embed.hasPrefix("track:") ? embed : "") }
     private var hasVideo: Bool { atts.contains { $0.kind == "video" } }
-    private var isEmpty: Bool { trim(text).isEmpty && atts.isEmpty && poll == nil && parts.allSatisfy { trim($0).isEmpty } }
+    private var isEmpty: Bool { trim(text).isEmpty && atts.isEmpty && (embedNow ?? "").isEmpty && poll == nil && parts.allSatisfy { trim($0).isEmpty } }
     private var over: Bool { ulen(text) > 280 || parts.contains { ulen($0) > 280 } }
     private func trim(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var page: some View {
@@ -194,6 +197,7 @@ struct ComposeView: View {
         }
         .task(id: suggestKey) { await suggest(token) }
         .onChange(of: pick) { picked($0) }
+        .bzSheet(isPresented: $ayahPick) { AyahPickSheet(s0: 1, a0: 1) { s, a in ayahPick = false; withAnimation(.easeOut(duration: 0.2)) { embedNow = "ayah:\(s):\(a)" } }.presentationDetents([.large]) }
         .onChange(of: pickVideo) { pickedVideo($0) }
     }
     private var suggestKey: String { "\(focus ?? -1)|" + (token ?? "") }
@@ -273,7 +277,12 @@ struct ComposeView: View {
             }
         }
         .background(alignment: .topLeading) { if !parts.isEmpty { threadLine(top: 48) } }
-        if !att.isEmpty { PostEmbed(e: att) }
+        if !att.isEmpty {
+            PostEmbed(e: att).overlay(alignment: .topTrailing) {
+                Button { withAnimation(.easeOut(duration: 0.2)) { embedNow = "" } } label: { Ico(name: "close", size: 14, color: .white).frame(width: 28, height: 28).background(Circle().fill(Color.black.opacity(0.6))) }
+                    .buttonStyle(.plain).padding(.top, 14).padding(.trailing, 6).accessibilityLabel(tr("إزالة"))
+            }.transition(.opacity)
+        }
         partsList
         if cm.has("threads") && parts.count < 24 && !trim(text).isEmpty { addPart }
         if let err { Text(err).font(F.plex(13)).foregroundStyle(c.danger).fixedSize(horizontal: false, vertical: true) }
@@ -338,6 +347,9 @@ struct ComposeView: View {
                 Button { withAnimation(.easeOut(duration: 0.25)) { poll = poll == nil ? ["", ""] : nil } } label: { Ico(name: "chart.bar.xaxis", size: 22, color: c.gold).frame(width: 40, height: 40) }
                     .buttonStyle(.plain).disabled(!atts.isEmpty).opacity(!atts.isEmpty ? 0.4 : 1).accessibilityLabel(tr("استطلاع"))
             }
+            // an ayah with the post (as on Android and the site)
+            Button { ayahPick = true } label: { Ico(name: "book", size: 22, color: c.gold).frame(width: 40, height: 40) }
+                .buttonStyle(.plain).accessibilityLabel(tr("آية"))
             Spacer(minLength: 6)
             CharRing(count: count)
             Rectangle().fill(c.line).frame(width: 1, height: 26).padding(.horizontal, 6)
@@ -456,13 +468,15 @@ struct ComposeView: View {
         }
         let id = draftId ?? UUID().uuidString
         if let old = draftId { Drafts.remove(old, except: Set(media.map(\.file))) }
-        Drafts.save(Draft(id: id, text: text, parts: parts, poll: poll, hours: hours, media: media, embed: embed == "new" ? "" : embed, at: Date().timeIntervalSince1970))
+        Drafts.save(Draft(id: id, text: text, parts: parts, poll: poll, hours: hours, media: media, embed: reply > 0 || quote > 0 ? embed : att, at: Date().timeIntervalSince1970))
         draftId = id; draftCount = Drafts.all().count
     }
     /// a draft from the list: here, or in its own composer (a reply's draft)
     private func openDraft(_ d: Draft) {
         let here = embed == "new" ? "" : embed
-        if d.embed != here {
+        // a new post's draft (with its ayah or not) opens here; a reply's or a quote's in its own composer
+        let plain = { (e: String) in !e.hasPrefix("reply:") && !e.hasPrefix("quote:") }
+        if d.embed != here && !(plain(d.embed) && plain(here)) {
             if !isEmpty { saveDraft() }
             for a in atts { a.task?.cancel() }
             decided = true; ui.leaveGuard = nil; Drafts.pendingLoad = d.id
@@ -474,6 +488,7 @@ struct ComposeView: View {
     }
     private func load(_ d: Draft) {
         for a in atts { a.task?.cancel() }
+        if reply == 0 && quote == 0 { embedNow = d.embed }
         text = d.text; parts = d.parts; poll = d.poll; hours = d.hours; draftId = d.id; chainId = 0; chainDone = 0; err = nil
         // the media still on the phone (a file gone since is left out)
         var l: [Att] = []

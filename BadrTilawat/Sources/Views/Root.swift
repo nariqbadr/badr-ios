@@ -40,6 +40,8 @@ struct RootView: View {
     @State private var wnDone = RootView.wnSettled
     @State private var wnWaitOver = false
     @State private var barH: CGFloat = 70
+    /// the keyboard is up: the tab bar steps aside (it does not ride on top of the keyboard), as on Android
+    @State private var kb = false
     @State private var opened: [String] = []
 
     private var tabs: [TabDef] {
@@ -65,7 +67,7 @@ struct RootView: View {
                     // a short cross-fade between tabs (the tab bar itself changes at once)
                     .animation(.easeOut(duration: 0.18), value: ui.tab)
                 }
-                .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: barH) }
+                .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: kb ? 0 : barH) }
                 .background(Backdrop())
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: Route.self) { r in
@@ -74,13 +76,15 @@ struct RootView: View {
                         pushed(r).frame(maxHeight: .infinity)
                     }
                     // every screen ends above the tab bar: its last row can be scrolled into view and stays there
-                    .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: ui.videoFull ? 0 : barH) }
+                    .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: ui.videoFull || kb ? 0 : barH) }
                     .toolbar(.hidden, for: .navigationBar).background(Backdrop())
                 }
             }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in kb = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in kb = false }
             .overlay(alignment: .bottom) {
                 // a video in full screen covers everything: no tab bar, no mini player on top of it
-                if !ui.videoFull {
+                if !ui.videoFull && !kb {
                     VStack(spacing: 0) {
                         if repo.offline { Text(tr("بدون اتصال — نعرض آخر بيانات محفوظة")).font(F.plex(11.5)).foregroundStyle(c.muted).frame(maxWidth: .infinity).padding(4).background(c.surface) }
                         if player.current != nil { MiniPlayer() }
