@@ -155,6 +155,20 @@ def analyze(a):
             w = ' '.join(norm(s['t']))
             if s['s'] >= after and 'الحمد' in w and fuzz.partial_ratio('الحمد لله رب العالمين', w) >= 80 and (not fat or s['s'] - fat[-1] > 60): fat.append(s['s'])
         fat = fat[:LOUD]
+    # 5 Dec Fajr in Makkah: whisper heard the second Fatiha's «الحمد لله» as «سمع الله لمن حمده رب العالمين…» (one segment
+    # with the sujud before it) and the rak'ah was lost. A Fatiha still missing is found by «مالك يوم الدين» (or «إياك
+    # نعبد»), a minute or more after the last one; it starts at the speech that leads into it (its first ayat, ~12 s before)
+    if len(fat) < LOUD:
+        for i, (t, w) in enumerate(nw):
+            if len(fat) >= LOUD: break
+            if t < after or (fat and t - fat[-1] <= 120): continue
+            nxt = ' '.join(x[1] for x in nw[i:i + 4])
+            if not (fuzz.partial_ratio('مالك يوم الدين', nxt) >= 85 or fuzz.partial_ratio('اياك نعبد واياك نستعين', nxt) >= 85): continue
+            lead = [x for x in nw[max(0, i - 8):i] if t - x[0] <= 14 and x[1] not in ('سمع', 'الله', 'لمن', 'حمده', 'لمنحمده')]
+            st = lead[0][0] if lead else t - 12
+            st = min(st, t - (24 if 'اياك' in nxt[:6] else 18))
+            fat.append(round(st, 2)); log('fatiha found by its later ayat at', round(st, 2))
+        fat.sort()
     # Whisper may place the Fatiha's first word a minute early (3 Dec Isha in Makkah: «الحمد» at 623 s, «لله» at 684 s — the
     # sujud between them): when the next word is > 8 s after it, the Fatiha starts just before that next word
     for k, f in enumerate(fat):
