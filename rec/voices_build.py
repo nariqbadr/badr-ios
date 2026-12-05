@@ -59,6 +59,18 @@ def main():
         if prints:
             json.dump({'id': pid, 'name': nm, 'prints': prints}, open(f'{LOG}/voices/{pid}.json', 'w'), ensure_ascii=False)
             print(f'{pid}: {len(prints)} prints', flush=True)
+    # recordings the site's owner sent (voices/src/<imam_id>.m4a on branch rec-log): one print a minute
+    for f in sorted(glob.glob(f'{LOG}/voices/src/*.m4a')):
+        pid = os.path.splitext(os.path.basename(f))[0]
+        raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', f, '-ac', '1', '-ar', '16000', '-f', 's16le', '-'], capture_output=True).stdout
+        pcm = np.frombuffer(raw, np.int16).astype(np.float32) / 32768; n = len(pcm) / 16000; prints = []
+        for a in range(0, max(1, int(n) - 30), 45):
+            v = voice.embed(pcm, [(a, min(n, a + 60))], most=8)
+            if v: prints.append({'src': f'file:{pid}@{a}', 'v': [round(x, 5) for x in v]})
+        fp = f'{LOG}/voices/{pid}.json'
+        j = json.load(open(fp)) if os.path.exists(fp) else {'id': pid, 'name': next((t[1] for t in table if t[0] == pid), pid), 'prints': []}
+        j['prints'] = [x for x in j['prints'] if not x['src'].startswith('file:')] + prints
+        json.dump(j, open(fp, 'w'), ensure_ascii=False); print(f'{pid}: {len(prints)} prints from the file sent', flush=True)
     # imams with no recitations on mp3quran: their own recordings on YouTube (YT_REFS «id=url,id=url», given by the site's owner)
     for pair in [x for x in os.environ.get('YT_REFS', '').split(',') if '=' in x]:
         pid, url = pair.split('=', 1); pid = pid.strip(); url = url.strip()
