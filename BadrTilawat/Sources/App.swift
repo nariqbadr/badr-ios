@@ -78,6 +78,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             }
         }
         if let ic = ProcessInfo.processInfo.environment["BZ_ICON"], !ic.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { UIApplication.shared.setAlternateIconName(ic == "silver" ? nil : "AppIcon-\(ic)") { _ in } } }
+        // 2.10.228: iOS keeps a picture of the launch screen from the first install (the old green) and shows it until the phone
+        // restarts; once per version that picture is cleared, so the next opening draws the neutral colour of today
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        if UserDefaults.standard.string(forKey: "splashCleared") != v {
+            try? FileManager.default.removeItem(atPath: NSHomeDirectory() + "/Library/SplashBoard")
+            UserDefaults.standard.set(v, forKey: "splashCleared")
+        }
         if ProcessInfo.processInfo.environment["BZ_EXISTING"] == "1" { UserDefaults.standard.set(true, forKey: "onboarded"); UserDefaults.standard.removeObject(forKey: "wnSeen"); UserDefaults.standard.removeObject(forKey: "wnInstall") }
         Repo.shared.event("view")
         // the simulator's test of the Quran radio (BZ_RADIO=1): it starts, and every 2 s its state goes to Documents/radio.txt
