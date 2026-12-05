@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""«يتقدم الآن» (5 Dec): who leads the prayer, told to his followers as it starts — beside the recording, never in its way.
+
+It runs in the background of the record step. A few minutes before the iqama it listens to the broadcast's sound (its own
+light, audio-only connection) in 15-second pieces, and makes each piece's voiceprint (rec/voice.py). The muezzin's voice
+is no imam's; the imam's own — his «استووا», the takbir, the Fatiha — is: once two pieces in a row give the same imam
+surely (the timetable's, confirmed; or another's, clearly), the site is told (do=imamnow) and his followers get
+«بدر الحرم — الشيخ بدر بن محمد التركي يتقدم الآن لإمامة صلاة الفجر في المسجد الحرام».
+Dhuhr and Asr are silent: when no voice was sure by a little after the iqama, the timetable's imam is told (how: schedule).
+Every failure here is quiet: the recording, the cut and the publishing go on as before. Secrets never printed."""
+import glob, json, os, subprocess, sys, time, urllib.request, datetime as dt
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+AST = dt.timezone(dt.timedelta(hours=3))
+MOSQUE, PRAYER = os.environ.get('MOSQUE', 'mk'), os.environ.get('PRAYER', 'fajr')
+DATE = os.environ.get('PDATE') or dt.datetime.now(AST).date().isoformat()
+SITE = os.environ.get('SITE_URL', 'https://bawazirquran.com').rstrip('/')
+IQAMA = {'fajr': 25, 'dhuhr': 20, 'asr': 20, 'maghrib': 10, 'isha': 20}
+SILENT = PRAYER in ('dhuhr', 'asr')
+DIR = '/tmp/live'
+REFS_DIR = '/tmp/rlog-live'
+
+def log(*a): print(time.strftime('%H:%M:%S'), '[live]', *a, flush=True)
+
+def http_json(url, body=None, headers=None, timeout=40):
+    data = json.dumps(body, ensure_ascii=False).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, headers={'Content-Type': 'application/json', **(headers or {})}, method='POST' if data else 'GET')
+    with urllib.request.urlopen(req, timeout=timeout) as r: return json.loads(r.read() or b'{}')
+
+def site_data():
+    try: return http_json(f'{SITE}/wp-admin/admin-ajax.php?action=bz&do=data', timeout=60)
+    except Exception as e: log('site data failed:', str(e)[:120]); return {}
+
+def scheduled(d, friday):
+    """the timetable's imam for this prayer (a day's change first; Friday's dhuhr is the jumuah's)"""
+    try:
+        im = d['site']['live']['imams']
+        for o in im.get('overrides') or []:
+            if o.get('mosque') == MOSQUE and o.get('date') == DATE and o.get('prayer') == PRAYER and o.get('imam'): return o['imam']
+        w = im.get(MOSQUE) or {}
+        if w.get('from', '') <= DATE <= w.get('to', ''):
+            sl = w.get('slots') or {}
+            if friday and PRAYER == 'dhuhr' and (sl.get('jumuah') or {}).get('imam'): return sl['jumuah']['imam']
+            return (sl.get(PRAYER) or {}).get('imam', '')
+    except Exception: pass
+    return ''
+
+def iqama_min(d):
+    try:
+        v = int(((d['site']['live'].get('timing') or {}).get(MOSQUE) or {}).get('iqama', {}).get(PRAYER) or 0)
+        if v > 0: return v
+    except Exception: pass
+    return IQAMA.get(PRAYER, 20)
+
+TEST = os.environ.get('LIVE_FILE', '')   # a past prayer's recording (from 3 min before its adhan): replayed, nobody told
+
+def tell(ik, how):
+    if TEST: log('WOULD TELL:', ik, how); return True
+    key = os.environ.get('BZ_REC_KEY', '').strip()
+    if not key: log('BZ_REC_KEY missing — nobody told'); return False
+    for k in range(3):
+        try:
+            r = http_json(f'{SITE}/wp-admin/admin-ajax.php?action=bz_rec&do=imamnow', {'mosque': MOSQUE, 'prayer': PRAYER, 'date': DATE, 'imam_key': ik, 'imam_by': how}, {'X-BZ-Key': key})
+            log('told:', ik, how, '→', json.dumps(r, ensure_ascii=False)[:160]); return True
+        except Exception as e: log('tell failed:', str(e)[:160]); time.sleep(5 * (k + 1))
+    return False
+
+def tools():
+    """the voice model and the imams' voiceprints, fetched while the adhan is called (a few minutes)"""
+    try:
+        subprocess.run('pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install -q speechbrain', shell=True, check=True, timeout=600)
+        os.makedirs(REFS_DIR, exist_ok=True)
+        repo = os.environ.get('GITHUB_REPOSITORY', 'nariqbadr/badr-ios')
+        subprocess.run(f'cd {REFS_DIR} && git init -q && git remote add o https://github.com/{repo}.git 2>/dev/null; '
+                       f'git -c protocol.version=2 fetch -q --depth 1 --filter=blob:none o rec-log && git sparse-checkout set --no-cone "voices/*.json" "*/voice.json" && git checkout -q FETCH_HEAD',
+                       shell=True, check=True, timeout=300)
+        import voice
+        refs = voice.references(REFS_DIR)
+        voice.model()
+        log('voice tools ready —', len(refs), 'imams')
+        return voice, refs
+    except Exception as e:
+        log('no voice tools:', str(e)[:200]); return None, {}
+
+def main():
+    import rec
+    d = site_data()
+    now = dt.datetime.now(AST)
+    adhan = rec.prayer_time(MOSQUE, PRAYER, dt.date.fromisoformat(DATE))
+    friday = adhan.weekday() == 4
+    ik0 = scheduled(d, friday)
+    iq = iqama_min(d)
+    # Friday's dhuhr: the khatib comes up a few minutes after the adhan; his khutbah is his voice
+    begin = adhan + dt.timedelta(minutes=(3 if friday and PRAYER == 'dhuhr' else max(3, iq - 4)))
+    fallback = adhan + dt.timedelta(minutes=(45 if friday and PRAYER == 'dhuhr' else iq + (2 if SILENT else 8)))
+    stop = fallback + dt.timedelta(minutes=2)
+    log('adhan', adhan.strftime('%H:%M'), '· listening from', begin.strftime('%H:%M'), '· the timetable says', ik0 or '—')
+    if now > stop and not TEST: log('too late for this prayer'); return
+    voice, refs = tools()
+    os.makedirs(DIR, exist_ok=True)
+    for f in glob.glob(f'{DIR}/*'): os.remove(f)
+    if TEST:
+        # the file starts 3 minutes before the adhan: its pieces from «begin», as the broadcast would have given them
+        off = (begin - adhan).total_seconds() + 180
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-ss', str(off), '-i', TEST, '-t', str((stop - begin).total_seconds()), '-vn', '-ac', '1', '-ar', '16000',
+                        '-f', 'segment', '-segment_time', '15', f'{DIR}/s%05d.wav'], check=True)
+        open(f'{DIR}/s99999.wav', 'w').close()
+        clock = [begin]
+    else:
+        wait = (begin - dt.datetime.now(AST)).total_seconds()
+        if wait > 0: time.sleep(wait)
+    ff = None
+    seen, last, told = set(), None, False
+    import numpy as np
+    t_now = (lambda: clock[0]) if TEST else (lambda: dt.datetime.now(AST))
+    while t_now() < stop and not told:
+        # the sound only, in 15-second pieces (a connection of its own: the recording's is never touched)
+        if not TEST and (ff is None or ff.poll() is not None):
+            url, src = rec.stream_url(MOSQUE)
+            ff = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-user_agent', rec.UA, '-rw_timeout', '15000000', '-i', url, '-map', '0:a:0', '-vn', '-ac', '1', '-ar', '16000',
+                                   '-f', 'segment', '-segment_time', '15', f'{DIR}/s%05d.wav'])
+            log('listening (', src, ')')
+        segs = sorted(glob.glob(f'{DIR}/s*.wav'))
+        for s in segs[:-1]:     # the last one is still being written
+            if s in seen: continue
+            seen.add(s)
+            if TEST: clock[0] = begin + dt.timedelta(seconds=15 * (len(seen)))
+            if not voice or not refs: continue
+            try:
+                import soundfile as sf
+                pcm, sr = sf.read(s, dtype='float32')
+            except Exception:
+                try:
+                    raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', s, '-f', 'f32le', '-ac', '1', '-ar', '16000', '-'], capture_output=True).stdout
+                    pcm = np.frombuffer(raw, dtype=np.float32)
+                except Exception: continue
+            if len(pcm) < 16000 * 8 or float(np.sqrt((pcm ** 2).mean())) < 0.01: last = None; continue
+            v = voice.embed(pcm, [(0, len(pcm) / 16000)], win=5.0)
+            if not v: last = None; continue
+            ik, how, sims = voice.decide(v, ik0, refs)
+            top = sorted(sims.items(), key=lambda x: -x[1])[:2]
+            log(t_now().strftime('%H:%M:%S') if TEST else '', os.path.basename(s), '→', ik, how, [(k, round(x, 3)) for k, x in top])
+            sure = how in ('voice', 'schedule-voice') and ik
+            if sure and last == (ik, how):
+                told = tell(ik, how); break
+            last = (ik, how) if sure else None
+        if TEST and len(seen) >= len(segs) - 1: clock[0] = stop
+        if not told and t_now() >= fallback and ik0:
+            log('no voice sure by', fallback.strftime('%H:%M'), '— the timetable\'s imam')
+            told = tell(ik0, 'schedule')
+        if not TEST: time.sleep(3)
+    if ff and ff.poll() is None: ff.terminate()
+    log('done')
+
+if __name__ == '__main__':
+    try: main()
+    except Exception as e: log('stopped:', str(e)[:200])
