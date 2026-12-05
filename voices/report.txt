@@ -1,0 +1,11 @@
+md-2026-12-03-isha: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
+md-2026-12-03-maghrib: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
+md-2026-12-04-isha: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
+md-2026-12-04-maghrib: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
+md-2026-12-05-fajr: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
+mk-2026-12-03-fajr: its sound is no longer kept
+mk-2026-12-03-isha: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
+mk-2026-12-03-maghrib: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
+mk-2026-12-04-isha: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
+mk-2026-12-04-maghrib: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
+mk-2026-12-05-fajr: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate heade
