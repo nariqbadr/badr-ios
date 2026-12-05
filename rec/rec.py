@@ -295,15 +295,34 @@ def analyze(a):
     # 3) the ayahs of each rak'ah: best match in the Quran text, word windows
     quran = json.loads(get('https://api.alquran.cloud/v1/quran/quran-simple-clean', 60))['data']['surahs']
     ayat = [(s['number'], a['numberInSurah'], ' '.join(norm(a['text']))) for s in quran for a in s['ayahs']]
+    # runs of 2–5 short ayahs of one surah, joined (5 Dec Maghrib, Madinah: Whisper wrote an-Nas 2–6 as ONE line, which
+    # matched no single ayah — the rak'ah was left without its surah and the prayer was not published)
+    runs = []
+    for i in range(len(ayat)):
+        for n in range(2, 6):
+            grp = ayat[i:i + n]
+            if len(grp) < n or grp[-1][0] != grp[0][0]: break
+            j = ' '.join(x[2] for x in grp)
+            if len(j) > 260: break
+            runs.append((grp[0][0], grp[0][1], grp[-1][1], j))
+    fat_all = ' '.join(x[2] for x in ayat if x[0] == 1)
     for r in rakahs:
         txt = [s for s in segl if r['start'] - 0.5 <= s['s'] < r['end']]
         found = []
         for s in txt:
             w = ' '.join(norm(s['t']))
             if len(w) < 8 or is_takbir(s['t']): continue
+            # a line of the Fatiha (5 Dec Maghrib, Makkah: «الرحمن الرحيم مالك يوم الدين» matched al-Ma'idah 1, and the
+            # rak'ah of al-Humazah was published as al-Ma'idah): not the surah after it
+            if fuzz.partial_ratio(w, fat_all) >= 90 and len(w) <= len(fat_all): continue
             best = max(ayat, key=lambda x: fuzz.partial_ratio(w, x[2]) if len(x[2]) >= len(w) * .6 else fuzz.ratio(w, x[2]))
             sc = fuzz.partial_ratio(w, best[2])
-            if sc >= 70: found.append((best[0], best[1], sc, s['s']))
+            if sc >= 70: found.append((best[0], best[1], sc, s['s'])); continue
+            # a line with several short ayahs: the best run of ayahs (every ayah of it counts as found)
+            if len(w) >= 25:
+                rb = max(runs, key=lambda x: fuzz.ratio(w, x[3]) if len(x[3]) < len(w) * 1.6 else 0)
+                rs = fuzz.ratio(w, rb[3])
+                if rs >= 70: found.extend((rb[0], k, rs, s['s']) for k in range(rb[1], rb[2] + 1))
         found = [f for f in found if f[0] != 1]   # the Fatiha itself
         if found:
             from collections import Counter
