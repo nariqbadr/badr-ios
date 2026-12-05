@@ -1,0 +1,34 @@
+name: haram-voices
+# The imams' voiceprints (rec/voices_build.py): each imam of the dashboard's list from his recitations on mp3quran.net, then
+# every prayer recorded so far checked against them (voices/report.txt on branch rec-log). mode=check: only who was found.
+on:
+  workflow_dispatch:
+    inputs:
+      mode: { type: choice, options: [build, check], default: build }
+permissions: { contents: write, actions: read }
+jobs:
+  voices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MODE: ${{ inputs.mode }}
+      GITHUB_TOKEN: ${{ github.token }}
+      SITE_URL: ${{ vars.SITE_URL || 'https://bawazirquran.com' }}
+      LOG: /tmp/rlog
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: haram-rec }
+      - name: tools
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null
+          pip install -q numpy rapidfuzz
+          [ "$MODE" = check ] || { pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install -q speechbrain; }
+      - name: rec-log
+        run: mkdir -p /tmp/rlog && cd /tmp/rlog && git init -q && git config user.email rec@users.noreply.github.com && git config user.name haram-rec && git fetch -q "https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY.git" rec-log && git checkout -q -B rec-log FETCH_HEAD
+      - name: voiceprints
+        run: python3 rec/voices_build.py
+      - name: keep them
+        if: env.MODE == 'build'
+        run: |
+          cd /tmp/rlog && git add -A && git commit -qm "voiceprints" || exit 0
+          for i in 1 2 3 4 5; do git push -q "https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY.git" HEAD:rec-log && break; git fetch -q "https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY.git" rec-log && git rebase -q FETCH_HEAD; sleep $((i*3)); done

@@ -61,8 +61,16 @@ jobs:
           pip install -q faster-whisper rapidfuzz matplotlib numpy internetarchive
       - name: record
         run: python3 rec/rec.py record --mosque "$MOSQUE" --prayer "$PRAYER" --minutes "${{ matrix.item.minutes }}" ${{ matrix.item.now && '--now' || '' }}
+      - name: voice tools (who led, by his voice — after the recording, never before it)
+        continue-on-error: true
+        timeout-minutes: 8
+        run: pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install -q speechbrain
       - name: analyze
         run: python3 rec/rec.py analyze --mosque "$MOSQUE" --prayer "$PRAYER"
+      - name: the imams' voiceprints (branch rec-log)
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/rlog && cd /tmp/rlog && git init -q && git fetch -q "https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY.git" rec-log && git checkout -q FETCH_HEAD
       - name: publish
         run: python3 rec/publish.py
         env:
@@ -90,7 +98,7 @@ jobs:
       - name: keep the log (branch rec-log)
         if: always()
         run: |
-          K="$MOSQUE-$PDATE-$PRAYER"; mkdir -p /tmp/stage && cp out/report.json out/transcript.json out/words.json out/publish.json out/*.png /tmp/stage/ 2>/dev/null || true
+          K="$MOSQUE-$PDATE-$PRAYER"; mkdir -p /tmp/stage && cp out/report.json out/transcript.json out/words.json out/publish.json out/voice.json out/*.png /tmp/stage/ 2>/dev/null || true
           mkdir -p /tmp/l && cd /tmp/l && git init -q && git config user.email rec@users.noreply.github.com && git config user.name haram-rec
           R="https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY.git"
           for i in 1 2 3 4 5; do
