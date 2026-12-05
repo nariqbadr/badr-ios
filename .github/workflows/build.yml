@@ -50,6 +50,7 @@ jobs:
           CM: ${{ contains(github.event.head_commit.message, '[cm]') }}
           WN: ${{ contains(github.event.head_commit.message, '[wn]') }}
           LOOKS: ${{ contains(github.event.head_commit.message, '[looks]') }}
+          MFS: ${{ contains(github.event.head_commit.message, '[mfs]') }}
           VT: ${{ contains(github.event.head_commit.message, '[vt]') || contains(github.event.head_commit.message, '[vtonly]') }}
         continue-on-error: true
         timeout-minutes: 140
@@ -139,6 +140,13 @@ jobs:
             cat shots/runs.txt; exit 0
           fi
           if [ "${CM:-}" = true ]; then cmrun; cat shots/runs.txt; exit 0; fi
+          # [mfs] (2.10.239): «ملء الشاشة»'s controls in the reader's theme — several themes, light and dark, Arabic and English
+          if [ "${MFS:-}" = true ]; then
+            for x in ar:518:dark ar:518:stars ar:518:marble ar:518:sky ar:518:nightblue ar:2:light ar:300:maroon ar:604:silver en:518:dark en:518:parchment; do IFS=: read lg pg th <<< "$x"
+              SIMCTL_CHILD_BZ_LANG=$lg SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="theme=$th" SIMCTL_CHILD_BZ_MFULL=$pg:1 SIMCTL_CHILD_BZ_ROUTE=mushaf T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+              sleep 26; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 1000 -s format jpeg -s formatOptions 78 /tmp/p.png --out "shots/MF-$lg-$pg-$th.jpg" >/dev/null 2>&1 || echo "mf $x no shot" >> shots/runs.txt; done
+            cat shots/runs.txt; exit 0
+          fi
           # [play] (2.10.191): the mushaf recites al-A'la from ayah 12, enlarged (as on the phone where the page slid back with
           # each ayah): a picture every ~2 s and the app's own log of the ayah heard, the page shown and the voice (mplay.txt)
           if [ "${PLAY:-}" = true ]; then
