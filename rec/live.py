@@ -91,7 +91,9 @@ def main():
     ik0 = scheduled(d, friday)
     iq = iqama_min(d)
     # Friday's dhuhr: the khatib comes up a few minutes after the adhan; his khutbah is his voice
-    begin = adhan + dt.timedelta(minutes=(3 if friday and PRAYER == 'dhuhr' else max(3, iq - 4)))
+    # the iqama comes earlier than the timetable's minutes at times (5 Dec Fajr in Makkah: 17½ minutes after the adhan, not 25):
+    # listening from 5 minutes after the adhan — the adhan, the muezzin and the quiet before the iqama are nobody's voice
+    begin = adhan + dt.timedelta(minutes=(3 if friday and PRAYER == 'dhuhr' else 5))
     fallback = adhan + dt.timedelta(minutes=(45 if friday and PRAYER == 'dhuhr' else iq + (2 if SILENT else 8)))
     stop = fallback + dt.timedelta(minutes=2)
     log('adhan', adhan.strftime('%H:%M'), '· listening from', begin.strftime('%H:%M'), '· the timetable says', ik0 or '—')
