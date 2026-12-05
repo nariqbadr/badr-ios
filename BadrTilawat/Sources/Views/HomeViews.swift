@@ -458,7 +458,7 @@ struct AyahOfDay: View {
             if Date().timeIntervalSince(AyahOfDay.leftAt) > 600, ayah.key == nil { AyahOfDay.shown = AyahOfDay.newRef(); ref = AyahOfDay.shown }
         }
         .bzSheet(isPresented: $tafsir) { TafsirSheet(s: s, a: a, text: text ?? "").presentationDetents([.medium, .large]) }
-        .bzSheet(isPresented: $picking) { AyahPickSheet(s0: s, a0: a, rv: rv, rec: AyahOfDay.opts(ayah, repo, s, a).first { $0.value == rv }.map { RecChoice(value: $0.value, label: $0.label, img: repo.recImg($0.value, $0.label)) }) { s2, a2 in picking = false; setRef((s2, a2)) }.presentationDetents([.large]) }
+        .bzSheet(isPresented: $picking) { AyahPickSheet(s0: s, a0: a, rv0: rv, rec0: AyahOfDay.opts(ayah, repo, s, a).first { $0.value == rv }.map { RecChoice(value: $0.value, label: $0.label, img: repo.recImg($0.value, $0.label)) }) { s2, a2, v2 in picking = false; if v2 != rv { store.ayahReciter = v2 }; setRef((s2, a2)) }.presentationDetents([.large]) }
     }
     /// the reciters, worked out once per ayah and data (not on every redraw while it plays)
     nonisolated(unsafe) private static var cache: (key: String, opts: [AyahPlayer.Option]) = ("", [])
@@ -553,8 +553,15 @@ struct TafsirSheet: View {
 
 /// «اختر آية»: the voice, his surahs (or all of them), every ayah of the surah as a number, a preview, then show it.
 struct AyahPickSheet: View {
-    let s0: Int, a0: Int; var rv = ""; var rec: RecChoice? = nil; let pick: (Int, Int) -> Void
+    let s0: Int, a0: Int; var rv0 = ""; var rec0: RecChoice? = nil; let pick: (Int, Int, String) -> Void
     @EnvironmentObject var repo: Repo
+    private var ayahP: AyahPlayer { AyahPlayer.shared }
+    /// the voice: a tap on him opens the others (his surahs follow the one chosen)
+    @State private var rvSet: String?
+    @State private var voices = false
+    private var rv: String { rvSet ?? rv0 }
+    private var opts: [RecChoice] { AyahOfDay.opts(ayahP, repo, s0, a0).map { RecChoice(value: $0.value, label: $0.label, img: repo.recImg($0.value, $0.label)) } }
+    private var rec: RecChoice? { rec0 == nil ? nil : (opts.first { $0.value == rv } ?? rec0) }
     @Environment(\.pal) private var c
     @State private var s = 1
     @State private var a = 1
@@ -579,7 +586,21 @@ struct AyahPickSheet: View {
                             Avatar2(img: rec.img, name: rec.label, size: 44, ring: true)
                             VStack(alignment: .leading, spacing: 1) { Text(tr("بصوت")).font(F.plex(11)).foregroundStyle(c.muted); Text(nm(rec.label)).font(F.plex(14, .bold)).foregroundStyle(c.text).lineLimit(1) }
                             Spacer(minLength: 0)
-                        }.padding(10).background(RoundedRectangle(cornerRadius: 18).fill(c.surface)).overlay(RoundedRectangle(cornerRadius: 18).stroke(c.lineSoft))
+                            Text(tr("تغيير")).font(F.plex(13, .semibold)).foregroundStyle(c.gold)
+                            SiteIcon(name: "chev-d", size: 18, color: c.gold).rotationEffect(.degrees(voices ? 180 : 0))
+                        }.padding(10).background(RoundedRectangle(cornerRadius: 18).fill(c.surface)).overlay(RoundedRectangle(cornerRadius: 18).stroke(voices ? c.gold : c.lineSoft))
+                        .contentShape(Rectangle()).onTapGesture { withAnimation(.easeOut(duration: 0.2)) { voices.toggle() } }
+                        if voices {
+                            ReciterPhotos(opts: opts, value: rv, label: tr("اختر الشيخ")) { v in
+                                withAnimation(.easeOut(duration: 0.2)) {
+                                    rvSet = v; voices = false; q = ""
+                                    let nsc = ayahP.scope(v).flatMap { $0.isEmpty ? nil : $0 }
+                                    all = nsc == nil
+                                    // he has not recited the ayah shown: the first of his
+                                    if let nsc, !AyahPlayer.inScope(nsc, s, a), let f = nsc.first { s = f.0; a = f.1 }
+                                }
+                            }
+                        }
                     }
                     if sc != nil {
                         HStack(spacing: 8) {
@@ -624,7 +645,7 @@ struct AyahPickSheet: View {
                         Text(orn(prev)).font(F.quran(19)).foregroundStyle(c.text).lineSpacing(12).multilineTextAlignment(.center).frame(maxWidth: .infinity)
                             .padding(.horizontal, 14).padding(.vertical, 10).overlay(RoundedRectangle(cornerRadius: 18).stroke(c.line, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
                     }
-                    GoldButton(title: tr("عرض الآية"), icon: "check") { pick(s, a) }.frame(maxWidth: .infinity)
+                    GoldButton(title: tr("عرض الآية"), icon: "check") { pick(s, a, rv) }.frame(maxWidth: .infinity)
                 }.padding(.horizontal, 18)
             }.padding(.bottom, 24)
         }

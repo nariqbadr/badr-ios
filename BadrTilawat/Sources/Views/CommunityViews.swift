@@ -204,10 +204,10 @@ struct ComposeView: View {
         .bzSheet(isPresented: $ayahPick) {
             // the voice already chosen for the post (or the one of «آية اليوم»): the sheet can show his surahs only
             let r0 = embedRef(att), v0 = embedVoice(att, r0.0, r0.1, ayahP, repo)
-            AyahPickSheet(s0: r0.0, a0: r0.1, rv: v0, rec: AyahOfDay.opts(ayahP, repo, r0.0, r0.1).first { $0.value == v0 }.map { RecChoice(value: $0.value, label: $0.label, img: repo.recImg($0.value, $0.label)) }) { s, a in
+            AyahPickSheet(s0: r0.0, a0: r0.1, rv0: v0, rec0: AyahOfDay.opts(ayahP, repo, r0.0, r0.1).first { $0.value == v0 }.map { RecChoice(value: $0.value, label: $0.label, img: repo.recImg($0.value, $0.label)) }) { s, a, v1 in
                 ayahPick = false
                 // he has not recited the ayah picked: it stays, in a voice that has it
-                let v = AyahPlayer.inScope(ayahP.scope(v0), s, a) ? v0 : embedVoice("", s, a, ayahP, repo, fit: true)
+                let v = AyahPlayer.inScope(ayahP.scope(v1), s, a) ? v1 : embedVoice("", s, a, ayahP, repo, fit: true)
                 withAnimation(.easeOut(duration: 0.2)) { embedNow = "ayah:\(s):\(a)|\(v)"; ayahNote = "" }
             }.presentationDetents([.large])
         }
