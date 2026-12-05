@@ -16,11 +16,18 @@ enum Push {
     }
     static func token(_ d: Data) {
         let tok = d.map { String(format: "%02x", $0) }.joined()
+        UserDefaults.standard.set(tok, forKey: "apnsTok")
+        register(tok)
+    }
+    /// the followed imams changed («تنبيهات الأئمة»): the site learns them, to tell this phone when one leads out of the timetable
+    static func followsChanged() { if let tok = UserDefaults.standard.string(forKey: "apnsTok"), !tok.isEmpty { register(tok) } else { start() } }
+    private static func register(_ tok: String) {
+        let imams = Haram.follows.sorted().joined(separator: ",")
         Task {
             var req = URLRequest(url: URL(string: Repo.ajax + "?action=bz&do=apns_reg")!)
             req.httpMethod = "POST"
             req.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
-            req.httpBody = "token=\(tok)&lang=\(L.code)".data(using: .utf8)
+            req.httpBody = "token=\(tok)&lang=\(L.code)&imams=\(imams)".data(using: .utf8)
             guard let (data, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200,
                   let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
             // «on»: the site has its Apple key — only then the site announces, and the background check stays quiet

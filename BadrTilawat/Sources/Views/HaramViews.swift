@@ -274,6 +274,7 @@ struct ImamAlertsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text(tr("تابع المشايخ الذين تحبهم، ويصلك تنبيه حين يؤم أحدهم صلاة في الحرم المكي أو المسجد النبوي، حسب جدول الأسبوع.")).font(F.plex(13)).foregroundStyle(c.muted)
+                Text(tr("يصلك تنبيه أيضًا إذا أمّ أحدهم صلاةً ليست له في الجدول، نيابةً عن غيره أو احتياطيًا، بعد أن تُعرف بصمة صوته.")).font(F.plex(12.5)).foregroundStyle(c.muted)
                 VStack(alignment: .leading, spacing: 10) {
                     Text(tr("متى يصلك التنبيه؟")).font(F.plex(14, .bold)).foregroundStyle(c.text)
                     ForEach(Array([tr("عند الأذان"), tr("قبل الإقامة بـ ١٠ دقائق"), tr("قبل الصلاة بنصف ساعة")].enumerated()), id: \.offset) { i, t in

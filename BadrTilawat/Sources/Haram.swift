@@ -146,7 +146,7 @@ enum Haram {
     @MainActor static func setFollow(_ id: String, _ on: Bool) {
         var f = follows; if on { f.insert(id) } else { f.remove(id) }
         UserDefaults.standard.set(Array(f), forKey: "imamFollow")
-        if on { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in } }
+        if on { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { ok, _ in if ok { Push.followsChanged() } } } else { Push.followsChanged() }
         schedule()
     }
     /// Notifications for the followed imams' prayers this week (both mosques).
