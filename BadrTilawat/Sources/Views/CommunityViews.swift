@@ -145,6 +145,10 @@ struct ComposeView: View {
     /// the ayah shown with the post: the one it was opened with, or one picked here (📖), or none (×)
     @State private var embedNow: String?
     @State private var ayahPick = false
+    /// «اخترنا لك آية من المتاح بصوت …»: the ayah was changed to fit the chosen voice
+    @State private var ayahNote = ""
+    @EnvironmentObject private var ayahP: AyahPlayer
+    @EnvironmentObject private var repo: Repo
     @State private var sugPeople: [Member] = []
     @State private var sugTags: [(tag: String, posts: Int)] = []
     @FocusState private var focus: Int?
@@ -197,7 +201,16 @@ struct ComposeView: View {
         }
         .task(id: suggestKey) { await suggest(token) }
         .onChange(of: pick) { picked($0) }
-        .bzSheet(isPresented: $ayahPick) { AyahPickSheet(s0: 1, a0: 1) { s, a in ayahPick = false; withAnimation(.easeOut(duration: 0.2)) { embedNow = "ayah:\(s):\(a)" } }.presentationDetents([.large]) }
+        .bzSheet(isPresented: $ayahPick) {
+            // the voice already chosen for the post (or the one of «آية اليوم»): the sheet can show his surahs only
+            let r0 = embedRef(att), v0 = embedVoice(att, r0.0, r0.1, ayahP, repo)
+            AyahPickSheet(s0: r0.0, a0: r0.1, rv: v0, rec: AyahOfDay.opts(ayahP, repo, r0.0, r0.1).first { $0.value == v0 }.map { RecChoice(value: $0.value, label: $0.label, img: repo.recImg($0.value, $0.label)) }) { s, a in
+                ayahPick = false
+                // he has not recited the ayah picked: it stays, in a voice that has it
+                let v = AyahPlayer.inScope(ayahP.scope(v0), s, a) ? v0 : embedVoice("", s, a, ayahP, repo, fit: true)
+                withAnimation(.easeOut(duration: 0.2)) { embedNow = "ayah:\(s):\(a)|\(v)"; ayahNote = "" }
+            }.presentationDetents([.large])
+        }
         .onChange(of: pickVideo) { pickedVideo($0) }
     }
     private var suggestKey: String { "\(focus ?? -1)|" + (token ?? "") }
@@ -279,9 +292,10 @@ struct ComposeView: View {
         .background(alignment: .topLeading) { if !parts.isEmpty { threadLine(top: 48) } }
         if !att.isEmpty {
             PostEmbed(e: att).overlay(alignment: .topTrailing) {
-                Button { withAnimation(.easeOut(duration: 0.2)) { embedNow = "" } } label: { Ico(name: "close", size: 14, color: .white).frame(width: 28, height: 28).background(Circle().fill(Color.black.opacity(0.6))) }
+                Button { withAnimation(.easeOut(duration: 0.2)) { embedNow = ""; ayahNote = "" } } label: { Ico(name: "close", size: 14, color: .white).frame(width: 28, height: 28).background(Circle().fill(Color.black.opacity(0.6))) }
                     .buttonStyle(.plain).padding(.top, 14).padding(.trailing, 6).accessibilityLabel(tr("إزالة"))
             }.transition(.opacity)
+            if att.hasPrefix("ayah:") { EmbedVoices(e: att, note: ayahNote) { e, n in embedNow = e; ayahNote = n } }
         }
         partsList
         if cm.has("threads") && parts.count < 24 && !trim(text).isEmpty { addPart }
@@ -941,5 +955,42 @@ struct BlockedView: View {
         }
         .task(id: kind) { list = nil; do { list = try await cm.rels(kind) } catch { list = []; ui.say(Community.msg(error)) } }
         .navigationTitle(tr("الحظر والكتم")).navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// the post's ayah: (surah, ayah) written in it
+func embedRef(_ e: String) -> (Int, Int) {
+    guard let m = e.range(of: "^ayah:(\\d+):(\\d+)", options: .regularExpression) else { return (1, 1) }
+    let sa = e[m].dropFirst(5).split(separator: ":").compactMap { Int($0) }
+    return (max(1, min(114, sa.first ?? 1)), sa.count > 1 ? sa[1] : 1)
+}
+/// the voice of the post's ayah: the one written in it, else the one of «آية اليوم» (with fit, only a voice that has this ayah)
+func embedVoice(_ e: String, _ s: Int, _ a: Int, _ p: AyahPlayer, _ repo: Repo, fit: Bool = false) -> String {
+    if let i = e.firstIndex(of: "|"), !e[e.index(after: i)...].isEmpty { return String(e[e.index(after: i)...]) }
+    let opts = AyahOfDay.opts(p, repo, s, a).filter { !fit || $0.ok }.map(\.value)
+    let pref = Store.shared.ayahReciter.isEmpty ? (repo.data?.site.dailyReciter ?? "yasser") : Store.shared.ayahReciter
+    return opts.contains(pref) ? pref : (opts.contains("yasser") ? "yasser" : opts.first ?? "yasser")
+}
+/// «بصوت» under the post's ayah, as in «آية اليوم»: a voice that has not recited it gives one of his own ayahs instead, and says so
+struct EmbedVoices: View {
+    let e: String; let note: String; let set: (String, String) -> Void
+    @EnvironmentObject var ayah: AyahPlayer
+    @EnvironmentObject var repo: Repo
+    @Environment(\.pal) private var c
+    var body: some View {
+        let (s, a) = embedRef(e)
+        let rv = embedVoice(e, s, a, ayah, repo)
+        VStack(alignment: .leading, spacing: 8) {
+            if !note.isEmpty {
+                HStack(spacing: 8) { SiteIcon(name: "info", size: 17, color: c.gold); Text(note).font(F.plex(12.5)).foregroundStyle(c.muted); Spacer(minLength: 0) }
+                    .padding(.horizontal, 12).padding(.vertical, 9).background(RoundedRectangle(cornerRadius: 14).fill(c.text.opacity(0.06)))
+            }
+            ReciterPhotos(opts: AyahOfDay.opts(ayah, repo, s, a).map { RecChoice(value: $0.value, label: $0.label, img: repo.recImg($0.value, $0.label)) }, value: rv) { v in
+                ayah.stop()
+                if let sc = ayah.scope(v), !sc.isEmpty, !AyahPlayer.inScope(sc, s, a), let p = sc.randomElement() {
+                    set("ayah:\(p.0):\(Int.random(in: p.1...max(p.1, p.2)))|\(v)", tr("اخترنا لك آية من المتاح بصوت {0}", ayah.label(v, p.0, p.1)))
+                } else { set("ayah:\(s):\(a)|\(v)", "") }
+            }
+        }.padding(.top, 4)
     }
 }

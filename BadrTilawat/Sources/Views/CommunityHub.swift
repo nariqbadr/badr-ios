@@ -93,7 +93,7 @@ struct PostEmbed: View {
     var body: some View {
         if let m = e.range(of: "^ayah:(\\d+):(\\d+)", options: .regularExpression) {
             let sa = e[m].dropFirst(5).split(separator: ":").compactMap { Int($0) }
-            let rv = e.contains("|") ? String(e.split(separator: "|", maxSplits: 1)[1]) : "yasser"
+            let rv = e.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false).dropFirst().first.map(String.init).flatMap { $0.isEmpty ? nil : $0 } ?? "yasser"
             let s = max(1, min(114, sa.first ?? 1)), a = sa.count > 1 ? sa[1] : 1
             let on = ayah.key == "\(s):\(a)|\(rv)" && ayah.playing
             VStack(spacing: 8) {
