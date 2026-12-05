@@ -107,12 +107,6 @@ struct RootView: View {
             else {
                 if showWn && !onboard { WhatsNewView(ready: !(intro && (introAtStart || RootView.shot == "intro"))) { go in wnDone = true; RootView.wnSettled = true; go?() }.transition(.identity) }
                 if intro && (introAtStart || RootView.shot == "intro") { IntroView(stop: repo.data?.site.introOn == false && RootView.shot != "intro") { RootView.introDone = true; withAnimation(.easeOut(duration: 0.5)) { intro = false } } }
-                // 2.10.231: after the intro (or its skip) and before the site has answered (2 s at most), the home page stays
-                // under a veil of the page's own colour — a What's New sent again from the dashboard came over the home screen a
-                // moment after it had shown
-                if !(intro && (introAtStart || RootView.shot == "intro")) && !decided && !wnDone && !onboard && RootView.shot == nil && repo.data != nil {
-                    c.bg.ignoresSafeArea().transition(.opacity).allowsHitTesting(true)
-                }
                 if rise { Color("LaunchNeutral").ignoresSafeArea().transition(.opacity).allowsHitTesting(false).task { try? await Task.sleep(nanoseconds: 60_000_000); withAnimation(.easeOut(duration: 0.45)) { rise = false } } }
                 else if onboard { Onboarding { withAnimation { onboard = false } } }
                 else if decided, !showWn, let s = repo.data?.site, RootView.shot == nil { AppMessages(site: s) }
