@@ -92,9 +92,9 @@ struct RecitationsView: View {
                     }
                 }
             }.padding(.bottom, 24)
-            .containerRelativeFrame(.horizontal)   // never wider than the screen (the page must not slide sideways)
+            .pageWidth()   // never wider than the screen (the page must not slide sideways)
         }
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .noSideBounce()
         .refreshable { await repo.refresh() }
         .animation(.easeOut(duration: 0.28), value: kind + rec)
         .task(id: q) { if q.trimmingCharacters(in: .whitespaces).count >= 2 { try? await Task.sleep(nanoseconds: 1_200_000_000); if !Task.isCancelled { Repo.shared.event("search", ["q": q.trimmingCharacters(in: .whitespaces)]) } } }

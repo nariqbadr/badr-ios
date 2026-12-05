@@ -538,6 +538,21 @@ struct SheetHead: View {
 extension View {
     /// Soft entrance: fade + rise once.
     func reveal(_ delay: Double = 0) -> some View { modifier(Reveal(delay: delay)) }
+    /// a page's content never wider than the screen (5 Dec: the home page slid sideways under the finger while scrolling)
+    func pageWidth() -> some View { modifier(PageWidth()) }
+    /// a vertical page does not bounce sideways
+    func noSideBounce() -> some View { modifier(NoSideBounce()) }
+}
+private struct PageWidth: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 17.0, *) { content.containerRelativeFrame(.horizontal) }
+        else { content.frame(maxWidth: UIScreen.main.bounds.width) }
+    }
+}
+private struct NoSideBounce: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 16.4, *) { content.scrollBounceBehavior(.basedOnSize, axes: .horizontal) } else { content }
+    }
 }
 private struct Reveal: ViewModifier {
     let delay: Double

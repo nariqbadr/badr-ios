@@ -50,9 +50,9 @@ struct HomeView: View {
             }.padding(.bottom, 28)
             // never wider than the screen (5 Dec: the page slid sideways under the finger while scrolling — a line laid out
             // at its full length for a moment made the content wider than the screen, and the scroll view let it move across)
-            .containerRelativeFrame(.horizontal)
+            .pageWidth()
         }
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .noSideBounce()
         .refreshable { await repo.refresh() }
         // tests (BZ_NAHY): the prayer card in full view
         .onAppear { if !PrayerBand.shotNahy.isEmpty || !PrayerBand.shotSky.isEmpty { for t in [4.0, 8.0, 11.0] { DispatchQueue.main.asyncAfter(deadline: .now() + t) { sp.scrollTo("prayerBand", anchor: .center) } } } }
