@@ -15,12 +15,14 @@ open() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity -
 # warm up (data, fonts)
 open home 40
 adb logcat -c
-for o in theme prayerSettings player watch readtrack whatsnew; do open "$o" 14; shot "t-$o"; adb logcat -d -b crash > "shots/crash-$o.txt"; done
-# listening: a recitation plays on (two moments apart), then the radio
-open player 12; shot l1-player; sleep 20; shot l2-player-later
-adb shell dumpsys media_session | grep -E "state=|position=" | head -8 > shots/l-session.txt
-adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true --ez radioplay true --es open home > /dev/null; sleep 30; shot l3-radio
-adb shell dumpsys media_session | grep -E "state=" | head -4 >> shots/l-session.txt
+# «الدروس العلمية»: the series, one series, a lesson played
+open fiqh 16; shot ls1-hub; dump ls1
+adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; b=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -F 'text="' | grep -F 'فقه' | head -1 | grep -oE '[0-9]+' | tail -4 | tr '\n' ' '); set -- $b; [ -n "$4" ] && adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 ))
+sleep 4; shot ls2-series
+adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; b=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -F 'text="' | grep -F 'مرئي' | head -1 | grep -oE '[0-9]+' | tail -4 | tr '\n' ' '); set -- $b; [ -n "$4" ] && adb shell input tap $(( ($1+$3)/2 - 200 )) $(( ($2+$4)/2 ))
+sleep 6; shot ls3-video
+open "imamAlerts" 12; shot ia1
+adb logcat -d -b crash > shots/crash-ls.txt
 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 adb logcat -d | grep -iE "AndroidRuntime|FATAL|bawazir.*(Exception|Error)" | tail -100 > shots/log.txt 2>&1 || true
 ls -la shots
