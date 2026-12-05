@@ -12,7 +12,7 @@ unanr() { for t in 1 2 3; do adb shell uiautomator dump /sdcard/u.xml >/dev/null
 go() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true --es open "$2" > /dev/null; sleep "$3"; unanr; sleep 3; adb exec-out screencap -p > "shots/$1.png"; }
 go() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true --es theme silver --es tj "$4" --es open "$2" > /dev/null; sleep "$3"; unanr; sleep 3; adb exec-out screencap -p > "shots/$1.png"; }
 sc() { # name, extra flags
-  adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true $2 --es open intro > /dev/null; sleep 2; adb exec-out screencap -p > "shots/$1-i1.png"; sleep 2; adb exec-out screencap -p > "shots/$1-i2.png"
+  adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true $2 --es open intro > /dev/null; sleep 5; adb exec-out screencap -p > "shots/$1-i1.png"; sleep 3; adb exec-out screencap -p > "shots/$1-i2.png"
   adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true $2 --es open home > /dev/null; sleep 25; unanr; sleep 2; adb exec-out screencap -p > "shots/$1-home.png"
 }
 adb shell am start -W -n $P/.MainActivity --ez shot true --es open home > /dev/null; sleep 40; unanr
