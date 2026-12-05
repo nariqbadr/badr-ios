@@ -16,7 +16,6 @@ sc() { # name, extra flags
   adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true $2 --es open home > /dev/null; sleep 25; unanr; sleep 2; adb exec-out screencap -p > "shots/$1-home.png"
 }
 adb shell am start -W -n $P/.MainActivity --ez shot true --es open home > /dev/null; sleep 40; unanr
-adb shell "setprop persist.sys.timezone Asia/Riyadh; cmd alarm set-timezone Asia/Riyadh" || true; sleep 2; adb shell date > shots/date.txt
 adb shell am start -W -n $P/.MainActivity --ez shot true --es theme silver --es open home > /dev/null; sleep 40; unanr
 # prayer: scrolled so «الظهر» is in sight
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true --es theme silver --es open prayer > /dev/null; sleep 30; unanr; adb exec-out screencap -p > shots/prayer-top.png
