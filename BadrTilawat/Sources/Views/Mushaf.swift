@@ -492,30 +492,52 @@ struct MushafFull: View {
             .gesture(TapGesture(count: 2).onEnded { withAnimation(.easeInOut(duration: 0.25)) { size = size > 1.01 ? 1 : 2 } }
                 .exclusively(before: TapGesture().onEnded { toggle() }))
             if chrome {
-                VStack(spacing: 0) {
-                    HStack(spacing: 10) {
-                        Button(action: onClose) { Ico(name: "close", size: 20, color: c.gold).frame(width: 44, height: 44).background(Circle().fill(c.surface.opacity(0.92))).overlay(Circle().stroke(c.line)) }
-                            .buttonStyle(.plain).accessibilityLabel(tr("الخروج من ملء الشاشة"))
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(tr("سورة {0}", Quran.surahs[fs - 1])).font(F.plex(15, .semibold)).foregroundStyle(c.text).lineLimit(1)
-                            Text(tr(" · ص {0} · ج {1}", page.ar, MushafData.juzOf(fg).ar).trimmingCharacters(in: CharacterSet(charactersIn: " ·"))).font(F.plex(12)).foregroundStyle(c.muted).lineLimit(1)
+                // 2.10.239: no bar over the page — the surah's name between two hairlines, as a printed mushaf's heading, a small
+                // round «close» and «listen» in the corners, the size below, a thin line of the way through at the bottom.
+                // Every colour is the reader's theme (its text, its accent, its surface), none fixed.
+                let paper = c.dark ? c.surface : Color(hex: 0xFFFFFCF4)
+                let glass = c.dark ? c.surface.opacity(0.78) : Color.white.opacity(0.78)
+                let edge = c.text.opacity(c.dark ? 0.14 : 0.12)
+                ZStack(alignment: .bottom) {
+                    VStack(spacing: 0) {
+                        ZStack(alignment: .top) {
+                            HStack {
+                                Button(action: onClose) { Ico(name: "close", size: 16, color: c.text).frame(width: 38, height: 38).background(Circle().fill(glass)).overlay(Circle().stroke(edge, lineWidth: 0.5)) }
+                                    .buttonStyle(.plain).accessibilityLabel(tr("الخروج من ملء الشاشة"))
+                                Spacer(minLength: 0)
+                                Button(action: { onPlay(); keep() }) { Ico(name: playing ? "pause" : "play", size: 16, color: c.onGold).frame(width: 38, height: 38).background(Circle().fill(c.goldBrush)) }
+                                    .buttonStyle(.plain).accessibilityLabel(tr(playing ? "إيقاف" : "استمع"))
+                            }
+                            VStack(spacing: 2) {
+                                Text(tr("سورة {0}", Quran.surahs[fs - 1])).font(F.amiri(23)).foregroundStyle(c.text).lineLimit(1)
+                                    .shadow(color: paper, radius: 6).shadow(color: paper, radius: 3)
+                                HStack(spacing: 6) {
+                                    LinearGradient(colors: [.clear, c.gold], startPoint: .leading, endPoint: .trailing).frame(width: 42, height: 1)
+                                    Rectangle().fill(c.gold).frame(width: 5, height: 5).rotationEffect(.degrees(45))
+                                    LinearGradient(colors: [c.gold, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 42, height: 1)
+                                }
+                                Text(tr("الجزء {0} · صفحة {1}", MushafData.juzOf(fg).ar, page.ar)).font(F.plex(11.5)).foregroundStyle(c.muted).lineLimit(1)
+                                    .shadow(color: paper, radius: 4).padding(.top, 1)
+                            }
+                            .padding(.horizontal, 52)
                         }
-                        Spacer(minLength: 0)
-                        Button(action: { onPlay(); keep() }) { Ico(name: playing ? "pause" : "play", size: 20, color: c.onGold).frame(width: 44, height: 44).background(Circle().fill(c.goldBrush)) }
-                            .buttonStyle(.plain).accessibilityLabel(tr(playing ? "إيقاف" : "استمع"))
+                        .padding(.horizontal, 16).padding(.top, 8)
+                        Spacer()
+                        HStack(spacing: 12) {
+                            Button { size = Zoom.down(size); keep() } label: { Text(tr("أ−")).font(F.amiri(15)).foregroundStyle(size > 1 ? c.text : c.faint).frame(width: 36, height: 36).background(Circle().fill(glass)).overlay(Circle().stroke(edge, lineWidth: 0.5)) }
+                                .buttonStyle(.plain).disabled(size <= 1)
+                            Text(tr("حجم الخط")).font(F.plex(12)).foregroundStyle(c.muted).shadow(color: paper, radius: 4)
+                            Button { size = Zoom.up(size); keep() } label: { Text(tr("أ+")).font(F.amiri(15)).foregroundStyle(size < Zoom.max ? c.text : c.faint).frame(width: 36, height: 36).background(Circle().fill(glass)).overlay(Circle().stroke(edge, lineWidth: 0.5)) }
+                                .buttonStyle(.plain).disabled(size >= Zoom.max)
+                        }
+                        .padding(.bottom, 16)
                     }
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(RoundedRectangle(cornerRadius: 22).fill(c.surface.opacity(0.9)).shadow(color: .black.opacity(0.12), radius: 10, y: 3))
-                    .padding(.horizontal, 12).padding(.top, 6)
-                    Spacer()
-                    HStack(spacing: 4) {
-                        Button(tr("أ−")) { size = Zoom.down(size); keep() }.disabled(size <= 1).foregroundStyle(c.gold).frame(width: 48, height: 40)
-                        Text(tr("حجم الخط")).font(F.plex(12)).foregroundStyle(c.muted)
-                        Button(tr("أ+")) { size = Zoom.up(size); keep() }.disabled(size >= Zoom.max).foregroundStyle(c.gold).frame(width: 48, height: 40)
+                    // how far through the mushaf: a hairline of the theme's accent along the bottom edge, from the right
+                    GeometryReader { g in
+                        Rectangle().fill(c.gold.opacity(0.85)).frame(width: g.size.width * CGFloat(page) / 604, height: 2)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     }
-                    .font(F.plex(16, .bold)).padding(.horizontal, 10)
-                    .background(Capsule().fill(c.surface.opacity(0.9)).shadow(color: .black.opacity(0.12), radius: 10, y: 3))
-                    .padding(.bottom, 10)
+                    .frame(height: 2).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
                 }
                 .environment(\.layoutDirection, L.dir)
                 .transition(.opacity)

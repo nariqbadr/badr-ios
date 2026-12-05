@@ -391,6 +391,7 @@ struct AyahOfDay: View {
     @State private var note = ""
     /// «التلاوة»: one of his recitations of this ayah (he recited it more than once); empty: his newest
     @State private var ver = ""
+    @State private var allSc = false
     /// the voice heard: the sheikh, or the recitation chosen under him
     var voice: String { let vs = ayah.versions(rv, ref.0, ref.1); return vs.count > 1 && vs.contains { $0.value == ver } ? ver : rv }
     var rv: String {
@@ -438,8 +439,9 @@ struct AyahOfDay: View {
             // «المتاح بصوته»: his surahs (a tap gives an ayah from it)
             if let sc = ayah.scope(rv), !sc.isEmpty {
                 Text(tr("المتاح بصوته")).font(F.plex(12, .medium)).foregroundStyle(c.muted).padding(.top, 12)
+                // a voice with the whole Quran: the first twelve, then «عرض الكل» (114 chips filled the card)
                 FlowLayout(spacing: 7) {
-                    ForEach(sc.indices, id: \.self) { i in
+                    ForEach((allSc || sc.count <= 14) ? Array(sc.indices) : Array(sc.indices.prefix(12)), id: \.self) { i in
                         let (ss, f, t) = sc[i]
                         Button { setRef((ss, Int.random(in: f...max(f, t)))) } label: {
                             HStack(spacing: 5) {
@@ -447,6 +449,9 @@ struct AyahOfDay: View {
                                 Text(f == 1 && t >= Quran.ayahs[ss - 1] ? tr("كاملة") : "\(f.ar)–\(t.ar)").font(F.plex(11)).foregroundStyle(c.muted)
                             }.padding(.horizontal, 13).padding(.vertical, 7).overlay(Capsule().stroke(c.line))
                         }.buttonStyle(Press())
+                    }
+                    if sc.count > 14 {
+                        Button { allSc.toggle() } label: { Text(allSc ? tr("عرض أقل") : tr("عرض الكل ({0})", sc.count.ar)).font(F.plex(13, .semibold)).foregroundStyle(c.gold).padding(.horizontal, 13).padding(.vertical, 7).overlay(Capsule().stroke(c.gold.opacity(0.5))) }.buttonStyle(Press())
                     }
                 }.padding(.top, 2)
             }
