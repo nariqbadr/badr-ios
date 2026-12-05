@@ -102,7 +102,7 @@ struct LiveEmbedFull: UIViewRepresentable {
     }
     static func clock(_ s: Double) -> String {
         let t = max(0, Int(s.rounded())), h = t / 3600, m = (t % 3600) / 60, x = t % 60
-        return (h > 0 ? String(format: "%d:%02d:%02d", h, m, x) : String(format: "%d:%02d", m, x)).ar
+        return L.digits(h > 0 ? String(format: "%d:%02d:%02d", h, m, x) : String(format: "%d:%02d", m, x))
     }
 }
 
