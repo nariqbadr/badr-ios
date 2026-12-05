@@ -1,0 +1,27 @@
+14:21:37 [live] adhan 17:38 · listening from 17:43 · the timetable says shamsan
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+14:22:01 [live] voice tools ready — 20 imams
+14:43:01 [live] listening ( aloula )
+14:43:05 [live]  s00000.wav → shamsan unknown [('hudhaifi', 0.24), ('turki', 0.106)]
+14:43:24 [live]  s00001.wav → shamsan unknown [('hudhaifi', 0.287), ('alihudhaifi', 0.126)]
+14:43:40 [live]  s00002.wav → shamsan unknown [('hudhaifi', 0.25), ('alihudhaifi', 0.142)]
+14:43:50 [live]  s00003.wav → shamsan unknown [('hudhaifi', 0.183), ('sudais', 0.14)]
+14:44:06 [live]  s00004.wav → shamsan unknown [('hudhaifi', 0.204), ('buayjan', 0.125)]
+14:44:25 [live]  s00005.wav → shamsan unknown [('hudhaifi', 0.173), ('thubaiti', 0.108)]
+14:44:35 [live]  s00006.wav → shamsan unknown [('hudhaifi', 0.32), ('alihudhaifi', 0.204)]
+14:44:54 [live]  s00007.wav → shamsan unknown [('hudhaifi', 0.218), ('alihudhaifi', 0.208)]
+14:45:07 [live]  s00008.wav → shamsan unknown [('hudhaifi', 0.275), ('turki', 0.119)]
+14:45:23 [live]  s00009.wav → shamsan unknown [('hudhaifi', 0.162), ('muhanna', 0.104)]
+14:45:36 [live]  s00010.wav → shamsan unknown [('hudhaifi', 0.152), ('alihudhaifi', 0.133)]
+14:45:55 [live]  s00011.wav → shamsan unknown [('hudhaifi', 0.13), ('barhaji', 0.129)]
+14:46:08 [live]  s00012.wav → shamsan unknown [('hudhaifi', 0.282), ('alihudhaifi', 0.12)]
+14:46:24 [live]  s00013.wav → shamsan unknown [('hudhaifi', 0.318), ('alihudhaifi', 0.135)]
+14:46:37 [live]  s00014.wav → shamsan unknown [('muhanna', 0.258), ('alsheikh', 0.168)]
+14:46:56 [live]  s00015.wav → shamsan unknown [('juhany', 0.28), ('buayjan', 0.262)]
+14:47:09 [live]  s00016.wav → shamsan unknown [('buayjan', 0.274), ('alsheikh', 0.256)]
+14:47:25 [live]  s00017.wav → shamsan unknown [('shamsan', 0.219), ('juhany', 0.15)]
+14:47:37 [live]  s00018.wav → shamsan unknown [('hudhaifi', 0.115), ('muhanna', 0.106)]
+14:47:56 [live]  s00019.wav → shamsan schedule-voice [('shamsan', 0.63), ('muhanna', 0.354)]
+14:48:06 [live]  s00020.wav → shamsan schedule-voice [('shamsan', 0.613), ('buayjan', 0.304)]
+14:48:07 [live] told: shamsan schedule-voice → {"ok": true, "sent": 1}
+14:48:10 [live] done
