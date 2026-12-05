@@ -16,14 +16,11 @@ sc() { # name, extra flags
   adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true $2 --es open home > /dev/null; sleep 25; unanr; sleep 2; adb exec-out screencap -p > "shots/$1-home.png"
 }
 adb shell am start -W -n $P/.MainActivity --ez shot true --es open home > /dev/null; sleep 40; unanr
+adb shell date 120508002026.00 || true; sleep 2; adb shell date > shots/date.txt
 adb shell am start -W -n $P/.MainActivity --ez shot true --es theme silver --es open home > /dev/null; sleep 40; unanr
-# prayer: scrolled so «الظهر» is in sight
-adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true --es theme silver --es open prayer > /dev/null; sleep 30; unanr; adb exec-out screencap -p > shots/prayer-top.png
-adb shell input swipe 540 1900 540 1150 800; sleep 4; adb exec-out screencap -p > shots/prayer.png
-# «عن الشيخ»: the page as it opens, then scrolled to «رحلته», then Sheikh Khalid
-adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true --es theme silver --es open about > /dev/null; sleep 30; unanr; adb exec-out screencap -p > shots/about-1.png
-adb shell input swipe 540 2000 540 500 900; sleep 2; adb shell input swipe 540 2000 540 500 900; sleep 3; adb exec-out screencap -p > shots/about-2.png
-adb shell input swipe 540 2000 540 500 900; sleep 3; adb exec-out screencap -p > shots/about-3.png
+# prayer at 8 in the morning: Fajr, sunrise, Duha, then «الظهر» next
+adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true --es theme silver --es open prayer > /dev/null; sleep 35; unanr; sleep 3; unanr; adb exec-out screencap -p > shots/prayer-top.png
+adb shell input swipe 540 1900 540 1250 800; sleep 4; unanr; adb exec-out screencap -p > shots/prayer.png
 adb shell wm size > shots/size.txt
 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 kill $GEO 2>/dev/null || true
