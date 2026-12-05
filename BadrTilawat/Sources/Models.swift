@@ -174,11 +174,13 @@ struct SiteData {
 
 enum Fmt {
     private static let iso: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime]; return f }()
+    /// 2.10.230: times with milliseconds («…T01:58:00.123Z», as the dashboard writes them) were read as local time, two hours early
+    private static let isoMs: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f }()
     private static let day: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f }()
     private static let dayTime: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd'T'HH:mm"; return f }()
     static func parse(_ s: String) -> Date? {
         if s.isEmpty { return nil }
-        return iso.date(from: s) ?? dayTime.date(from: String(s.prefix(16))) ?? day.date(from: String(s.prefix(10)))
+        return iso.date(from: s) ?? isoMs.date(from: s) ?? dayTime.date(from: String(s.prefix(16))) ?? day.date(from: String(s.prefix(10)))
     }
     static func dur(_ sec: Int) -> String {
         if sec <= 0 { return "" }
