@@ -124,7 +124,7 @@ struct AboutView: View {
     /* UI actions only: reading it does not redraw this view on every tab or sheet change */ private var ui: UIState { UIState.shared! }
     @Environment(\.pal) private var c
     @State private var photo: String?
-    @State private var sel = "main"
+    @State private var sel = ""
     private var people: [AboutPerson] {
         let a = repo.data?.site.about
         let featured = repo.reciter(repo.data?.site.featuredReciterId) ?? repo.data?.reciters.first
@@ -139,7 +139,10 @@ struct AboutView: View {
                                bio: x["bio"].str.isEmpty ? r?.bio ?? "" : x["bio"].str, image: x["image"].str.isEmpty ? r?.image ?? "" : x["image"].str,
                                reciterId: x["reciterId"].str.isEmpty ? r?.id ?? "" : x["reciterId"].str, milestones: ms(x), gallery: (x["gallery"].array).map(\.str).filter { !$0.isEmpty }, main: false)
         }
-        return [main] + more
+        // the one shown first (the dashboard's «يظهر أولًا»: Sheikh Badr), the others one tap away
+        let all = [main] + more
+        if let f = all.first(where: { $0.id == a?["primary"].str }) { return [f] + all.filter { $0.id != f.id } }
+        return all
     }
     var body: some View {
         let all = people
