@@ -1,0 +1,27 @@
+14:21:38 [live] adhan 17:33 · listening from 17:38 · the timetable says qarafi
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+14:22:14 [live] voice tools ready — 20 imams
+14:38:01 [live] listening ( aloula )
+14:38:05 [live]  s00000.wav → qarafi unknown [('turki', 0.25), ('budair', 0.149)]
+14:38:25 [live]  s00001.wav → qarafi unknown [('turki', 0.246), ('hudhaifi', 0.163)]
+14:38:35 [live]  s00002.wav → qarafi unknown [('turki', 0.254), ('budair', 0.141)]
+14:38:54 [live]  s00003.wav → qarafi unknown [('turki', 0.276), ('budair', 0.193)]
+14:39:07 [live]  s00004.wav → qarafi unknown [('turki', 0.268), ('budair', 0.145)]
+14:39:24 [live]  s00005.wav → qarafi unknown [('turki', 0.253), ('budair', 0.133)]
+14:39:37 [live]  s00006.wav → qarafi unknown [('turki', 0.327), ('budair', 0.202)]
+14:39:53 [live]  s00007.wav → qarafi unknown [('turki', 0.199), ('hudhaifi', 0.128)]
+14:40:06 [live]  s00008.wav → qarafi unknown [('turki', 0.284), ('budair', 0.217)]
+14:40:20 [live]  s00009.wav → qarafi unknown [('turki', 0.246), ('hudhaifi', 0.181)]
+14:40:36 [live]  s00010.wav → qarafi unknown [('turki', 0.277), ('budair', 0.183)]
+14:40:55 [live]  s00011.wav → qarafi unknown [('turki', 0.281), ('budair', 0.212)]
+14:41:08 [live]  s00012.wav → qarafi unknown [('turki', 0.247), ('budair', 0.189)]
+14:41:24 [live]  s00013.wav → qarafi unknown [('turki', 0.306), ('budair', 0.197)]
+14:41:38 [live]  s00014.wav → qarafi unknown [('turki', 0.275), ('budair', 0.164)]
+14:41:54 [live]  s00015.wav → qarafi unknown [('thubaiti', 0.243), ('alsheikh', 0.23)]
+14:42:07 [live]  s00016.wav → qarafi unknown [('juhany', 0.2), ('buayjan', 0.191)]
+14:42:20 [live]  s00017.wav → qarafi unknown [('khayyat', 0.198), ('qarafi', 0.194)]
+14:42:37 [live]  s00018.wav → qarafi unknown [('muhanna', 0.173), ('khayyat', 0.163)]
+14:42:50 [live]  s00019.wav → qarafi schedule-voice [('qarafi', 0.524), ('alsheikh', 0.245)]
+14:43:09 [live]  s00020.wav → qarafi schedule-voice [('qarafi', 0.583), ('muhanna', 0.301)]
+14:43:10 [live] told: qarafi schedule-voice → {"ok": true, "sent": 0}
+14:43:13 [live] done
