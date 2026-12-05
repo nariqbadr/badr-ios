@@ -16,11 +16,17 @@ sc() { # name, extra flags
   adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true $2 --es open home > /dev/null; sleep 25; unanr; sleep 2; adb exec-out screencap -p > "shots/$1-home.png"
 }
 adb shell am start -W -n $P/.MainActivity --ez shot true --es open home > /dev/null; sleep 40; unanr
-adb shell date 120508002026.00 || true; sleep 2; adb shell date > shots/date.txt
+adb shell date 120505002026.00 || true; sleep 2
+adb shell service call alarm 3 s16 Asia/Riyadh || true; sleep 5; adb shell date > shots/date.txt
 adb shell am start -W -n $P/.MainActivity --ez shot true --es theme silver --es open home > /dev/null; sleep 40; unanr
-# prayer at 8 in the morning: Fajr, sunrise, Duha, then «الظهر» next
+# prayer at 8 in the morning in Makkah: «الظهر» next
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true --es theme silver --es open prayer > /dev/null; sleep 35; unanr; sleep 3; unanr; adb exec-out screencap -p > shots/prayer-top.png
 adb shell input swipe 540 1900 540 1250 800; sleep 4; unanr; adb exec-out screencap -p > shots/prayer.png
+# the app icon on the phone's own launcher: before, then switched to «ليل أزرق» the way the app switches it (enable the new alias, disable the old)
+adb shell am force-stop $P; adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell input swipe 540 1800 540 400 400; sleep 4; adb exec-out screencap -p > shots/icon-1-before.png
+adb shell pm enable $P/com.bawazirquran.app.Icon_nightblue; adb shell pm disable $P/com.bawazirquran.app.Launcher > shots/icon-pm.txt 2>&1
+sleep 3; adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell input swipe 540 1800 540 400 400; sleep 5; adb exec-out screencap -p > shots/icon-2-after.png
+adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > shots/icon-launch.txt 2>&1; sleep 15; adb exec-out screencap -p > shots/icon-3-opened.png
 adb shell wm size > shots/size.txt
 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 kill $GEO 2>/dev/null || true
