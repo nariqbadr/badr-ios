@@ -169,6 +169,26 @@ def analyze(a):
             st = min(st, t - (24 if 'اياك' in nxt[:6] else 18))
             fat.append(round(st, 2)); log('fatiha found by its later ayat at', round(st, 2))
         fat.sort()
+    # still short of the loud rak'ahs: the part after the last one is heard again, more carefully (a wider beam, the Fatiha
+    # given as the expected words) and searched the same three ways; its words are kept for the cut below
+    if len(fat) < LOUD and dur - ((fat[-1] + 90) if fat else after) > 90:
+        w0 = (fat[-1] + 90) if fat else after
+        log(f"only {len(fat)} of {LOUD} Fatihas — {w0:.0f}–{dur:.0f} s heard again")
+        segs2, _ = model.transcribe(pcm[int(w0 * 16000):], language='ar', word_timestamps=True, vad_filter=False, beam_size=5,
+                                    condition_on_previous_text=False, initial_prompt='الحمد لله رب العالمين الرحمن الرحيم مالك يوم الدين إياك نعبد وإياك نستعين')
+        nw2 = []
+        for sg in segs2:
+            for w in (sg.words or []): nw2.append((w.start + w0, (norm(w.word) or [''])[0]))
+        for i, (t, w) in enumerate(nw2):
+            if len(fat) >= LOUD: break
+            if fat and t - fat[-1] <= 120: continue
+            nxt = ' '.join(x[1] for x in nw2[i:i + 5])
+            if w == 'الحمد' and (i == 0 or nw2[i - 1][1] not in ('لك', 'ولك')) and fuzz.partial_ratio('الحمد لله رب العالمين', nxt) >= 75: st = t
+            elif fuzz.partial_ratio('مالك يوم الدين', ' '.join(x[1] for x in nw2[i:i + 3])) >= 85: st = t - 18
+            elif fuzz.partial_ratio('اياك نعبد واياك نستعين', ' '.join(x[1] for x in nw2[i:i + 4])) >= 85: st = t - 24
+            else: continue
+            fat.append(round(st, 2)); log('fatiha found on the second hearing at', round(st, 2))
+        fat.sort()
     # Whisper may place the Fatiha's first word a minute early (3 Dec Isha in Makkah: «الحمد» at 623 s, «لله» at 684 s — the
     # sujud between them): when the next word is > 8 s after it, the Fatiha starts just before that next word
     for k, f in enumerate(fat):
@@ -318,7 +338,7 @@ def analyze(a):
             if 2 <= ay[0] <= (5 if n_su <= 30 else 3) and not any(q.get('surah') == su for q in rakahs if q is not r): ay = list(range(1, ay[0])) + ay
             r.update({'surah': su, 'from': ay[0], 'to': ay[-1], 'matched': len(found)})
     rep = {'mosque': meta['mosque'], 'prayer': meta['prayer'], 'adhan': meta['adhan'], 'record_start': dt.datetime.fromtimestamp(meta['parts'][0]['wall'], AST).isoformat() if meta['parts'] else '',
-           'iqama_at_s': iq, 'rakahs': rakahs, 'fatiha_at': fat, 'audio_min': round(dur / 60, 1)}
+           'iqama_at_s': iq, 'rakahs': rakahs, 'fatiha_at': fat, 'audio_min': round(dur / 60, 1), 'expected': LOUD}
     if iq is not None and meta['parts']:
         t_iq = dt.datetime.fromtimestamp(meta['parts'][0]['wall'] + iq, AST)
         rep['iqama_clock'] = t_iq.strftime('%H:%M:%S'); rep['iqama_after_adhan_min'] = round((t_iq - dt.datetime.fromisoformat(meta['adhan'])).total_seconds() / 60, 1)
@@ -360,6 +380,13 @@ def analyze(a):
         rep['video'] = {'file': 'prayer.mp4', 'len': round(t0, 1)}
     json.dump(rep, open(f'{OUT}/report.json', 'w'), ensure_ascii=False, indent=1)
     log(json.dumps(rep, ensure_ascii=False))
+    # the imam's voiceprint over his rak'ahs (rec/voice.py), for publish.py to tell who led; a failure here changes nothing
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import voice
+        v = voice.embed(pcm, [(r['start'], r['end']) for r in rakahs if r.get('end', 0) > r.get('start', 0)])
+        if v: json.dump({'v': [round(x, 5) for x in v]}, open(f'{OUT}/voice_v.json', 'w')); log('voiceprint made')
+    except Exception as e: log('no voiceprint:', str(e)[:160])
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser(); p.add_argument('cmd'); p.add_argument('--mosque', default='mk'); p.add_argument('--prayer', default='fajr')

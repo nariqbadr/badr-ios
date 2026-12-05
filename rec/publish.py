@@ -58,6 +58,10 @@ def main():
     # are only 2–3 pieces each (3 Dec: both Maghribs were cut right and held back by «6 in one rak'ah»)
     rk = [r for r in rep.get('rakahs', []) if r.get('surah') and (r.get('matched') or 0) >= 2]
     if sum(r.get('matched') or 0 for r in rk) < 4: rk = []
+    # 5 Dec Fajr in Makkah went out with one rak'ah of two: fewer rak'ahs than the prayer's loud ones is held back (cut again
+    # by hand with haram-redo, which may publish what it has)
+    if rep.get('expected') and len(rk) < rep['expected'] and os.environ.get('REPUBLISH') != '1':
+        log(f"not published: {len(rk)} of {rep['expected']} rak'ahs found"); return 0
     if not rep.get('iqama_at_s') or not rk or not os.path.exists(f'{OUT}/prayer.mp4'):
         log('not published: iqama', bool(rep.get('iqama_at_s')), 'rakahs with a surah', len(rk)); return 0
     st = state.load()
@@ -68,6 +72,21 @@ def main():
         n = names[r['surah'] - 1] if len(names) >= r['surah'] else ''
         if n and n not in sn: sn.append(n)
     ik = imam_key(); hj = hijri()
+    # who led, by his voice (rec/voice.py): the schedule's imam unless another known imam's voice is clearly closer;
+    # a voice none of them has keeps the schedule's name and is marked to be checked
+    how = 'schedule'
+    try:
+        if os.path.exists(f'{OUT}/voice_v.json'):
+            import voice
+            v = json.load(open(f'{OUT}/voice_v.json'))['v']
+            refs = voice.references(os.environ.get('RECLOG', '/tmp/rlog'))
+            ik2, how, sims = voice.decide(v, ik, refs)
+            top = sorted(sims.items(), key=lambda x: -x[1])[:3]
+            log(f'imam: schedule {ik or "-"} -> {ik2 or "-"} ({how}); closest voices {top}')
+            json.dump({'imam': ik2, 'scheduled': ik, 'how': how, 'sims': dict(top), 'v': v, 'sure': how in ('voice', 'schedule-voice') or (how == 'schedule' and bool(ik) and max(sims.values(), default=0) < 0.35)},
+                      open(f'{OUT}/voice.json', 'w'), ensure_ascii=False)
+            ik = ik2
+    except Exception as e: log('voice check skipped:', str(e)[:160])
     dur = round(sum(r['end'] - max(0, r['start']) for r in rep['rakahs'])) if rep.get('rakahs') else 0
     # copies
     sh('ffmpeg', '-loglevel', 'error', '-y', '-i', f'{OUT}/prayer.mp4', '-vf', 'scale=-2:480', '-c:v', 'libx264', '-crf', '27', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', f'{OUT}/prayer-480.mp4')
@@ -124,7 +143,7 @@ def main():
     if not (media.get('video_url') or media.get('youtube_id')) and os.environ.get('PUBLISH_AUDIO_ONLY') != '1':
         log('nothing stored (no archive.org / YouTube) — not published on the site'); return 0
     # the site
-    body = {'mosque': MOSQUE, 'prayer': PRAYER, 'date': DATE, 'hijri': hj, 'imam_key': ik, 'duration': dur,
+    body = {'mosque': MOSQUE, 'prayer': PRAYER, 'date': DATE, 'hijri': hj, 'imam_key': ik, 'imam_by': how, 'duration': dur,
             'rakahs': [{'n': r['rakah'], 'surah': r.get('surah') or 0, 'from': r.get('from') or 0, 'to': r.get('to') or 0, 'at': r.get('at_in_video', 0)} for r in rep['rakahs']], **media}
     rk_key = os.environ.get('BZ_REC_KEY', '').strip()   # the secret was saved with a newline (3 Dec: «Invalid header value»)
     if not rk_key: log('BZ_REC_KEY missing — the site is not told'); return 0
