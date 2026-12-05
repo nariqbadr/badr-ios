@@ -332,6 +332,15 @@ struct MakerView: View {
     }
 
     // MARK: controls
+    @State private var verTick = 0
+    /// «التلاوة»: the sheikh («tkr:») recited the chosen ayahs more than once — his recitations, newest first
+    private var makerVers: [AyahPlayer.Version] {
+        guard o.reciter.hasPrefix("tkr:"), let d = repo.data else { return [] }
+        let rid = String(o.reciter.dropFirst(4))
+        let keys = d.readableTracks.filter { $0.value.count >= 3 && $0.value[0] == o.surah && $0.value[1] <= o.from && o.to <= $0.value[2] && repo.track($0.key)?.reciterId == rid }
+            .map(\.key).sorted { (repo.track($0)?.stamp ?? .distantPast) > (repo.track($1)?.stamp ?? .distantPast) }
+        return keys.enumerated().map { i, k in AyahPlayer.Version(value: k, title: repo.track(k)?.title ?? "", sub: repo.track(k)?.location ?? "", newest: i == 0) }
+    }
     @ViewBuilder private var controls: some View {
         VStack(alignment: .leading, spacing: 16) {
             group(tr("الآيات والقارئ")) {
@@ -358,6 +367,8 @@ struct MakerView: View {
                     }
                 }
             }
+            let mv = makerVers
+            if mv.count > 1 { VersionList(list: mv, value: mv.contains { $0.value == MakerEngine.pin } ? MakerEngine.pin : mv[0].value) { MakerEngine.pin = $0; verTick += 1 }.id(verTick) }
             group(tr("التصميم")) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) { ForEach(MAKER_TEMPLATES, id: \.0) { t in thumb(t.0, t.1) } }

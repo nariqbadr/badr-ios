@@ -204,7 +204,7 @@ struct ComposeView: View {
         .bzSheet(isPresented: $ayahPick) {
             // the voice already chosen for the post (or the one of «آية اليوم»): the sheet can show his surahs only
             let r0 = embedRef(att), v0 = embedVoice(att, r0.0, r0.1, ayahP, repo)
-            AyahPickSheet(s0: r0.0, a0: r0.1, rv0: v0, rec0: AyahOfDay.opts(ayahP, repo, r0.0, r0.1).first { $0.value == v0 }.map { RecChoice(value: $0.value, label: $0.label, img: repo.recImg($0.value, $0.label)) }) { s, a, v1 in
+            AyahPickSheet(s0: r0.0, a0: r0.1, rv0: v0, rec0: AyahOfDay.opts(ayahP, repo, r0.0, r0.1).first { $0.value == AyahPlayer.base(v0) }.map { RecChoice(value: $0.value, label: $0.label, img: repo.recImg($0.value, $0.label)) }) { s, a, v1 in
                 ayahPick = false
                 // he has not recited the ayah picked: it stays, in a voice that has it
                 let v = AyahPlayer.inScope(ayahP.scope(v1), s, a) ? v1 : embedVoice("", s, a, ayahP, repo, fit: true)
@@ -979,7 +979,8 @@ struct EmbedVoices: View {
     @Environment(\.pal) private var c
     var body: some View {
         let (s, a) = embedRef(e)
-        let rv = embedVoice(e, s, a, ayah, repo)
+        let rv0 = embedVoice(e, s, a, ayah, repo), rv = AyahPlayer.base(rv0)
+        let vs = ayah.versions(rv, s, a)
         VStack(alignment: .leading, spacing: 8) {
             if !note.isEmpty {
                 HStack(spacing: 8) { SiteIcon(name: "info", size: 17, color: c.gold); Text(note).font(F.plex(12.5)).foregroundStyle(c.muted); Spacer(minLength: 0) }
@@ -991,6 +992,7 @@ struct EmbedVoices: View {
                     set("ayah:\(p.0):\(Int.random(in: p.1...max(p.1, p.2)))|\(v)", tr("اخترنا لك آية من المتاح بصوت {0}", ayah.label(v, p.0, p.1)))
                 } else { set("ayah:\(s):\(a)|\(v)", "") }
             }
+            if vs.count > 1 { VersionList(list: vs, value: vs.contains { $0.value == rv0 } ? rv0 : rv) { v in ayah.stop(); set("ayah:\(s):\(a)|\(v)", note) } }
         }.padding(.top, 4)
     }
 }

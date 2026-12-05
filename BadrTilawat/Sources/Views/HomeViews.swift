@@ -385,6 +385,10 @@ struct AyahOfDay: View {
     @State private var picking = false
     /// «اخترنا لك آية من المتاح بصوت …»: the ayah was changed to fit the chosen voice
     @State private var note = ""
+    /// «التلاوة»: one of his recitations of this ayah (he recited it more than once); empty: his newest
+    @State private var ver = ""
+    /// the voice heard: the sheikh, or the recitation chosen under him
+    var voice: String { let vs = ayah.versions(rv, ref.0, ref.1); return vs.count > 1 && vs.contains { $0.value == ver } ? ver : rv }
     var rv: String {
         let opts = AyahOfDay.opts(ayah, repo, ref.0, ref.1).map(\.value)
         let p = store.ayahReciter.isEmpty ? (repo.data?.site.dailyReciter ?? "yasser") : store.ayahReciter
@@ -417,14 +421,16 @@ struct AyahOfDay: View {
                     if mine && ayah.playing { ayah.stop(); return }
                     // a voice that has not recited this ayah: one he did, chosen at random, plays in his own voice
                     let r = fit(rv) ?? (s, a)
-                    ayah.play(rv, r.0, r.1, repeat: repeatN)
+                    ayah.play(r == (s, a) ? voice : rv, r.0, r.1, repeat: repeatN)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     AyahBar(p: ayah.progress, on: mine).padding(.vertical, 10)
                     Text(mine ? ayah.status : tr("اختر القارئ واضغط تشغيل")).font(F.plex(11)).foregroundStyle(c.muted).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                 }
             }.padding(.top, 6)
-            ReciterPhotos(opts: AyahOfDay.opts(ayah, repo, s, a).map { RecChoice(value: $0.value, label: $0.label, img: repo.recImg($0.value, $0.label)) }, value: rv) { v in store.ayahReciter = v; ayah.stop(); fit(v) }.padding(.top, 10)
+            ReciterPhotos(opts: AyahOfDay.opts(ayah, repo, s, a).map { RecChoice(value: $0.value, label: $0.label, img: repo.recImg($0.value, $0.label)) }, value: rv) { v in store.ayahReciter = v; ver = ""; ayah.stop(); fit(v) }.padding(.top, 10)
+            let vs = ayah.versions(rv, s, a)
+            if vs.count > 1 { VersionList(list: vs, value: voice) { ver = $0; ayah.stop() }.padding(.top, 10) }
             // «المتاح بصوته»: his surahs (a tap gives an ayah from it)
             if let sc = ayah.scope(rv), !sc.isEmpty {
                 Text(tr("المتاح بصوته")).font(F.plex(12, .medium)).foregroundStyle(c.muted).padding(.top, 12)
@@ -447,7 +453,7 @@ struct AyahOfDay: View {
                 Chip(text: nil, icon: "copy") { UIPasteboard.general.string = cite; ui.say(tr("نُسخت الآية")) }
                 Chip(text: tr("التفسير"), icon: "scroll") { tafsir = true }
                 if repo.data?.site.sec("maker") != false { Chip(text: tr("صمّمها"), icon: "image") { ui.path.append(.maker(s, a)) } }
-                if repo.data?.site.sec("community") != false { Chip(text: tr("انشرها في المجتمع"), icon: "chat") { ui.path.append(.compose("ayah:\(s):\(a)|\(rv)")) } }
+                if repo.data?.site.sec("community") != false { Chip(text: tr("انشرها في المجتمع"), icon: "chat") { ui.path.append(.compose("ayah:\(s):\(a)|\(voice)")) } }
                 Chip(text: tr("مشاركة"), icon: "share") { share("\(cite)\n\(Repo.site)") }
             }.padding(.top, 12)
         }
@@ -458,7 +464,7 @@ struct AyahOfDay: View {
             if Date().timeIntervalSince(AyahOfDay.leftAt) > 600, ayah.key == nil { AyahOfDay.shown = AyahOfDay.newRef(); ref = AyahOfDay.shown }
         }
         .bzSheet(isPresented: $tafsir) { TafsirSheet(s: s, a: a, text: text ?? "").presentationDetents([.medium, .large]) }
-        .bzSheet(isPresented: $picking) { AyahPickSheet(s0: s, a0: a, rv0: rv, rec0: AyahOfDay.opts(ayah, repo, s, a).first { $0.value == rv }.map { RecChoice(value: $0.value, label: $0.label, img: repo.recImg($0.value, $0.label)) }) { s2, a2, v2 in picking = false; if v2 != rv { store.ayahReciter = v2 }; setRef((s2, a2)) }.presentationDetents([.large]) }
+        .bzSheet(isPresented: $picking) { AyahPickSheet(s0: s, a0: a, rv0: voice, rec0: AyahOfDay.opts(ayah, repo, s, a).first { $0.value == rv }.map { RecChoice(value: $0.value, label: $0.label, img: repo.recImg($0.value, $0.label)) }) { s2, a2, v2 in picking = false; let b2 = AyahPlayer.base(v2); if b2 != rv { store.ayahReciter = b2 }; setRef((s2, a2)); ver = v2.hasPrefix("tt:") ? v2 : "" }.presentationDetents([.large]) }
     }
     /// the reciters, worked out once per ayah and data (not on every redraw while it plays)
     nonisolated(unsafe) private static var cache: (key: String, opts: [AyahPlayer.Option]) = ("", [])
@@ -559,7 +565,11 @@ struct AyahPickSheet: View {
     /// the voice: a tap on him opens the others (his surahs follow the one chosen)
     @State private var rvSet: String?
     @State private var voices = false
-    private var rv: String { rvSet ?? rv0 }
+    private var rv: String { AyahPlayer.base(rvSet ?? rv0) }
+    /// «التلاوة»: the chosen recitation when he recited the ayah more than once (empty: his newest)
+    @State private var ver = ""
+    private var vers: [AyahPlayer.Version] { ayahP.versions(rv, s, a) }
+    private var verNow: String { vers.contains { $0.value == ver } ? ver : (vers.first?.value ?? rv) }
     private var opts: [RecChoice] { AyahOfDay.opts(ayahP, repo, s0, a0).map { RecChoice(value: $0.value, label: $0.label, img: repo.recImg($0.value, $0.label)) } }
     private var rec: RecChoice? { rec0 == nil ? nil : (opts.first { $0.value == rv } ?? rec0) }
     @Environment(\.pal) private var c
@@ -645,12 +655,14 @@ struct AyahPickSheet: View {
                         Text(orn(prev)).font(F.quran(19)).foregroundStyle(c.text).lineSpacing(12).multilineTextAlignment(.center).frame(maxWidth: .infinity)
                             .padding(.horizontal, 14).padding(.vertical, 10).overlay(RoundedRectangle(cornerRadius: 18).stroke(c.line, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
                     }
-                    GoldButton(title: tr("عرض الآية"), icon: "check") { pick(s, a, rv) }.frame(maxWidth: .infinity)
+                    if vers.count > 1 { VersionList(list: vers, value: verNow) { ver = $0 } }
+                    GoldButton(title: tr("عرض الآية"), icon: "check") { pick(s, a, vers.count > 1 ? verNow : rv) }.frame(maxWidth: .infinity)
                 }.padding(.horizontal, 18)
             }.padding(.bottom, 24)
         }
         .background(c.bg2.ignoresSafeArea()).environment(\.layoutDirection, L.dir)
         .onAppear {
+            if rv0.hasPrefix("tt:") { ver = rv0 }
             all = sc == nil
             if sc != nil, !mine.contains(where: { $0.0 == s0 }), let f = mine.first { s = f.0; a = f.1 } else { s = s0; a = a0 }
         }
@@ -659,6 +671,31 @@ struct AyahPickSheet: View {
 }
 
 struct SurahSpan: Hashable { let n: Int, f: Int, t: Int }
+
+/// «التلاوة»: the sheikh recited this ayah more than once — his recitations, newest first, one chosen
+struct VersionList: View {
+    let list: [AyahPlayer.Version]; let value: String; let set: (String) -> Void
+    @Environment(\.pal) private var c
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(list.count == 2 ? tr("التلاوة — للشيخ تلاوتان لهذه الآية") : tr("التلاوة — للشيخ {0} تلاوات لهذه الآية", list.count.ar)).font(F.plex(12)).foregroundStyle(c.muted)
+            ForEach(list, id: \.value) { v in
+                let on = v.value == value
+                Button { set(v.value) } label: {
+                    HStack(spacing: 10) {
+                        ZStack { Circle().stroke(on ? c.gold : c.muted, lineWidth: 2).frame(width: 18, height: 18); if on { Circle().fill(c.gold).frame(width: 8, height: 8) } }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(v.title).font(F.plex(13.5, .semibold)).foregroundStyle(c.text).lineLimit(2).multilineTextAlignment(.leading)
+                            if !v.sub.isEmpty { Text(v.sub).font(F.plex(11.5)).foregroundStyle(c.muted) }
+                        }
+                        Spacer(minLength: 0)
+                        if v.newest { Text(tr("الأحدث")).font(F.plex(10.5, .semibold)).foregroundStyle(c.onGold).padding(.horizontal, 8).padding(.vertical, 2).background(Capsule().fill(c.gold)) }
+                    }.padding(10).background(RoundedRectangle(cornerRadius: 14).fill(on ? c.gold.opacity(0.1) : c.surface)).overlay(RoundedRectangle(cornerRadius: 14).stroke(on ? c.gold : c.lineSoft))
+                }.buttonStyle(.plain)
+            }
+        }
+    }
+}
 
 extension Array { subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil } }
 

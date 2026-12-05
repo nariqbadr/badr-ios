@@ -291,6 +291,8 @@ final class MakerContext: @unchecked Sendable {
 }
 
 enum MakerEngine {
+    /// «التلاوة»: the recitation chosen in the maker when the sheikh recited the ayahs more than once (empty: his newest)
+    @MainActor static var pin = ""
     static let rate = 44100
     private static func smooth(_ x: CGFloat) -> CGFloat { let k = min(1, max(0, x)); return k * k * (3 - 2 * k) }
     private static func fadeCurve(_ x: CGFloat) -> CGFloat { x <= 0 ? 0 : x >= 1 ? 1 : max(0, CGFloat((pow(10, 2 * Double(x - 1)) - 0.01) / 0.99)) }
@@ -393,8 +395,12 @@ enum MakerEngine {
             let rid = String(rv.split(separator: ":", maxSplits: 1)[1])
             let repo = await Repo.shared
             let readable = await repo.data?.readableTracks ?? [:]
-            var tid: String?
-            for (k, v) in readable where v.count >= 3 && v[0] == o.surah && first >= v[1] && last <= v[2] { if await repo.track(k)?.reciterId == rid { tid = k; break } }
+            // his recitations that have these ayahs, newest first; «التلاوة» may have chosen one of them (pin)
+            var fits: [(String, Date)] = []
+            for (k, v) in readable where v.count >= 3 && v[0] == o.surah && first >= v[1] && last <= v[2] { if let t = await repo.track(k), t.reciterId == rid { fits.append((k, t.stamp)) } }
+            fits.sort { $0.1 > $1.1 }
+            let pin = await MainActor.run { MakerEngine.pin }
+            let tid: String? = fits.first { $0.0 == pin }?.0 ?? fits.first?.0
             guard let tid else { throw MakerError(msg: "\(await repo.reciter(rid)?.name ?? "") غير متاح لهذه الآيات — اختر آيات من تلاواته") }
             await status("جارٍ تحميل التلاوة من الآية \(first.ar) إلى \(last.ar)…")
             guard let tm = await repo.trackTimes(tid) else { throw MakerError(msg: "تعذّر تحميل توقيت التلاوة") }

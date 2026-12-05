@@ -372,6 +372,36 @@ final class AyahPlayer: ObservableObject {
     }
 
     struct Option: Hashable { let value: String, label: String, ok: Bool }
+    /// One chosen recitation of a sheikh who recited the surah more than once: «tt:<id>»; «tk:<sheikh>» = his newest.
+    static func base(_ v: String) -> String {
+        guard v.hasPrefix("tt:") else { return v }
+        return "tk:" + (Repo.shared.track(String(v.dropFirst(3)))?.reciterId ?? "")
+    }
+    /// his recitations that have this ayah, newest first (by the date it was published)
+    func covering(_ rid: String, _ s: Int, _ a: Int) -> [String] {
+        guard let d = Repo.shared.data else { return [] }
+        return d.readableTracks.filter { $0.value.count >= 3 && $0.value[0] == s && $0.value[1] <= a && a <= $0.value[2] && Repo.shared.track($0.key)?.reciterId == rid }
+            .map { $0.key }.sorted { (Repo.shared.track($0)?.stamp ?? .distantPast, $1) > (Repo.shared.track($1)?.stamp ?? .distantPast, $0) }
+    }
+    /// the recitation heard for this voice and ayah (the chosen one, else his newest that has it)
+    func hit(_ rv: String, _ s: Int, _ a: Int) -> String? {
+        if rv.hasPrefix("tt:") {
+            let k = String(rv.dropFirst(3))
+            if let v = Repo.shared.data?.readableTracks[k], v.count >= 3, v[0] == s, v[1] <= a, a <= v[2] { return k }
+            return covering(Repo.shared.track(k)?.reciterId ?? "", s, a).first
+        }
+        if rv.hasPrefix("tk:") { return covering(String(rv.dropFirst(3)), s, a).first }
+        return nil
+    }
+    struct Version: Hashable { let value: String, title: String, sub: String, newest: Bool }
+    /// «التلاوة»: the voice's sheikh recited this ayah more than once — a choice (two or more), newest first
+    func versions(_ rv: String, _ s: Int, _ a: Int) -> [Version] {
+        let b = AyahPlayer.base(rv); guard b.hasPrefix("tk:") else { return [] }
+        return covering(String(b.dropFirst(3)), s, a).enumerated().map { i, k in
+            let t = Repo.shared.track(k)
+            return Version(value: i == 0 ? b : "tt:" + k, title: t?.title ?? "", sub: t?.location ?? "", newest: i == 0)
+        }
+    }
     /// Reciters that can play this ayah.
     func options(_ s: Int, _ a: Int) -> [Option] {
         guard let d = Repo.shared.data else { return Quran.everyayah.map { Option(value: $0.key, label: $0.name, ok: true) } }
@@ -386,8 +416,9 @@ final class AyahPlayer: ObservableObject {
     }
     /// What a voice can say in «آية اليوم»: (surah, from, to) in surah order for a voice with part of the Quran (his own
     /// analysed recitations «tk:», whole prepared surahs «sr:»); nil for the everyayah voices, which have every ayah.
-    func scope(_ rv: String) -> [(Int, Int, Int)]? {
+    func scope(_ rv0: String) -> [(Int, Int, Int)]? {
         guard let d = Repo.shared.data else { return nil }
+        let rv = AyahPlayer.base(rv0)
         if rv.hasPrefix("tk:") {
             let id = String(rv.dropFirst(3)); var seen = Set<String>(); var out: [(Int, Int, Int)] = []
             for (tid, v) in d.readableTracks where v.count >= 3 && Repo.shared.track(tid)?.reciterId == id {
@@ -400,8 +431,9 @@ final class AyahPlayer: ObservableObject {
     }
     static func inScope(_ sc: [(Int, Int, Int)]?, _ s: Int, _ a: Int) -> Bool { sc == nil || sc!.contains { $0.0 == s && a >= $0.1 && a <= $0.2 } }
     /// What this voice has recorded, for the «not available» line: «المتاح بصوته: سورة الجن (١–١٠)، سورة الملك …»
-    func available(_ rv: String) -> String {
+    func available(_ rv0: String) -> String {
         guard let d = Repo.shared.data else { return "" }
+        let rv = AyahPlayer.base(rv0)
         var parts: [String] = []
         if rv.hasPrefix("tk:") {
             let id = String(rv.dropFirst(3))
@@ -417,12 +449,12 @@ final class AyahPlayer: ObservableObject {
         let shown = parts.prefix(6).joined(separator: tr("، "))
         return "\n" + tr("المتاح بصوته: {0}", shown) + (parts.count > 6 ? " " + tr("و{0} غيرها", (parts.count - 6).ar) : "")
     }
-    func label(_ v: String, _ s: Int = 1, _ a: Int = 1) -> String { options(s, a).first { $0.value == v }?.label ?? "" }
+    func label(_ v: String, _ s: Int = 1, _ a: Int = 1) -> String { let b = AyahPlayer.base(v); return options(s, a).first { $0.value == b }?.label ?? "" }
 
     private func url(_ rv: String, _ s: Int, _ a: Int) -> URL? {
         let k = Quran.key(s, a)
-        if rv.hasPrefix("tk:") {
-            guard let d = Repo.shared.data, let tid = d.readableTracks.first(where: { Repo.shared.track($0.key)?.reciterId == String(rv.dropFirst(3)) && $0.value.count >= 3 && $0.value[0] == s && $0.value[1] <= a && a <= $0.value[2] })?.key else { return nil }
+        if rv.hasPrefix("tk:") || rv.hasPrefix("tt:") {
+            guard let tid = hit(rv, s, a) else { return nil }
             return URL(string: Repo.ajax + "?action=bz&do=track_clip&id=\(Repo.enc(tid))&from=\(a)&to=\(a)")
         }
         if rv.hasPrefix("sr:") {
