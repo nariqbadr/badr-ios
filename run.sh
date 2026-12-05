@@ -16,17 +16,23 @@ sc() { # name, extra flags
   adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true $2 --es open home > /dev/null; sleep 25; unanr; sleep 2; adb exec-out screencap -p > "shots/$1-home.png"
 }
 adb shell am start -W -n $P/.MainActivity --ez shot true --es open home > /dev/null; sleep 40; unanr
-adb shell date 120505002026.00 || true; sleep 2
-adb shell service call alarm 3 s16 Asia/Riyadh || true; sleep 5; adb shell date > shots/date.txt
 adb shell am start -W -n $P/.MainActivity --ez shot true --es theme silver --es open home > /dev/null; sleep 40; unanr
-# prayer at 8 in the morning in Makkah: «الظهر» next
-adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true --es theme silver --es open prayer > /dev/null; sleep 35; unanr; sleep 3; unanr; adb exec-out screencap -p > shots/prayer-top.png
-adb shell input swipe 540 1900 540 1250 800; sleep 4; unanr; adb exec-out screencap -p > shots/prayer.png
-# the app icon on the phone's own launcher: before, then switched to «ليل أزرق» the way the app switches it (enable the new alias, disable the old)
-adb shell am force-stop $P; adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell input swipe 540 1800 540 400 400; sleep 4; adb exec-out screencap -p > shots/icon-1-before.png
-adb shell pm enable $P/com.bawazirquran.app.Icon_nightblue; adb shell pm disable $P/com.bawazirquran.app.Launcher > shots/icon-pm.txt 2>&1
-sleep 3; adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell input swipe 540 1800 540 400 400; sleep 5; adb exec-out screencap -p > shots/icon-2-after.png
-adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > shots/icon-launch.txt 2>&1; sleep 15; adb exec-out screencap -p > shots/icon-3-opened.png
+tapt() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; b=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -F "$1" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 | grep -oE '[0-9]+' | tr '\n' ' '); set -- $b; [ -n "$4" ] && adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )) && echo "tapped $1" >> shots/taps.txt || echo "no $1" >> shots/taps.txt; }
+adb logcat -c
+# «صمّم آية»: a picture, then a video, made by the app itself and saved
+adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true --es theme silver --es open makerimage > /dev/null; sleep 12; unanr; adb exec-out screencap -p > shots/mk-1-image.png
+sleep 20; adb exec-out screencap -p > shots/mk-2-image-saved.png
+adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true --es theme silver --es open makervideo > /dev/null; sleep 12; unanr; adb exec-out screencap -p > shots/mk-3-video.png
+sleep 40; adb exec-out screencap -p > shots/mk-4-video-working.png
+sleep 60; adb exec-out screencap -p > shots/mk-5-video-done.png
+adb logcat -d -s BZMK > shots/maker-log.txt 2>&1
+adb shell ls -la /sdcard/Pictures /sdcard/Movies /sdcard/DCIM 2>&1 | grep -i -E 'badr|bz|mp4|png|jpg' | head -20 > shots/saved-files.txt
+# «اقرأ واستمع واحفظ»: the page, the memorising mode, then playing
+adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --ez shot true --es theme silver --es open readtrack > /dev/null; sleep 20; unanr; adb exec-out screencap -p > shots/rd-1.png
+tapt 'وضع الحفظ'; sleep 3; adb exec-out screencap -p > shots/rd-2-hifz.png
+tapt 'فتح خيارات الحفظ'; sleep 3; adb exec-out screencap -p > shots/rd-3-options.png
+tapt 'تشغيل'; sleep 15; adb exec-out screencap -p > shots/rd-4-playing.png
+sleep 15; adb exec-out screencap -p > shots/rd-5-playing.png
 adb shell wm size > shots/size.txt
 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 kill $GEO 2>/dev/null || true
