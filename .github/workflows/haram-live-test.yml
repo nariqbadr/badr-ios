@@ -1,0 +1,35 @@
+name: haram-live-test
+# «يتقدم الآن» tried on prayers recorded before (their sound kept 14 days as artifacts): rec/live.py replays each from a few
+# minutes before its iqama and logs, piece by piece, whose voice it hears and when it would have told — nobody is told.
+on:
+  workflow_dispatch:
+    inputs:
+      keys: { description: 'mk-2026-12-05-fajr,md-2026-12-04-isha', required: true }
+permissions: { contents: read, actions: read }
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      KEYS: ${{ inputs.keys }}
+      SITE_URL: ${{ vars.SITE_URL || 'https://bawazirquran.com' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: haram-rec }
+      - name: tools
+        run: |
+          (curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz | tar -xJ -C /tmp && sudo cp /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffmpeg /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffprobe /usr/local/bin/) || (sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg)
+          pip install -q numpy soundfile
+      - name: replay
+        run: |
+          for K in ${KEYS//,/ }; do
+            id=$(curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts?name=rec-$K&per_page=1" | python3 -c "import json,sys;a=json.load(sys.stdin)['artifacts'];print(a[0]['id'] if a else '')")
+            [ -n "$id" ] || { echo "no sound for $K"; continue; }
+            # the zip's address (the storage refuses the token: fetched without it)
+            loc=$(curl -s -o /dev/null -w '%{redirect_url}' -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip")
+            mkdir -p "/tmp/a/$K" && curl -fsSL -o /tmp/a.zip "$loc" && unzip -qo /tmp/a.zip -d "/tmp/a/$K"
+            M=${K%%-*}; P=${K##*-}; D=${K#*-}; D=${D%-*}
+            echo "================ $K"
+            MOSQUE=$M PRAYER=$P PDATE=$D LIVE_FILE=$(ls /tmp/a/$K/*.m4a | head -1) python3 rec/live.py 2>&1 | grep -v "^WARNING" | tail -60
+          done
