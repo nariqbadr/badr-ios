@@ -111,44 +111,127 @@ struct FiqhView: View {
     }
 }
 
-/// «عن الشيخ»: portrait in the arch, intro, biography, milestones and gallery (all from the dashboard).
+/// One sheikh on «عن الشيخ»: the main one (the dashboard's page) or one beside him (about.people: Sheikh Badr…)
+struct AboutPerson: Identifiable {
+    let id: String, name: String, role: String, intro: String, bio: String, image: String, reciterId: String
+    let milestones: [(year: String, greg: String, text: String, peak: Bool)], gallery: [String], main: Bool
+}
+
+/// «عن الشيخ» (2.10.226): the sheikhs to choose between at the top, then the chosen one's portrait in the arch, words,
+/// biography, «رحلته» (a gold line down the years, the highest stop shining) and gallery — all from the dashboard.
 struct AboutView: View {
     @EnvironmentObject var repo: Repo
     /* UI actions only: reading it does not redraw this view on every tab or sheet change */ private var ui: UIState { UIState.shared! }
     @Environment(\.pal) private var c
     @State private var photo: String?
-    var body: some View {
+    @State private var sel = "main"
+    private var people: [AboutPerson] {
         let a = repo.data?.site.about
         let featured = repo.reciter(repo.data?.site.featuredReciterId) ?? repo.data?.reciters.first
-        let n = (repo.data?.recitations ?? []).filter { $0.reciterId == featured?.id }.count
-        let bio = (a?["bio"].str.isEmpty == false ? a!["bio"].str : featured?.bio ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let ms = { (j: J?) in (j?["milestones"].array ?? []).filter { !$0["year"].str.isEmpty || !$0["text"].str.isEmpty }.map { (year: $0["year"].str, greg: $0["greg"].str, text: $0["text"].str, peak: $0["peak"].bool()) } }
+        let main = AboutPerson(id: "main", name: a?["name"].str.isEmpty == false ? a!["name"].str : featured?.name ?? "", role: a?["title"].str.isEmpty == false ? a!["title"].str : "عن الشيخ",
+                               intro: a?["intro"].str ?? "", bio: a?["bio"].str.isEmpty == false ? a!["bio"].str : featured?.bio ?? "", image: a?["image"].str.isEmpty == false ? a!["image"].str : featured?.image ?? "",
+                               reciterId: featured?.id ?? "", milestones: ms(a), gallery: (a?["gallery"].array ?? []).map(\.str).filter { !$0.isEmpty }, main: true)
+        let more: [AboutPerson] = (a?["people"].array ?? []).filter { !$0["name"].str.isEmpty }.map { x in
+            let key = { (n: String) in n.replacingOccurrences(of: "^الشيخ\\s+", with: "", options: .regularExpression) }
+            let r = repo.reciter(x["reciterId"].str) ?? repo.data?.reciters.first { !$0.name.isEmpty && x["name"].str.contains(key($0.name)) }
+            return AboutPerson(id: x["id"].str.isEmpty ? x["name"].str : x["id"].str, name: x["name"].str, role: x["role"].str, intro: x["intro"].str,
+                               bio: x["bio"].str.isEmpty ? r?.bio ?? "" : x["bio"].str, image: x["image"].str.isEmpty ? r?.image ?? "" : x["image"].str,
+                               reciterId: x["reciterId"].str.isEmpty ? r?.id ?? "" : x["reciterId"].str, milestones: ms(x), gallery: (x["gallery"].array).map(\.str).filter { !$0.isEmpty }, main: false)
+        }
+        return [main] + more
+    }
+    var body: some View {
+        let all = people
+        let p = all.first { $0.id == sel } ?? all[0]
+        let n = (repo.data?.recitations ?? []).filter { $0.reciterId == p.reciterId && !p.reciterId.isEmpty }.count
+        let bio = p.bio.trimmingCharacters(in: .whitespacesAndNewlines)
         ScrollView {
             VStack(spacing: 0) {
-                ArchImg(raw: a?["image"].str.isEmpty == false ? a!["image"].str : featured?.image).frame(width: 210, height: 272)
-                    .background(RadialGradient(colors: [c.gold.opacity(0.2), .clear], center: UnitPoint(x: 0.5, y: 0.45), startRadius: 0, endRadius: 210))
-                // the site's words for the page (Arabic) in the app's language, when the language has them
-                Text(tr(a?["title"].str.isEmpty == false ? a!["title"].str : "عن الشيخ")).font(F.plex(14, .semibold)).foregroundStyle(c.gold).padding(.top, 16)
-                Text(tr(a?["name"].str.isEmpty == false ? a!["name"].str : featured?.name ?? "")).font(F.amiri(28)).foregroundStyle(c.text).multilineTextAlignment(.center)
-                if let i = a?["intro"].str, !i.isEmpty { Text(i).font(F.plex(16)).foregroundStyle(c.muted).multilineTextAlignment(.center).padding(.top, 6) }
-                if let f = featured { GoldButton(title: tr("استمع لتلاواته"), icon: "headphones") { ui.path.append(.reciter(f.id)) }.padding(.top, 14) }
-                Ornament(width: 200).padding(.vertical, 18)
-                if bio.isEmpty { Text(tr("ستُضاف السيرة قريبًا بإذن الله.")).font(F.plex(14)).foregroundStyle(c.muted) }
-                else { ForEach(Array(bio.components(separatedBy: "\n\n").enumerated()), id: \.offset) { _, p in Text(p.trimmingCharacters(in: .whitespacesAndNewlines)).font(F.amiri(19, bold: false)).foregroundStyle(c.text).lineSpacing(12).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 12) } }
-                let ms = (a?["milestones"].array ?? []).filter { !$0["year"].str.isEmpty || !$0["text"].str.isEmpty }
-                Panel(pad: 18) {
-                    if !ms.isEmpty { Text(tr("محطات")).font(F.amiri(22)).foregroundStyle(c.text).padding(.bottom, 8) }
-                    ForEach(Array((ms.map { ($0["year"].str, $0["text"].str) } + [(n.ar, tr("تلاوة منشورة على الموقع"))]).enumerated()), id: \.offset) { _, m in
-                        HStack(alignment: .top, spacing: 8) { Text(m.0).font(F.plex(16, .semibold)).foregroundStyle(c.gold).frame(minWidth: 64, alignment: .leading); Text(m.1).font(F.plex(14)).foregroundStyle(c.text) }.padding(.vertical, 6)
-                    }
-                }.padding(.top, 8)
-                let gal = (a?["gallery"].array ?? []).map(\.str).filter { !$0.isEmpty }
-                if !gal.isEmpty {
-                    SectionHead(title: tr("معرض الصور"))
-                    ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 10) { ForEach(gal, id: \.self) { g in RemoteImage(raw: g).frame(width: 150, height: 150).clipShape(RoundedRectangle(cornerRadius: 18)).onTapGesture { photo = g } } } }
+                if all.count > 1 {
+                    HStack(spacing: 10) {
+                        ForEach(all) { x in
+                            let on = x.id == p.id
+                            Button { withAnimation(.easeInOut(duration: 0.3)) { sel = x.id } } label: {
+                                VStack(spacing: 6) {
+                                    ZStack {
+                                        Circle().fill(c.surface2)
+                                        Text(String(x.name.replacingOccurrences(of: "^الشيخ\\s+", with: "", options: .regularExpression).prefix(1))).font(F.amiri(22)).foregroundStyle(c.gold)
+                                        if !x.image.isEmpty { RemoteImage(raw: x.image).clipShape(Circle()) }
+                                    }.frame(width: 54, height: 54).overlay(Circle().stroke(c.gold.opacity(on ? 0.9 : 0.4), lineWidth: on ? 2 : 1.5))
+                                    Text(tr(x.name)).font(F.amiri(15)).foregroundStyle(c.text).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+                                    if !x.main && !x.role.isEmpty { Text(tr(x.role)).font(F.plex(11.5)).foregroundStyle(c.gold).lineLimit(1) }
+                                }
+                                .padding(.vertical, 12).padding(.horizontal, 8).frame(maxWidth: .infinity)
+                                .background(RoundedRectangle(cornerRadius: 20).fill(on ? c.gold.opacity(0.12) : c.surface))
+                                .overlay(RoundedRectangle(cornerRadius: 20).stroke(on ? c.gold.opacity(0.7) : c.lineSoft))
+                            }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+                        }
+                    }.padding(.bottom, 18)
                 }
+                Group {
+                    ArchImg(raw: p.image).frame(width: 210, height: 272)
+                        .background(RadialGradient(colors: [c.gold.opacity(0.2), .clear], center: UnitPoint(x: 0.5, y: 0.45), startRadius: 0, endRadius: 210))
+                    // the site's words for the page (Arabic) in the app's language, when the language has them
+                    if !p.role.isEmpty { Text(tr(p.role)).font(F.plex(14, .semibold)).foregroundStyle(c.gold).padding(.top, 16) }
+                    Text(tr(p.name)).font(F.amiri(28)).foregroundStyle(c.text).multilineTextAlignment(.center)
+                    if !p.intro.isEmpty { Text(p.intro).font(F.plex(16)).foregroundStyle(c.muted).multilineTextAlignment(.center).padding(.top, 6) }
+                    if !p.reciterId.isEmpty { GoldButton(title: tr("استمع لتلاواته"), icon: "headphones") { ui.path.append(.reciter(p.reciterId)) }.padding(.top, 14) }
+                    Ornament(width: 200).padding(.vertical, 18)
+                    if bio.isEmpty { Text(tr("ستُضاف السيرة قريبًا بإذن الله.")).font(F.plex(14)).foregroundStyle(c.muted) }
+                    else { ForEach(Array(bio.components(separatedBy: "\n\n").enumerated()), id: \.offset) { _, t in Text(t.trimmingCharacters(in: .whitespacesAndNewlines)).font(F.amiri(19, bold: false)).foregroundStyle(c.text).lineSpacing(12).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 12) } }
+                    Panel(pad: 18) {
+                        if !p.milestones.isEmpty {
+                            Text(tr("رحلته")).font(F.amiri(22)).foregroundStyle(c.text).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 10)
+                            let peak = p.milestones.lastIndex { $0.peak } ?? (p.main ? -1 : p.milestones.count - 1)
+                            ForEach(Array(p.milestones.enumerated()), id: \.offset) { i, m in
+                                JourneyStop(year: m.year, greg: m.greg, text: m.text, peak: i == peak, last: i == p.milestones.count - 1)
+                            }
+                        }
+                        if n > 0 {
+                            HStack(alignment: .top, spacing: 8) { Text(n.ar).font(F.plex(16, .semibold)).foregroundStyle(c.gold).frame(minWidth: 40, alignment: .leading); Text(tr("تلاوة منشورة على الموقع")).font(F.plex(14)).foregroundStyle(c.text) }.padding(.top, p.milestones.isEmpty ? 0 : 12)
+                        }
+                    }.padding(.top, 8)
+                    if !p.gallery.isEmpty {
+                        SectionHead(title: tr("معرض الصور"))
+                        ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 10) { ForEach(p.gallery, id: \.self) { g in RemoteImage(raw: g).frame(width: 150, height: 150).clipShape(RoundedRectangle(cornerRadius: 18)).onTapGesture { photo = g } } } }
+                    }
+                }.id(p.id).transition(.opacity.combined(with: .offset(y: 8)))
             }.padding(20)
         }
         .fullScreenCover(item: Binding(get: { photo.map { StrBox(v: $0) } }, set: { photo = $0?.v })) { b in Lightbox(urls: [b.v], start: 0) }
+    }
+}
+
+/// One stop of «رحلته»: a dot on the gold line, the hijri year, the gregorian beside it, what happened; the highest stop in a gold card.
+struct JourneyStop: View {
+    let year: String, greg: String, text: String, peak: Bool, last: Bool
+    @Environment(\.pal) private var c
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Color.clear.frame(width: 20, height: 1)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(year).font(F.amiri(18)).foregroundStyle(c.gold)
+                    if !greg.isEmpty { Text(greg).font(F.plex(12)).foregroundStyle(c.muted) }
+                }
+                Text(text).font(F.plex(14.5, peak ? .semibold : .regular)).foregroundStyle(c.text).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(peak ? 12 : 0)
+            .background(RoundedRectangle(cornerRadius: 14).fill(peak ? c.gold.opacity(0.13) : .clear))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(peak ? c.gold.opacity(0.45) : .clear))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, last ? 0 : 14)
+        }
+        // the line and the dot take the stop's own height (a line of infinite height inside the scroll view would not)
+        .background(alignment: .topLeading) {
+            ZStack(alignment: .top) {
+                if !last { Rectangle().fill(c.gold.opacity(0.45)).frame(width: 2).padding(.top, 14) }
+                Circle().fill(peak ? c.gold : c.bg).frame(width: peak ? 16 : 12, height: peak ? 16 : 12)
+                    .overlay(Circle().stroke(c.gold, lineWidth: 2)).padding(.top, peak ? 14 : 7)
+                    .shadow(color: peak ? c.gold.opacity(0.5) : .clear, radius: 6)
+            }.frame(width: 20).frame(maxHeight: .infinity, alignment: .top)
+        }
     }
 }
 struct StrBox: Identifiable { let v: String; var id: String { v } }
