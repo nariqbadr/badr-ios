@@ -41,17 +41,18 @@ def embed(pcm, spans, win=6.0, most=30):
     return unit(e.mean(axis=0).tolist())
 
 def references(root):
-    """{imam_id: [voiceprints]} from root/voices/*.json and root/*/voice.json (sure ones)."""
+    """{imam_id: [(voiceprint, domain)]}: domain «h» = recorded in the Two Mosques (our prayers, prayer recordings sent),
+    «s» = a studio recitation (mp3quran); from root/voices/*.json and root/*/voice.json (sure ones)"""
     refs = {}
     for f in glob.glob(os.path.join(root, 'voices', '*.json')):
         try:
             j = json.load(open(f))
-            for v in j.get('prints', []): refs.setdefault(j['id'], []).append(v['v'])
+            for v in j.get('prints', []): refs.setdefault(j['id'], []).append((v['v'], v.get('d', 's')))
         except Exception: pass
     for f in glob.glob(os.path.join(root, '*', 'voice.json')):
         try:
             j = json.load(open(f))
-            if j.get('sure') and j.get('imam') and j.get('v'): refs.setdefault(j['imam'], []).append(j['v'])
+            if j.get('sure') and j.get('imam') and j.get('v'): refs.setdefault(j['imam'], []).append((j['v'], 'h'))
         except Exception: pass
     return refs
 
@@ -61,33 +62,37 @@ def centroid(vs):
         for i, x in enumerate(unit(v)): s[i] += x
     return unit(s)
 
-# Scores (5 Dec: «عاوز دقة يجيب الإمام بالظبط»): every print is first moved by the mean of all prints (what every recording
-# from the Two Mosques shares — the hall, the microphones, the style of recitation — is taken out, so only the man is left),
-# then an imam's score is the mean of his 3 closest prints (one far recording of his does not pull him down).
-SAME, MARGIN = float(os.environ.get('VOICE_SAME', '0.35')), float(os.environ.get('VOICE_MARGIN', '0.12'))
+# Scores (5 Dec: «عاوز دقة يجيب الإمام بالظبط»): each print is moved by the mean of its own kind — the Two Mosques' recordings
+# by theirs (the hall, the microphones, the prayer's recitation), the studio ones by theirs — so only the man is left; an
+# imam's score is the mean of his 3 closest prints. On our 10 prayers (3–5 Dec, leave-one-out): the right imam scored
+# 0.39–0.74 and first every time; with the right imam taken out, the closest other man reached 0.43 at most.
+CONFIRM = float(os.environ.get('VOICE_CONFIRM', '0.33'))   # the schedule's imam, heard
+OVERRIDE = float(os.environ.get('VOICE_OVERRIDE', '0.50'))  # another imam, named only above this…
+MARGIN = float(os.environ.get('VOICE_MARGIN', '0.15'))      # …and this far ahead of everyone else
 
-def _sub(a, m): return [x - y for x, y in zip(a, m)]
+def _mean(vs): return [sum(c) / len(vs) for c in zip(*vs)]
 
 def scores(v, refs):
-    allp = [unit(p) for vs in refs.values() for p in vs]
-    if not allp: return {}
-    mu = [sum(c) / len(allp) for c in zip(*allp)]
-    vc = _sub(unit(v), mu); out = {}
+    hs = [unit(p) for vs in refs.values() for p, d in vs if d == 'h'] + [unit(v)]
+    ss = [unit(p) for vs in refs.values() for p, d in vs if d != 'h']
+    if not ss and len(hs) < 2: return {}
+    mh = _mean(hs); ms = _mean(ss) if ss else mh
+    vc = [a - b for a, b in zip(unit(v), mh)]; out = {}
     for k, vs in refs.items():
-        sims = sorted((cos(vc, _sub(unit(p), mu)) for p in vs), reverse=True)
+        sims = sorted((cos(vc, [a - b for a, b in zip(unit(p), mh if d == 'h' else ms)]) for p, d in vs), reverse=True)
         if sims: out[k] = round(sum(sims[:3]) / len(sims[:3]), 3)
     return out
 
 def decide(v, scheduled, refs):
-    """→ (imam_id, how, sims): how = voice (another imam's voice), schedule-voice (the schedule's imam, heard), schedule (no
-    voiceprints to tell), unknown (a voice none of the known imams has — the schedule's name kept, to be checked)"""
+    """→ (imam_id, how, sims): how = voice (another imam's voice, clearly), schedule-voice (the schedule's imam, heard),
+    schedule (no voiceprints to tell), unknown (not the schedule's imam's voice, nor clearly anyone's — kept, to be checked)"""
     sims = scores(v, refs)
     if not sims: return scheduled, 'schedule', sims
     best = max(sims, key=sims.get); bs = sims[best]
     second = max([s for k, s in sims.items() if k != best], default=-1.0)
     ss = sims.get(scheduled)
-    if best == scheduled and bs >= SAME: return scheduled, 'schedule-voice', sims
-    if ss is not None and ss >= SAME and bs - ss < MARGIN: return scheduled, 'schedule-voice', sims
-    if bs >= SAME and bs - max(second, ss if ss is not None else -1.0) >= MARGIN: return best, 'voice', sims
-    if ss is None: return scheduled, 'schedule', sims
+    if best == scheduled and bs >= CONFIRM: return scheduled, 'schedule-voice', sims
+    if best != scheduled and bs >= OVERRIDE and bs - second >= MARGIN: return best, 'voice', sims
+    if ss is not None and ss >= CONFIRM and bs - ss < MARGIN: return scheduled, 'schedule-voice', sims
+    if ss is None and bs < OVERRIDE: return scheduled, 'schedule', sims
     return scheduled, 'unknown', sims
