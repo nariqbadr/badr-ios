@@ -1,0 +1,32 @@
+15:51:31 [live] adhan 19:03 · listening from 19:08 · the timetable says qasim
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+15:52:03 [live] voice tools ready — 20 imams
+16:08:01 [live] listening ( aloula )
+16:08:05 [live]  s00000.wav → qasim unknown [('turki', 0.269), ('hudhaifi', 0.173)]
+16:08:23 [live]  s00001.wav → qasim unknown [('turki', 0.256), ('hudhaifi', 0.201)]
+16:08:36 [live]  s00002.wav → qasim unknown [('hudhaifi', 0.169), ('turki', 0.151)]
+16:08:51 [live]  s00003.wav → qasim unknown [('turki', 0.253), ('hudhaifi', 0.188)]
+16:09:03 [live]  s00004.wav → qasim unknown [('turki', 0.255), ('hudhaifi', 0.183)]
+16:09:22 [live]  s00005.wav → qasim unknown [('turki', 0.297), ('hudhaifi', 0.204)]
+16:09:34 [live]  s00006.wav → qasim unknown [('turki', 0.288), ('hudhaifi', 0.191)]
+[tls @ 0x60963fb98840] IO error: End of file
+[https @ 0x60963fb98600] Error reading HTTP response: End of file
+16:09:55 [live]  s00007.wav → qasim unknown [('turki', 0.264), ('sudais', 0.215)]
+16:10:08 [live]  s00008.wav → qasim unknown [('turki', 0.244), ('hudhaifi', 0.173)]
+16:10:20 [live]  s00009.wav → qasim unknown [('turki', 0.275), ('hudhaifi', 0.204)]
+16:10:38 [live]  s00010.wav → qasim unknown [('turki', 0.238), ('hudhaifi', 0.199)]
+16:10:57 [live]  s00011.wav → qasim unknown [('turki', 0.234), ('khayyat', 0.212)]
+16:11:09 [live]  s00012.wav → qasim unknown [('turki', 0.233), ('hudhaifi', 0.196)]
+16:11:24 [live]  s00013.wav → qasim unknown [('turki', 0.251), ('khayyat', 0.152)]
+16:11:37 [live]  s00014.wav → qasim unknown [('turki', 0.249), ('sudais', 0.156)]
+16:11:55 [live]  s00015.wav → qasim unknown [('turki', 0.263), ('budair', 0.14)]
+16:12:08 [live]  s00016.wav → qasim unknown [('turki', 0.269), ('hudhaifi', 0.176)]
+16:12:20 [live]  s00017.wav → qasim unknown [('turki', 0.213), ('sudais', 0.184)]
+16:12:38 [live]  s00018.wav → qasim unknown [('hudhaifi', 0.216), ('alihudhaifi', 0.154)]
+16:12:50 [live]  s00019.wav → qasim unknown [('thubaiti', 0.324), ('sudais', 0.284)]
+16:13:06 [live]  s00020.wav → qasim unknown [('sudais', 0.263), ('thubaiti', 0.16)]
+16:13:18 [live]  s00021.wav → qasim unknown [('juhany', 0.192), ('buayjan', 0.187)]
+16:13:37 [live]  s00022.wav → qasim schedule-voice [('qasim', 0.348), ('hudhaifi', 0.279)]
+16:13:55 [live]  s00023.wav → qasim schedule-voice [('qasim', 0.575), ('ghazzawi', 0.221)]
+16:13:56 [live] told: qasim schedule-voice → {"ok": true, "sent": 3}
+16:13:59 [live] done
