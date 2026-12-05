@@ -745,8 +745,16 @@ struct ClipView: View {
     private var src: URL? {
         guard let t, let v = t.video else { return nil }
         if let l = VideoFiles.local(t.id) { return l }
-        let q = v.q.filter { (1...720).contains($0.h) }.max { $0.h < $1.h } ?? v.q.min { $0.h < $1.h } ?? v.q[0]
+        // the preview: the light 480p copy (it starts at once); the export reads the highest quality (exportSrc)
+        let up = v.q.sorted { $0.h < $1.h }
+        let q = up.first { $0.h >= 480 } ?? up.last ?? v.q[0]
         return Repo.media(q.url)
+    }
+    /// the copy the clip is made from: the highest quality there is (the saved one when it is that quality)
+    private var exportSrc: URL? {
+        guard let t, let v = t.video, let top = v.q.max(by: { $0.h < $1.h }) else { return src }
+        if VideoFiles.savedH(t.id) == top.h, let l = VideoFiles.local(t.id) { return l }
+        return Repo.media(top.url) ?? src
     }
     private var segs: [ClipSeg] { segsC }
     private var segsKey: String { "\(times?.ayahs.count ?? 0)|\(texts.count)|\(others.count)|\(t0)|\(t1)|\(o.per)|\(o.font)|\(modes)" }
@@ -819,7 +827,7 @@ struct ClipView: View {
                     if let p = exporting {
                         HStack(spacing: 8) { ProgressView(value: p).tint(c.gold).frame(width: 90); Text(tr("{0}٪", Int(p * 100).ar)).font(F.plex(13)).foregroundStyle(c.text)
                             Button { exporter?.cancel() } label: { Ico(name: "xmark.circle.fill", size: 20).foregroundStyle(c.muted) }.accessibilityLabel(tr("إلغاء")) }
-                    } else { GoldButton(title: tr("حفظ المقطع"), icon: "square.and.arrow.down") { export(src) } }
+                    } else { GoldButton(title: tr("حفظ المقطع"), icon: "square.and.arrow.down") { export(exportSrc ?? src) } }
                 }
                 if let done {
                     HStack(spacing: 8) {
