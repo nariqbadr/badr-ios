@@ -99,6 +99,16 @@ struct MushafView: View {
     @State private var turnAt = Date.distantPast   // when the mushaf's recitation last moved to a new ayah
     @State private var full = false                 // «ملء الشاشة»: only the pages, the bars hidden
 
+    /// what a page looks like here (the pictures of the pages on either side are kept for this look only)
+    private var shotKey: String { "m|\(size)|\(tajweed)|\(c.key)|\(L.code)" }
+    private func warmShots() {
+        guard size <= 1.01 else { return }
+        let sz = size, tj = tajweed, pal = c
+        PageShots.shared.warm([page + 1, page - 1], key: shotKey) { p in
+            AnyView(MushafPage(pg: p, size: sz, hi: 0, tajweed: tj, onAyah: { _ in }).modifier(PageFit(on: true))
+                .environment(\.pal, pal).environment(\.layoutDirection, .rightToLeft))
+        }
+    }
     private var rv: String {
         let opts = ayah.options(1, 1).map(\.value)
         let p = store.ayahReciter.isEmpty ? (repo.data?.site.dailyReciter ?? "yasser") : store.ayahReciter
@@ -123,6 +133,12 @@ struct MushafView: View {
             // the simulator's pictures of «ملء الشاشة» (BZ_MFULL="page:size")
             if let v = ProcessInfo.processInfo.environment["BZ_MFULL"]?.split(separator: ":").compactMap({ Double($0) }), v.count == 2 {
                 size = v[1]; page = Int(v[0]); try? await Task.sleep(nanoseconds: 1_200_000_000); full = true
+            }
+            // the simulator's test of the page turn (BZ_FLIP="page:count"): the page turns on by itself every 3 s, as a finger
+            // would turn it (the slide is filmed and its frames compared — no frame may stand still in the middle of a slide)
+            if let v = ProcessInfo.processInfo.environment["BZ_FLIP"]?.split(separator: ":").compactMap({ Int($0) }), v.count == 2 {
+                page = v[0]
+                for _ in 0..<v[1] { try? await Task.sleep(nanoseconds: 3_000_000_000); withAnimation(.easeInOut(duration: 0.4)) { page = min(604, page + 1) } }
             }
             // the simulator's test of reading along (BZ_MPLAY="surah:ayah:size"): the mushaf recites from there, and every quarter
             // second the ayah heard, the page shown and the voice's state go to Documents/mplay.txt
@@ -213,13 +229,19 @@ struct MushafView: View {
             // pages: the next page is to the left, as in a printed mushaf
             TabView(selection: $page) {
                 ForEach((1...604).reversed(), id: \.self) { p in
-                    MushafPage(pg: p, size: size, hi: ma.current > 0 ? ma.current : (menu ?? followG), tajweed: tajweed,
-                               onFlip: { d in withAnimation { page = max(1, min(604, page + d)) } }) { g in menu = g }
-                        .modifier(PageFit(on: size <= 1.01))
+                    // 2.10.241: the pages on either side as pictures drawn while the reader rests (see PageShots)
+                    ShotPage(p: p, current: page, key: shotKey, enabled: size <= 1.01) {
+                        MushafPage(pg: p, size: size, hi: ma.current > 0 ? ma.current : (menu ?? followG), tajweed: tajweed,
+                                   onFlip: { d in withAnimation { page = max(1, min(604, page + d)) } }) { g in menu = g }
+                            .modifier(PageFit(on: size <= 1.01))
+                    }
                         .padding(.horizontal, 10).padding(.vertical, 8).tag(p)
                         .environment(\.layoutDirection, .rightToLeft)
                 }
             }
+            .onAppear { warmShots() }
+            .onChange(of: page) { _ in warmShots() }
+            .onChange(of: shotKey) { _ in warmShots() }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .environment(\.layoutDirection, .leftToRight)
             .opacity(pageFade)
@@ -471,6 +493,15 @@ struct MushafFull: View {
     @State private var chrome = true
     @State private var menu: Int?
     @State private var hide: Task<Void, Never>?
+    private var shotKey: String { "f|\(size)|\(tajweed)|\(c.key)|\(L.code)" }
+    private func warmShots() {
+        guard size <= 1.01 else { return }
+        let sz = size, tj = tajweed, pal = c
+        PageShots.shared.warm([page + 1, page - 1], key: shotKey) { p in
+            AnyView(MushafPage(pg: p, size: sz, hi: 0, tajweed: tj, bare: true, onAyah: { _ in })
+                .environment(\.pal, pal).environment(\.layoutDirection, .rightToLeft))
+        }
+    }
     var body: some View {
         let fg = MushafData.firstG(page), fs = MushafData.sa(fg).0
         ZStack {
@@ -478,12 +509,17 @@ struct MushafFull: View {
             (c.dark ? c.surface : Color(hex: 0xFFFFFCF4)).ignoresSafeArea()
             TabView(selection: $page) {
                 ForEach((1...604).reversed(), id: \.self) { p in
-                    MushafPage(pg: p, size: size, hi: menu ?? hi, tajweed: tajweed, bare: true,
-                               onFlip: { d in withAnimation { page = max(1, min(604, page + d)) } }) { g in hide?.cancel(); menu = g }
+                    ShotPage(p: p, current: page, key: shotKey, enabled: size <= 1.01) {
+                        MushafPage(pg: p, size: size, hi: menu ?? hi, tajweed: tajweed, bare: true,
+                                   onFlip: { d in withAnimation { page = max(1, min(604, page + d)) } }) { g in hide?.cancel(); menu = g }
+                    }
                         .tag(p)
                         .environment(\.layoutDirection, .rightToLeft)
                 }
             }
+            .onAppear { warmShots() }
+            .onChange(of: page) { _ in warmShots() }
+            .onChange(of: shotKey) { _ in warmShots() }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .environment(\.layoutDirection, .leftToRight)
             .modifier(PinchSize(size: $size))
