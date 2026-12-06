@@ -75,8 +75,10 @@ def main():
     # who led, by his voice (rec/voice.py): the schedule's imam unless another known imam's voice is clearly closer;
     # a voice none of them has keeps the schedule's name and is marked to be checked
     how = 'schedule'
+    # (6 Dec) the imam named by hand when republishing (haram-redo's «imam»): the voice is not asked
+    if os.environ.get('IMAM'): ik = os.environ['IMAM'].strip(); how = 'manual'; log(f'imam: set by hand -> {ik}')
     try:
-        if os.path.exists(f'{OUT}/voice_v.json'):
+        if how != 'manual' and os.path.exists(f'{OUT}/voice_v.json'):
             import voice
             v = json.load(open(f'{OUT}/voice_v.json'))['v']
             refs = voice.references(os.environ.get('RECLOG', '/tmp/rlog'))
