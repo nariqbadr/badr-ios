@@ -3,7 +3,7 @@
  "prayer": "maghrib",
  "adhan": "2026-12-06T17:38:00+03:00",
  "record_start": "2026-12-06T17:35:00.000166+03:00",
- "iqama_at_s": null,
+ "iqama_at_s": 30.0,
  "rakahs": [
   {
    "rakah": 1,
@@ -45,5 +45,6 @@
  "video": {
   "file": "prayer.mp4",
   "len": 230.8
- }
+ },
+ "iqama_note": "set by hand (6 Dec): the iqama was not heard; 30 = the kept video starts at the recording start (offset 0)"
 }
