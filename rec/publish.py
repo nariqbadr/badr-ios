@@ -62,7 +62,12 @@ def main():
     # by hand with haram-redo, which may publish what it has)
     if rep.get('expected') and len(rk) < rep['expected'] and os.environ.get('REPUBLISH') != '1':
         log(f"not published: {len(rk)} of {rep['expected']} rak'ahs found"); return 0
-    if not rep.get('iqama_at_s') or not rk or not os.path.exists(f'{OUT}/prayer.mp4'):
+    # 6 Dec: the iqama not heard (Fajr in Madinah: the stream dropped then; Maghrib in Makkah: the broadcast showed a
+    # supplication and came back for the iqama's last words only) held back two prayers cut right. Every loud rak'ah found,
+    # each with its surah and its Fatiha, is the prayer itself: it goes out without the iqama.
+    whole = bool(rep.get('expected')) and len(rk) >= rep['expected'] and len(rep.get('fatiha_at') or []) >= rep['expected']
+    if whole and not rep.get('iqama_at_s'): log('iqama not heard — every rak\'ah found with its surah and Fatiha: published')
+    if (not rep.get('iqama_at_s') and not whole) or not rk or not os.path.exists(f'{OUT}/prayer.mp4'):
         log('not published: iqama', bool(rep.get('iqama_at_s')), 'rakahs with a surah', len(rk)); return 0
     st = state.load()
     # haram-redo with «again» updates a prayer published already (its video added on archive.org, say)
