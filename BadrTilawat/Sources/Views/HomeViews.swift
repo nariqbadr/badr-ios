@@ -24,13 +24,20 @@ struct HomeView: View {
                 QuickTiles()
                 ResumeCard(all: all)
                 if s?.sec("recitations") != false {
-                    let vids = all.filter(\.isVideo)
+                    // 6 Dec: the Two Holy Mosques' prayers in a row of their own (first), the recitations apart from them
+                    let prayers = all.filter { $0.isHaramPrayer && $0.isVideo }
+                    let recs = all.filter { !$0.isHaramPrayer }
+                    if !prayers.isEmpty {
+                        SectionHead(title: tr("أحدث صلوات الحرمين"), action: tr("عرض الكل"), kicker: tr("{0} صلاة", prayers.count.ar)) { RecKind.value = "video"; ui.go(.recitations) }
+                        ScrollView(.horizontal, showsIndicators: false) { HStack(alignment: .top, spacing: 12) { ForEach(prayers.prefix(10)) { t in VideoCard(t: t).frame(width: 250) } }.padding(.horizontal, 16) }
+                    }
+                    let vids = recs.filter(\.isVideo)
                     if !vids.isEmpty {
                         SectionHead(title: tr("تلاوات مرئية"), action: tr("عرض الكل"), kicker: "\(vids.count.ar) \(vids.count == 1 ? "تلاوة" : "تلاوات")") { RecKind.value = "video"; ui.go(.recitations) }
                         ScrollView(.horizontal, showsIndicators: false) { HStack(alignment: .top, spacing: 12) { ForEach(vids.prefix(10)) { t in VideoCard(t: t).frame(width: 250) } }.padding(.horizontal, 16) }
                     }
-                    SectionHead(title: tr("أحدث التلاوات"), action: tr("عرض الكل"), kicker: tr("{0} تلاوة", all.count.ar)) { ui.go(.recitations) }
-                    ScrollView(.horizontal, showsIndicators: false) { HStack(alignment: .top, spacing: 12) { ForEach(all.prefix(10)) { t in TrackCard(t: t, list: all).frame(width: 150) } }.padding(.horizontal, 16) }
+                    SectionHead(title: tr("أحدث التلاوات"), action: tr("عرض الكل"), kicker: tr("{0} تلاوة", recs.count.ar)) { ui.go(.recitations) }
+                    ScrollView(.horizontal, showsIndicators: false) { HStack(alignment: .top, spacing: 12) { ForEach(recs.prefix(10)) { t in TrackCard(t: t, list: recs).frame(width: 150) } }.padding(.horizontal, 16) }
                     let w1 = (d?.weekly ?? []).compactMap { w in repo.track(w.id).map { ($0, w.count) } }
                     let weekly = Array((w1.isEmpty ? all.filter { (d?.plays[$0.id] ?? 0) > 0 }.sorted { (d?.plays[$0.id] ?? 0) > (d?.plays[$1.id] ?? 0) }.prefix(5).map { ($0, d?.plays[$0.id] ?? 0) } : w1).prefix(5))
                     if s?.feat("weeklyPopular") != false && !weekly.isEmpty {

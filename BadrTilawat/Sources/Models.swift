@@ -19,6 +19,9 @@ struct Track: Identifiable, Hashable {
     /// «mk» (Masjid al-Haram), «md» (the Prophet's Mosque) or none: its tab inside «مرئي»
     let mosque: String
     var isVideo: Bool { !(video?.q.isEmpty ?? true) }
+    /// the Two Holy Mosques' row on the home page: a prayer recorded there (its id «hp-…»), or a video the dashboard put in
+    /// a mosque's tab (الحرم المكي / المسجد النبوي) — apart from the recitations
+    var isHaramPrayer: Bool { id.hasPrefix("hp-") || mosque == "mk" || mosque == "md" }
     /// The picture for lists and the lock screen: the chosen image, else the video's cover frame.
     var cover: String { image.isEmpty ? (video?.poster ?? "") : image }
     init(_ j: J) {
