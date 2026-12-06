@@ -2,16 +2,20 @@ set -x
 P=com.bawazirquran.app
 mkdir -p shots
 adb root; sleep 3
-adb shell settings put secure immersive_mode_confirmations confirmed; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS; sleep 20; adb shell input keyevent KEYCODE_HOME; sleep 5
+adb shell settings put secure immersive_mode_confirmations confirmed; sleep 20; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS; adb shell input keyevent KEYCODE_HOME; sleep 5
 adb install -r app.apk > shots/install.txt 2>&1
-for perm in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $P android.permission.$perm || true; done
-shot() { timeout 20 adb exec-out screencap -p > "shots/$1.png"; }
-alive() { timeout 10 adb shell echo ok >/dev/null 2>&1 || { echo "DEVICE GONE at $1" >> shots/notes.txt; exit 0; }; }
 timeout 40 adb shell am start -W -n $P/.MainActivity --ez shot true --es lang ar --es open home > /dev/null; sleep 45
-for x in ar:518:dark ar:518:stars ar:518:marble ar:518:sky ar:518:nightblue ar:2:light ar:300:maroon ar:604:silver en:518:dark en:518:parchment; do IFS=: read lg pg th <<< "$x"
-  alive $x
+for tj in true false; do
   timeout 15 adb shell am force-stop $P
-  timeout 40 adb shell am start -W -n $P/.MainActivity --ez shot true --es lang $lg --es theme $th --ez mfull true --es msize 1 --es open "page/$pg" > /dev/null; sleep 14; timeout 10 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; sleep 2
-  shot "MF-$lg-$pg-$th"
+  timeout 40 adb shell am start -W -n $P/.MainActivity --ez shot true --es lang ar --es theme dark --es tj $tj --es msize 1 --es open "page/517" > /dev/null; sleep 15
+  timeout 10 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
+  adb shell dumpsys gfxinfo $P reset > /dev/null
+  adb shell "screenrecord --time-limit 22 /sdcard/flip.mp4" &
+  sleep 2
+  for k in 1 2 3 4 5 6; do adb shell input swipe 200 1200 900 1200 220; sleep 3; done
+  wait; sleep 2
+  adb pull /sdcard/flip.mp4 shots/flip-$tj.mp4
+  adb shell dumpsys gfxinfo $P > shots/gfx-$tj.txt
+  timeout 20 adb exec-out screencap -p > "shots/flip-$tj-end.png"
 done
 timeout 20 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
