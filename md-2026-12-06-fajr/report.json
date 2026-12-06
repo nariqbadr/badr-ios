@@ -44,7 +44,8 @@
  "expected": 2,
  "video": {
   "file": "prayer.mp4",
-  "len": 523.0
+  "len": 523.0,
+  "from": "720p kept video"
  },
  "iqama_note": "set by hand (6 Dec): the stream dropped around the iqama; 30 = the kept video starts at the recording start (offset 0)"
 }
