@@ -12,6 +12,7 @@ on:
       yt_replace: { description: 'its YouTube video that was cut wrong: a new one is uploaded and this one deleted', required: false, default: '' }
       probe: { description: 'only look: «from-to» seconds of the recording (comma-separated) — the sound and the words, no publishing', required: false, default: '' }
       again: { description: 'update it if it is published already (its video added, say)', type: boolean, default: false }
+      imam: { description: 'the imam who led (his key, e.g. barhaji), if the recording did not know him', required: false, default: '' }
 permissions: { contents: write, actions: read }
 jobs:
   redo:
@@ -64,6 +65,7 @@ jobs:
           YT_ID: ${{ inputs.yt_id }}
           REPUBLISH: ${{ inputs.again && '1' || '' }}
           YT_REPLACE: ${{ inputs.yt_replace }}
+          IMAM: ${{ inputs.imam }}
       - name: keep the log (branch rec-log)
         if: always()
         run: |
