@@ -501,8 +501,8 @@ struct MushafFull: View {
                 ZStack(alignment: .bottom) {
                     // a soft veil of the page's own paper behind the controls, so the page's printed header does not show through
                     VStack(spacing: 0) {
-                        LinearGradient(stops: [.init(color: paper, location: 0), .init(color: paper.opacity(0.92), location: 0.62), .init(color: paper.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
-                            .frame(height: 170)   // the notch's height (the screen's very top) + the controls
+                        LinearGradient(stops: [.init(color: paper, location: 0), .init(color: paper.opacity(0.96), location: 0.72), .init(color: paper.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 215)   // the notch's height (the screen's very top) + the controls
                         Spacer()
                         LinearGradient(stops: [.init(color: paper.opacity(0), location: 0), .init(color: paper.opacity(0.88), location: 0.45), .init(color: paper, location: 1)], startPoint: .top, endPoint: .bottom)
                             .frame(height: 112)
