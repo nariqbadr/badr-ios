@@ -569,6 +569,8 @@ struct MushafFull: View {
     /// the controls fade away by themselves a few seconds after the last touch
     private func keep() {
         hide?.cancel()
+        // the simulator's pictures of full screen (BZ_MFULL): the controls stay, to be seen
+        if ProcessInfo.processInfo.environment["BZ_MFULL"] != nil { return }
         hide = Task { try? await Task.sleep(nanoseconds: 3_500_000_000); if !Task.isCancelled { await MainActor.run { withAnimation(.easeInOut(duration: 0.3)) { chrome = false } } } }
     }
 }
