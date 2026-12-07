@@ -39,7 +39,24 @@ async function main() {
     const a = recs[0].audio;
     process.env.TEST_AUDIO = /^https?:/.test(a) ? a : SITE + '/' + a.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
   }
-  try { ({ tracks } = TEST ? { tracks: [{ id: 'test', title: 'test', audio: process.env.TEST_AUDIO, surahNumber: 0, only: [] }] } : await rec('rdpending', new URLSearchParams(), '&n=' + (process.env.N || 3))); }
+  // «many:N» — the N newest analysed recitations (not the Two Holy Mosques' prayers), each heard and kept for comparing
+  let many = null;
+  if (TEST.startsWith('many:')) {
+    const d = await (await fetch(`${SITE}/wp-admin/admin-ajax.php?action=bz&do=data`)).json();
+    const all = ((d.data || d).recitations || []).filter(r => r.audio && !String(r.id).startsWith('hp-') && (r.durationSec || 0) > 0 && (r.durationSec || 0) <= 900);
+    all.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    many = [];
+    for (const r of all) {
+      if (many.length >= +TEST.slice(5)) break;
+      const t = await (await fetch(`${SITE}/wp-admin/admin-ajax.php?action=bz&do=track_times&id=${encodeURIComponent(r.id)}`)).json();
+      if (!t.ok) continue;
+      fs.writeFileSync(`/tmp/dump-${r.id}.saved.json`, JSON.stringify({ title: r.title, surah: t.surah, ayahs: t.ayahs, fatiha: t.fatiha, extra: (t.extra || []).map(x => ({ surah: x.surah, ayahs: x.ayahs })) }));
+      const a = r.audio;
+      many.push({ id: r.id, title: r.title, audio: /^https?:/.test(a) ? a : SITE + '/' + a.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/'), surahNumber: 0, only: [] });
+    }
+    log('comparing', many.length, many.map(t => t.title).join(' | '));
+  }
+  try { ({ tracks } = many ? { tracks: many } : TEST ? { tracks: [{ id: 'test', title: 'test', audio: process.env.TEST_AUDIO, surahNumber: 0, only: [] }] } : await rec('rdpending', new URLSearchParams(), '&n=' + (process.env.N || 3))); }
   catch (e) { if (/unknown_action/.test(String(e.message))) { log('the site has no server analysis yet (its theme is older than 2.24.53)'); return; } throw e; }
   log('waiting:', tracks.length, tracks.map(t => t.title).join(' | '));
   if (!tracks.length) return;
@@ -102,6 +119,7 @@ async function main() {
         }
         if (Math.round(cur) % 300 === 0) log(`  heard ${Math.round(cur / 60)} of ${Math.round(total / 60)} min`);
       }
+      if (process.env.DUMP && many) process.env.DUMP = '/tmp/dump-' + t.id;
       if (process.env.DUMP) { fs.writeFileSync(process.env.DUMP + '.emis', Buffer.from(emis.buffer)); fs.writeFileSync(process.env.DUMP + '.E', Buffer.from(E.buffer)); fs.writeFileSync(process.env.DUMP + '.json', JSON.stringify({ NL, Tg, AFM, cls, duration, HOP: SP.HOP })); fs.writeFileSync(process.env.DUMP + '.quran.json', JSON.stringify(quran)); }
       const only = t.only && t.only.length ? t.only : null;
       const r = SP.analyzeAuto(emis, NL, Tg, AFM, cls, quran, E, (only ? only[0] : t.surahNumber) || 0, SP.HOP * 1000, only ? new Set(only) : null);

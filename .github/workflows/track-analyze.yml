@@ -50,6 +50,6 @@ jobs:
       - if: ${{ inputs.test_audio != '' }}
         working-directory: /tmp
         run: |
-          mkdir -p /tmp/o && cp /tmp/dump* /tmp/o/ && cd /tmp/o && gzip -9 dump.emis && git init -q && git checkout -q -b analyze-dump && git add -A
+          mkdir -p /tmp/o && cp /tmp/dump* /tmp/o/ && cd /tmp/o && gzip -9 *.emis && git init -q && git checkout -q -b analyze-dump && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "dump ${GITHUB_RUN_NUMBER}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" analyze-dump
