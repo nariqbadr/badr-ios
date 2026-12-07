@@ -18,7 +18,8 @@
    "matched": 13,
    "head": "الله أكبر",
    "tail": "وهكبر",
-   "at_in_video": 0.0
+   "at_in_video": 0.0,
+   "extended": true
   },
   {
    "rakah": 2,
@@ -33,7 +34,8 @@
    "matched": 9,
    "head": "الله أكبر الله أكبر",
    "tail": "أهوا أكبر",
-   "at_in_video": 323.7
+   "at_in_video": 323.7,
+   "extended": true
   }
  ],
  "fatiha_at": [
@@ -46,6 +48,8 @@
  "iqama_after_adhan_min": 17.3,
  "video": {
   "file": "prayer.mp4",
-  "len": 521.5
- }
+  "len": 521.5,
+  "from": "720p kept video"
+ },
+ "guard": "ok"
 }
