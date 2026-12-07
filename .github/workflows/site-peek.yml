@@ -1,0 +1,13 @@
+name: site-peek
+on: { workflow_dispatch: {} }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -fsSL "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data" | python3 -c "
+          import json,sys; d=json.load(sys.stdin); d=d.get('data',d); s=d.get('site',{})
+          print('watermark', repr((s.get('maker') or {}).get('watermark')), 'title', repr(s.get('title')))
+          for h in ('nariq','mb1234567','testnariq'): pass"
+          for h in nariq mb1234567 testnariq; do curl -fsSL "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=c_people&handle=$h&list=followers&off=0" | python3 -c "
+          import json,sys; j=json.load(sys.stdin); u=j.get('user') or {}; print(u.get('handle'), u.get('name'), u.get('badges'), u.get('verified'))"; done
