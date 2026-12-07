@@ -366,8 +366,8 @@ struct AboutView: View {
                     }.padding(.bottom, 18)
                 }
                 Group {
+                    // 7 Dec: the glow behind it was a square (its corners showed around the arch) — the arch alone now
                     ArchImg(raw: p.image).frame(width: 210, height: 272)
-                        .background(RadialGradient(colors: [c.gold.opacity(0.2), .clear], center: UnitPoint(x: 0.5, y: 0.45), startRadius: 0, endRadius: 210))
                     // the site's words for the page (Arabic) in the app's language, when the language has them
                     if !p.role.isEmpty { Text(tr(p.role)).font(F.plex(14, .semibold)).foregroundStyle(c.gold).padding(.top, 16) }
                     Text(tr(p.name)).font(F.amiri(28)).foregroundStyle(c.text).multilineTextAlignment(.center)
