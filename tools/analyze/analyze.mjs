@@ -87,6 +87,7 @@ async function main() {
         }
         if (Math.round(cur) % 300 === 0) log(`  heard ${Math.round(cur / 60)} of ${Math.round(total / 60)} min`);
       }
+      if (process.env.DUMP) { fs.writeFileSync(process.env.DUMP + '.emis', Buffer.from(emis.buffer)); fs.writeFileSync(process.env.DUMP + '.E', Buffer.from(E.buffer)); fs.writeFileSync(process.env.DUMP + '.json', JSON.stringify({ NL, Tg, AFM, cls, duration, HOP: SP.HOP })); fs.writeFileSync(process.env.DUMP + '.quran.json', JSON.stringify(quran)); }
       const only = t.only && t.only.length ? t.only : null;
       const r = SP.analyzeAuto(emis, NL, Tg, AFM, cls, quran, E, (only ? only[0] : t.surahNumber) || 0, SP.HOP * 1000, only ? new Set(only) : null);
       if (!r) throw new Error('no_match');
