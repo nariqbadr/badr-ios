@@ -154,7 +154,7 @@ struct MakerView: View {
         refresh()
     }
     private func labels() {
-        ctx.watermark = mk["watermark"].str.isEmpty ? (repo.data?.site.title ?? "") : mk["watermark"].str
+        ctx.watermark = mk["watermark"].str.isEmpty ? tr("تطبيق بدر التلاوات") : mk["watermark"].str
         ctx.reciterLabel = o.reciter.isEmpty ? "" : (recOpts.first { $0.0 == o.reciter }?.1 ?? "")
     }
     @State private var lastKey = ""
@@ -387,7 +387,7 @@ struct MakerView: View {
                     Pill(title: tr("أشعة نور"), on: o.rays) { o.rays.toggle() }; Pill(title: tr("هالات ضوء"), on: o.bokeh) { o.bokeh.toggle() }
                     Pill(title: tr("مطر"), on: o.rain) { o.rain.toggle() }; Pill(title: tr("إطار سينمائي"), on: o.vignette) { o.vignette.toggle() }
                     Pill(title: tr("شريط التقدم"), on: o.bar) { o.bar.toggle() }; Pill(title: tr("اسم السورة والآية"), on: o.meta) { o.meta.toggle() }
-                    Pill(title: tr("اسم القارئ"), on: o.rname) { o.rname.toggle() }; Pill(title: tr("اسم الموقع"), on: o.mark) { o.mark.toggle() }
+                    Pill(title: tr("اسم القارئ"), on: o.rname) { o.rname.toggle() }; Pill(title: tr("اسم التطبيق"), on: o.mark) { o.mark.toggle() }
                 }
                 menu(tr("صوت الطبيعة"), ["": tr("بدون"), "rain": tr("مطر"), "wind": tr("رياح"), "waves": tr("أمواج البحر"), "stream": tr("جدول ماء"), "night": tr("ليل هادئ")][o.amb] ?? tr("بدون"),
                      [("", tr("بدون")), ("rain", tr("مطر")), ("wind", tr("رياح")), ("waves", tr("أمواج البحر")), ("stream", tr("جدول ماء")), ("night", tr("ليل هادئ"))]) { o.amb = $0 }
@@ -409,9 +409,9 @@ struct MakerView: View {
                     slider(tr("حجم اسم القارئ"), Binding(get: { Double(o.rsize) }, set: { o.rsize = Int($0) }), 70...170)
                 }
                 if o.mark {
-                    field(tr("نص اسم الموقع"), ctx.watermark.isEmpty ? tr("مثل: تطبيق بدر التلاوات") : ctx.watermark, Binding(get: { o.mtext }, set: { o.mtext = String($0.prefix(60)) }))
-                    menu(tr("خط اسم الموقع"), nameFonts.first { $0.0 == o.mfont }?.1 ?? tr("عادي"), nameFonts) { o.mfont = $0 }
-                    slider(tr("حجم اسم الموقع"), Binding(get: { Double(o.msize) }, set: { o.msize = Int($0) }), 70...200)
+                    field(tr("نص اسم التطبيق"), ctx.watermark.isEmpty ? tr("تطبيق بدر التلاوات") : ctx.watermark, Binding(get: { o.mtext }, set: { o.mtext = String($0.prefix(60)) }))
+                    menu(tr("خط اسم التطبيق"), nameFonts.first { $0.0 == o.mfont }?.1 ?? tr("عادي"), nameFonts) { o.mfont = $0 }
+                    slider(tr("حجم اسم التطبيق"), Binding(get: { Double(o.msize) }, set: { o.msize = Int($0) }), 70...200)
                 }
             }
         }.padding(.bottom, 40)
