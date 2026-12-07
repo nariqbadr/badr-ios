@@ -214,7 +214,7 @@ struct WDesignView {
                     GeometryReader { g in
                         ZStack(alignment: textOnRight ? .leading : .trailing) {
                             Color.black
-                            WDPhoto(img: WDStore.picture(x, size), focus: focus, ink: Color(wdHex: x.ink)).frame(width: g.size.width * 0.64)
+                            WDPhoto(img: WDStore.picture(x, size), focus: focus, ink: Color(wdHex: x.ink)).frame(width: g.size.width * 0.52)
                         }
                     }
                 } else {
