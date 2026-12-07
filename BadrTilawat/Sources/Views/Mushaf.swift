@@ -309,8 +309,7 @@ struct MushafView: View {
         var i = -1
         for (k, x) in line.enumerated() {
             let prev = k > 0 ? line[k - 1] : nil
-            // 7 Dec: the ayah before it ends first even in another surah (al-Fatiha's «وَلَا الضَّالِّينَ», then the surah)
-            let go = max(x[2], x[4] > 0 ? x[4] - 250 : 0, prev != nil && prev![3] > 0 && prev![3] - x[2] < 15000 ? prev![3] - 250 : 0)
+            let go = max(x[2], x[4] > 0 ? x[4] - 250 : 0, prev != nil && prev![0] == x[0] && prev![3] > 0 ? prev![3] - 250 : 0)
             if go <= pos + 150 { i = k } else if x[2] > pos + 150 { break }
         }
         let h = line[max(0, i)]

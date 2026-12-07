@@ -532,47 +532,6 @@ function analyzeAuto(emis, NL, T, frameMs, letterClass, quran, E, hint = 0, eHop
       fatiha.push({ ayahs: r.ayahs.map(([n, a, b]) => [n, a + off, b + off]), words: r.ayahs.map((_, i) => (r.words[i] || []).map(([fr, ms]) => [fr, ms + off])) });
     }
   }
-  // 7 Dec (2.24.53, the prayer of Sheikh Abdullah al-Musa): checked on the recording itself —
-  // 1) al-Fatiha's last ayah ends where the reciter stops (its «آمين» kept, the silence after it not): it ran on over the
-  //    surah's first ayah, and the following stayed on al-Fatiha while the surah was recited
-  if (fatiha.length && E && E.length) {
-    const loud = pct(E, 0.7), quiet = loud - 10, need = Math.round(1200 / eHopMs);
-    fatiha.forEach(x => {
-      const n = x.ayahs.length - 1, w = x.words[n] || [], end0 = x.ayahs[n][2];
-      const pen = w.length >= 2 ? w[w.length - 2][1] : x.ayahs[n][1];
-      let run = 0, end = end0;
-      for (let i = Math.max(0, Math.floor((pen + 800) / eHopMs)); i < E.length && i * eHopMs < end0; i++) {
-        if (E[i] < quiet) { if (++run >= need) { end = Math.round((i - run + 1) * eHopMs); break; } } else run = 0;
-      }
-      if (end < end0 && end > pen + 500) {
-        x.ayahs[n][2] = end;
-        if (w.length >= 2 && w[w.length - 1][1] >= end - 200) w[w.length - 1][1] = Math.round(pen + (end - pen) * 0.35);
-      }
-    });
-  }
-  // 2) no surah ayah inside al-Fatiha (an ayah heard over «وَلَا الضَّالِّينَ» or its «آمين»), and none of another surah
-  //    over the main surah's own time (a second reading of the same sound)
-  //    (inside = before the last word of «وَلَا الضَّالِّينَ» was heard: the end of al-Fatiha's last ayah can run on over
-  //    the surah's first ayah when no silence was found after it, and that first ayah is kept)
-  const inFat = t => fatiha.some(x => { const n = x.ayahs.length - 1, w = x.words[n] || [], lw = w.length ? w[w.length - 1][1] : x.ayahs[n][2] - 400;
-    return t > x.ayahs[0][1] - 500 && t < Math.min(lw + 500, x.ayahs[n][2] - 400); });
-  const keepIdx = (ay, ok) => ay.map((a, i) => ok(a) ? i : -1).filter(i => i >= 0);
-  if (fatiha.length) {
-    const k = keepIdx(main.ayahs, a => !inFat(a[1]));
-    if (k.length && k.length < main.ayahs.length) { main.ayahs = k.map(i => main.ayahs[i]); main.words = k.map(i => main.words[i]); }
-  }
-  const overMain = (a0, a1) => main.ayahs.some(([, b0, b1]) => Math.min(a1, b1) - Math.max(a0, b0) > 0.5 * (a1 - a0));
-  for (let j = extra.length - 1; j >= 0; j--) {
-    const x = extra[j], k = keepIdx(x.ayahs, a => !inFat(a[1]) && !overMain(a[1], a[2]));
-    if (!k.length) { extra.splice(j, 1); continue; }
-    if (k.length < x.ayahs.length) { x.ayahs = k.map(i => x.ayahs[i]); if (x.words) x.words = k.map(i => x.words[i]); }
-  }
-  // 3) al-Fatiha never runs into the next recited ayah
-  const starts = [...main.ayahs.map(a => a[1]), ...extra.flatMap(x => x.ayahs.map(a => a[1]))];
-  //    and a surah's ayah ends where al-Fatiha after it begins (the next rak'ah)
-  const fStarts = fatiha.map(x => x.ayahs[0][1]);
-  [main.ayahs, ...extra.map(x => x.ayahs)].forEach(ay => ay.forEach(a => { fStarts.forEach(f => { if (a[1] < f && a[2] > f) a[2] = f; }); }));
-  fatiha.forEach(x => { const n = x.ayahs.length - 1, nx = starts.filter(t => t > x.ayahs[n][1]); if (nx.length) x.ayahs[n][2] = Math.min(x.ayahs[n][2], Math.min(...nx)); });
   return { surah, ayahs: main.ayahs, words: main.words, weak: main.weak, parts: main.parts, others, extra, prayer, fatiha };
 }
 
