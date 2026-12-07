@@ -151,7 +151,16 @@ def main():
         # haram-redo with «yt_replace»: a cut that was wrong — the new video is uploaded and the old one deleted
         old_yt = os.environ.get('YT_REPLACE', '').strip()
         had = '' if old_yt else (os.environ.get('YT_ID', '').strip() or (st.get('yt_ids') or {}).get(KEY, ''))
-        if had: media['youtube_id'] = had; log('YouTube: uploaded before —', had)
+        if had:
+            media['youtube_id'] = had; log('YouTube: uploaded before —', had)
+            # republished (the imam named by hand, say): its title and description brought up to date
+            if os.environ.get('REPUBLISH') == '1':
+                try:
+                    body = {'id': had, 'snippet': {'title': title[:100], 'description': desc[:4900], 'categoryId': '27', 'defaultLanguage': 'ar', 'defaultAudioLanguage': 'ar',
+                                                    'tags': ['القرآن الكريم', 'صلوات الحرمين', MNAME[MOSQUE], 'صلاة ' + PNAME[PRAYER]]}}
+                    http('https://www.googleapis.com/youtube/v3/videos?part=snippet', json.dumps(body).encode(), {'Authorization': 'Bearer ' + yt_token(), 'Content-Type': 'application/json; charset=UTF-8'}, 'PUT')
+                    log('YouTube: title updated —', title[:100])
+                except Exception as e: log('YouTube: title not updated:', str(e)[:160])
         elif st['yt_uploads'].get(DATE, 0) >= YT_DAY_MAX: log('YouTube: the day quota is used —', YT_DAY_MAX)
         else:
             try:
