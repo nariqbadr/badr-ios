@@ -1,0 +1,12 @@
+name: media-test-mac
+on: { workflow_dispatch: {} }
+jobs:
+  t:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/mediatest }
+      - run: |
+          swiftc -O tools/mediatest/play.swift -o play
+          ./play "https://bawazirquran.com/wp-content/uploads/bz-prayers/2026/md-2026-12-07-isha-486aee.mp4" "https://github.com/${GITHUB_REPOSITORY}/releases/download/media-test/prayer.mp4"
