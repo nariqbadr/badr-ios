@@ -1,0 +1,33 @@
+name: track-analyze
+# 7 Dec: the recitations analysed for «وضع القراءة» here (tools/analyze) — the ones nobody analysed on a computer, and the
+# ones asked again from a phone — every ten minutes, so the dashboard need not stay open on a computer.
+on:
+  schedule: [{ cron: '*/10 * * * *' }]
+  workflow_dispatch:
+    inputs:
+      test_audio: { description: 'a test: this audio URL heard, the result shown, nothing saved', required: false, default: '' }
+      n: { description: 'how many recitations this run', required: false, default: '3' }
+concurrency: { group: track-analyze, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults: { run: { working-directory: tools/analyze } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: ffmpeg
+        run: (curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz | tar -xJ -C /tmp && sudo cp /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffmpeg /usr/local/bin/) || (sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null)
+      - uses: actions/cache@v4
+        with: { path: tools/analyze/node_modules, key: analyze-nm-${{ hashFiles('tools/analyze/package.json') }} }
+      - run: npm install --no-audit --no-fund --silent
+      - name: analyse
+        env:
+          BZ_REC_KEY: ${{ secrets.BZ_REC_KEY }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://bawazirquran.com' }}
+          TEST_AUDIO: ${{ inputs.test_audio }}
+          SPLIT_FILE: ${{ inputs.test_audio != '' && 'test-split.cjs' || '' }}
+          N: ${{ inputs.n || '3' }}
+        run: node analyze.mjs
