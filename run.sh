@@ -6,7 +6,7 @@ adb shell settings put secure immersive_mode_confirmations confirmed; sleep 20; 
 adb install -r app.apk > shots/install.txt 2>&1
 timeout 40 adb shell am start -W -n $P/.MainActivity --ez shot true --es lang ar --es open home > /dev/null; sleep 60
 i=0
-for o in '#notices' home recitations quran adhkar prayer fiqh community library live about timeline imams widgets studio makerimage '#theme' '#lang' '#prayer' '#qibla' '#wird' player readtrack fadail search reciter collection kahf 'page/1' haram watch drawer friday quranSearch '#notices'; do
+for o in home readtrack player recitations quran page/1 '#notices'; do
   i=$((i+1)); n=$(printf "%02d" $i)-$(echo "$o" | tr -d '#/')
   timeout 60 adb wait-for-device; echo "$n $(adb get-state 2>&1)" >> shots/state.txt
   timeout 15 adb shell am force-stop $P
