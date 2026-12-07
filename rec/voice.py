@@ -69,6 +69,8 @@ def centroid(vs):
 CONFIRM = float(os.environ.get('VOICE_CONFIRM', '0.33'))   # the schedule's imam, heard
 OVERRIDE = float(os.environ.get('VOICE_OVERRIDE', '0.50'))  # another imam, named only above this…
 MARGIN = float(os.environ.get('VOICE_MARGIN', '0.15'))      # …and this far ahead of everyone else
+NOSCHED = float(os.environ.get('VOICE_NOSCHED', '0.36'))     # no one in the schedule: the closest voice, above this…
+NOSCHED_MARGIN = float(os.environ.get('VOICE_NOSCHED_MARGIN', '0.10'))  # …and this far ahead
 
 def _mean(vs): return [sum(c) / len(vs) for c in zip(*vs)]
 
@@ -94,5 +96,8 @@ def decide(v, scheduled, refs):
     if best == scheduled and bs >= CONFIRM: return scheduled, 'schedule-voice', sims
     if best != scheduled and bs >= OVERRIDE and bs - second >= MARGIN: return best, 'voice', sims
     if ss is not None and ss >= CONFIRM and bs - ss < MARGIN: return scheduled, 'schedule-voice', sims
+    # 7 Dec: no imam in the schedule (Maghrib in Madinah, 6 Dec: Ali al-Hudhaifi, 0.398 and 0.12 ahead — no name was
+    # written): the closest voice is taken when it is clearly the closest
+    if not scheduled and bs >= NOSCHED and bs - second >= NOSCHED_MARGIN: return best, 'voice', sims
     if ss is None and bs < OVERRIDE: return scheduled, 'schedule', sims
     return scheduled, 'unknown', sims

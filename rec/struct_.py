@@ -1,0 +1,117 @@
+"""The prayer's frame, from the words alone (no sound needed — so every recording kept in rec-log can be checked again):
+the iqama, the salam that ends the prayer, the Fatiha of each loud rak'ah; and the guard that a cut must pass before it
+is published.
+
+7 Dec Fajr, Makkah: Whisper wrote the 1st rak'ah's «الحمد» as «الحبد», so its Fatiha was not found; the 2nd rak'ah was
+taken for the 1st and the Quran played AFTER the salam (al-'Ankabut, from the broadcast) for the 2nd — and it was published.
+Now: a Fatiha is a phrase heard closely (not one exact word); nothing after the salam is the prayer; the 1st Fatiha must
+come within minutes of the iqama; and the guard holds back anything that does not look like the prayer, rak'ah by rak'ah."""
+import re
+
+AR_DIAC = re.compile('[ؐ-ًؚ-ٰٟۖ-ۭ]')
+
+def norm(s):
+    s = AR_DIAC.sub('', s)
+    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ٱ', 'ا'), ('ى', 'ي'), ('ة', 'ه'), ('ؤ', 'و'), ('ئ', 'ي'), ('ء', '')): s = s.replace(a, b)
+    return re.sub(r'[^ء-ي ]', ' ', s).split()
+
+FATIHA_LINES = ['الحمد لله رب العالمين', 'الرحمن الرحيم', 'مالك يوم الدين', 'اياك نعبد واياك نستعين', 'اهدنا الصراط المستقيم',
+                'صراط الذين انعمت عليهم', 'غير المغضوب عليهم ولا الضالين']
+SAMI = re.compile(r'^(سمع|سميع|سمعا|لمن|لمنحمده)$|^حم[يى]?د[هة]$')
+
+def _fz():
+    from rapidfuzz import fuzz
+    return fuzz
+
+def iqama(segl):
+    fuzz = _fz()
+    return next((s['s'] for s in segl if 'قامت' in norm(s['t']) and fuzz.partial_ratio('قد قامت الصلاه', ' '.join(norm(s['t']))) >= 85), None)
+
+def salam(segl, after):
+    """the first «السلام عليكم ورحمة الله» after the prayer began (the prayer ends there)"""
+    fuzz = _fz()
+    for s in segl:
+        if s['s'] <= after: continue
+        ws = norm(s['t'])
+        # its own words, closely (a lone «الله» matched the whole phrase before)
+        if len(' '.join(ws)) <= 45 and any(fuzz.ratio(x, 'عليكم') >= 80 for x in ws) and any(fuzz.ratio(x, 'السلام') >= 75 or fuzz.ratio(x, 'سلام') >= 80 for x in ws): return s['s']
+    return None
+
+def fatihas(words, segl, iq, sal, loud, dur):
+    """the start of each loud rak'ah's Fatiha (its first word's time), between the iqama and the salam"""
+    fuzz = _fz()
+    lo = (iq or 0) + 5; hi = sal if sal is not None else dur
+    nw = [(w['s'], (norm(w['w']) or [''])[0]) for w in words]
+    cand = []
+    # a) the words «الحمد لله رب العالمين», «الحمد» heard closely (الحبد, الحمدو …); never «ربنا ولك الحمد»
+    for i, (t, w) in enumerate(nw):
+        if not (lo <= t < hi) or fuzz.ratio(w, 'الحمد') < 70 or SAMI.match(w): continue
+        if i > 0 and nw[i - 1][1] in ('لك', 'ولك', 'ربنا'): continue
+        nxt = ' '.join(x[1] for x in nw[i + 1:i + 6])
+        if fuzz.partial_ratio('لله رب العالمين', nxt) >= 75 and fuzz.ratio(nxt.split(' ')[0] if nxt else '', 'لله') >= 60: cand.append((t, 'words'))
+    # b) a line that is the Fatiha's first ayah, closely
+    for s in segl:
+        if not (lo <= s['s'] < hi): continue
+        w = ' '.join(norm(s['t']))
+        # the whole ayah in the line (a lone «الحمد» is «ربنا ولك الحمد» cut short — 4 Dec Maghrib)
+        if w and len(w.split(' ')) >= 3 and fuzz.partial_ratio('لله رب العالمين', w) >= 75 and fuzz.partial_ratio('الحمد لله رب العالمين', w) >= 82 and not any(x in w.split(' ')[:2] for x in ('ربنا', 'ولك', 'لك')):
+            # the word's own time inside the line, when the line was joined to a silence before it
+            t = next((x[0] for x in nw if s['s'] - 0.5 <= x[0] <= s['e'] and fuzz.ratio(x[1], 'الحمد') >= 70), s['s'])
+            cand.append((t, 'line'))
+    # c) its later ayat («مالك يوم الدين», «إياك نعبد»): the Fatiha began ~18 / ~24 s before
+    for s in segl:
+        if not (lo <= s['s'] < hi): continue
+        w = ' '.join(norm(s['t']))
+        if not w: continue
+        if fuzz.partial_ratio('مالك يوم الدين', w) >= 88 and len(w) < 40: cand.append((s['s'] - 18, 'later'))
+        elif fuzz.partial_ratio('اياك نعبد واياك نستعين', w) >= 85 and len(w) < 50: cand.append((s['s'] - 24, 'later'))
+    # one Fatiha per cluster (a Fatiha lasts under a minute; the next is ≥ 1½ min later): the earliest sure time in it
+    cand.sort()
+    out = []
+    for t, how in cand:
+        if out and t - out[-1][0] < 75:
+            if how != 'later' and out[-1][1] == 'later': out[-1] = (t, how)
+            continue
+        out.append((t, how))
+    # Whisper may put «الحمد» long before the rest (a silence glued to it: 7 Dec, «الحمد» at 1643 s, «لله» at 1705): when the
+    # next word is > 8 s after it, the Fatiha starts just before that next word
+    ws = sorted(words, key=lambda w: w['s'])
+    def settle(t):
+        i = next((n for n, w in enumerate(ws) if w['s'] >= t - 0.5), None)
+        if i is not None and i + 1 < len(ws) and abs(ws[i]['s'] - t) < 1.0 and ws[i + 1]['s'] - ws[i]['e'] > 8: return ws[i + 1]['s'] - 1.0
+        return t
+    ts = [round(max(lo, settle(t)), 2) for t, _ in out]
+    # the iqama not heard: the loud rak'ahs are the last ones before the salam (the du'a and the lesson before the prayer
+    # say «الحمد لله رب العالمين» too — 6 Dec)
+    if iq is None and sal is not None: return ts[-loud:], out
+    return ts[:loud], out
+
+def fatiha_lines_in(segl, a, b):
+    """how many of the Fatiha's seven ayat are heard between a and b"""
+    fuzz = _fz()
+    text = [' '.join(norm(s['t'])) for s in segl if a - 1 <= s['s'] < b]
+    return sum(1 for f in FATIHA_LINES if any(w and fuzz.partial_ratio(f, w) >= 80 for w in text))
+
+def guard(rep, segl, words):
+    """[] when the cut is the prayer; otherwise what is wrong (it is then held back, not published)"""
+    bad = []
+    rk = rep.get('rakahs') or []; exp = rep.get('expected') or 2
+    iq = rep.get('iqama_at_s'); dur = (rep.get('audio_min') or 0) * 60
+    sal = salam(segl, (iq if iq is not None else (rk[0]['start'] if rk else 0)) + 60)
+    if iq is None and sal is None: bad.append('neither the iqama nor the salam heard')
+    if iq is None and sal is not None and rk and sal - rk[0]['start'] > 1500: bad.append("the 1st rak'ah starts more than 25 min before the salam")
+    if len(rk) != exp: bad.append(f'{len(rk)} rak\'ahs found, {exp} expected')
+    if rk and iq is not None and not (iq < rk[0]['start'] <= iq + 240): bad.append(f"the 1st rak'ah starts {rk[0]['start'] - iq:.0f} s after the iqama (expected within 4 min)")
+    for k, r in enumerate(rk):
+        n = r.get('rakah', k + 1)
+        if sal is not None and r['end'] > sal + 1: bad.append(f"rak'ah {n} runs past the salam")
+        if not (45 <= r['end'] - r['start'] <= 1200): bad.append(f"rak'ah {n} is {r['end'] - r['start']:.0f} s long")
+        fl = fatiha_lines_in(segl, r['start'], min(r['end'], r['start'] + 150))
+        if fl < 3: bad.append(f"rak'ah {n}: only {fl} of the Fatiha's ayat heard at its start")
+        head = [(norm(w['w']) or [''])[0] for w in words if r['start'] - 0.2 <= w['s'] <= r['start'] + 12]
+        if any(SAMI.match(x) for x in head): bad.append(f"rak'ah {n} begins with «سمع الله لمن حمده» (the rising from ruku', not a rak'ah's start)")
+        if not r.get('surah'): bad.append(f"rak'ah {n}: no surah found")
+        if k + 1 < len(rk):
+            g = rk[k + 1]['start'] - r['end']
+            if not (25 <= g <= 360): bad.append(f"{g:.0f} s between rak'ah {n} and the next (the ruku' and two sujud take ½–4 min)")
+    return bad

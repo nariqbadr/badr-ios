@@ -69,6 +69,19 @@ def main():
     if whole and not rep.get('iqama_at_s'): log('iqama not heard — every rak\'ah found with its surah and Fatiha: published')
     if (not rep.get('iqama_at_s') and not whole) or not rk or not os.path.exists(f'{OUT}/prayer.mp4'):
         log('not published: iqama', bool(rep.get('iqama_at_s')), 'rakahs with a surah', len(rk)); return 0
+    # 7 Dec: the guard (rec/struct_.py) — rak'ah by rak'ah, the cut must look like the prayer: the 1st rak'ah within 4 min
+    # of the iqama, each beginning with its Fatiha (not with «سمع الله لمن حمده»), none past the salam, the ruku' and sujud
+    # between them. Anything else is held back and written in the log (haram-redo can publish it once it is cut right;
+    # GUARD=off only for a cut checked by ear)
+    try:
+        import struct_ as S
+        segl = json.load(open(f'{OUT}/transcript.json')) if os.path.exists(f'{OUT}/transcript.json') else None
+        words = json.load(open(f'{OUT}/words.json')) if os.path.exists(f'{OUT}/words.json') else []
+        bad = S.guard(rep, segl, words) if segl is not None else ['no transcript to check the cut with']
+    except Exception as e: bad = [f'the guard failed: {str(e)[:120]}']
+    rep['guard'] = bad or 'ok'; json.dump(rep, open(f'{OUT}/report.json', 'w'), ensure_ascii=False, indent=1)
+    if bad and os.environ.get('GUARD') != 'off':
+        log('not published — the guard:', ' | '.join(bad)); return 0
     st = state.load()
     # haram-redo with «again» updates a prayer published already (its video added on archive.org, say)
     if KEY in st['published'] and os.environ.get('REPUBLISH') != '1': log('already published', KEY); return 0

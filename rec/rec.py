@@ -142,26 +142,24 @@ def analyze(a):
     # far before it when whisper joins a silence to it), never «ربنا لك الحمد» / «ولك الحمد»; Fajr, Maghrib and Isha
     # have two loud rak'ahs
     LOUD = {'fajr': 2, 'maghrib': 2, 'isha': 2}.get(a.prayer, 2)
-    fat = []
-    for i, (t, w) in enumerate(nw):
-        if t < after or w != 'الحمد' or (i > 0 and nw[i - 1][1] in ('لك', 'ولك')): continue
-        nxt3 = ' '.join(x[1] for x in nw[i + 1:i + 6])
-        if not (nxt3.startswith('لله') and fuzz.partial_ratio('لله رب العالمين', nxt3) >= 75): continue
-        if fat and t - fat[-1] <= 60: continue
-        fat.append(round(t, 2))
-        if len(fat) >= LOUD: break
-    if not fat:
-        for s in segl:
-            w = ' '.join(norm(s['t']))
-            if s['s'] >= after and 'الحمد' in w and fuzz.partial_ratio('الحمد لله رب العالمين', w) >= 80 and (not fat or s['s'] - fat[-1] > 60): fat.append(s['s'])
-        fat = fat[:LOUD]
+    # 7 Dec: the frame from rec/struct_.py — the Fatiha heard closely («الحبد لله» is «الحمد لله»), and only between the
+    # iqama and the salam (the Quran played after the salam was taken for a rak'ah). The same code checks every kept recording
+    # (rec/selftest.py) and guards the publishing (publish.py)
+    import struct_ as S
+    if iq is None:
+        _, c0 = S.fatihas(words, segl, None, None, LOUD, dur)
+        sal = S.salam(segl, (c0[0][0] if c0 else 0) + 60)
+    else: sal = S.salam(segl, iq + 60)
+    fat, _ = S.fatihas(words, segl, iq, sal, LOUD, dur)
+    log('salam at', sal, '— fatiha (frame) at', fat)
+    end_all = sal if sal is not None else dur
     # 5 Dec Fajr in Makkah: whisper heard the second Fatiha's «الحمد لله» as «سمع الله لمن حمده رب العالمين…» (one segment
     # with the sujud before it) and the rak'ah was lost. A Fatiha still missing is found by «مالك يوم الدين» (or «إياك
     # نعبد»), a minute or more after the last one; it starts at the speech that leads into it (its first ayat, ~12 s before)
     if len(fat) < LOUD:
         for i, (t, w) in enumerate(nw):
             if len(fat) >= LOUD: break
-            if t < after or (fat and t - fat[-1] <= 120): continue
+            if t < after or t >= end_all or (fat and t - fat[-1] <= 120): continue
             nxt = ' '.join(x[1] for x in nw[i:i + 4])
             if not (fuzz.partial_ratio('مالك يوم الدين', nxt) >= 85 or fuzz.partial_ratio('اياك نعبد واياك نستعين', nxt) >= 85): continue
             lead = [x for x in nw[max(0, i - 8):i] if t - x[0] <= 14 and x[1] not in ('سمع', 'الله', 'لمن', 'حمده', 'لمنحمده')]
@@ -171,10 +169,10 @@ def analyze(a):
         fat.sort()
     # still short of the loud rak'ahs: the part after the last one is heard again, more carefully (a wider beam, the Fatiha
     # given as the expected words) and searched the same three ways; its words are kept for the cut below
-    if len(fat) < LOUD and dur - ((fat[-1] + 90) if fat else after) > 90:
+    if len(fat) < LOUD and end_all - ((fat[-1] + 90) if fat else after) > 90:
         w0 = (fat[-1] + 90) if fat else after
         log(f"only {len(fat)} of {LOUD} Fatihas — {w0:.0f}–{dur:.0f} s heard again")
-        segs2, _ = model.transcribe(pcm[int(w0 * 16000):], language='ar', word_timestamps=True, vad_filter=False, beam_size=5,
+        segs2, _ = model.transcribe(pcm[int(w0 * 16000):int(end_all * 16000)], language='ar', word_timestamps=True, vad_filter=False, beam_size=5,
                                     condition_on_previous_text=False, initial_prompt='الحمد لله رب العالمين الرحمن الرحيم مالك يوم الدين إياك نعبد وإياك نستعين')
         nw2 = []
         for sg in segs2:
@@ -215,7 +213,7 @@ def analyze(a):
     tak = [s for s in segl if is_takbir(s['t'])]
     rakahs = []
     for k, f0 in enumerate(fat):
-        nxt = fat[k + 1] if k + 1 < len(fat) else dur
+        nxt = fat[k + 1] if k + 1 < len(fat) else end_all
         # start: the takbir just before this Fatiha (≤ 60 s before: the opening du'a is silent)
         # (not the takbirs ending the iqama itself)
         before = [t for t in tak if f0 - 60 <= t['s'] < f0 and (iq is None or t['s'] > iq + 18)] if k == 0 else []
