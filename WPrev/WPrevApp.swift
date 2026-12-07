@@ -105,6 +105,16 @@ struct Shots: View {
             let hp = [HPItem(id: "a", title: "الفجر من المسجد النبوي من سورة القصص", sub: "محمد برهجي · ٩ س"), HPItem(id: "b", title: "المغرب من المسجد الحرام من سورتي الطارق والفيل", sub: "عبدالرحمن السديس · ١٠ س"),
                       HPItem(id: "c", title: "العشاء من المسجد الحرام", sub: "ماهر المعيقلي · ١ ي"), HPItem(id: "d", title: "العشاء من المسجد النبوي", sub: "عبدالله البعيجان · ١ ي")]
             if let x = try? JSONEncoder().encode(hp) { Shared.d.set(x, forKey: "w_hp") }; Shared.d.set(17, forKey: "w_hpCount")
+            // the thumbnails: the photos of the designs stand in for the videos' pictures
+            for (i, n) in ["wp-madnight", "wp-haramn", "wp-mataf", "wp-dome"].enumerated() {
+                if let p = Bundle.main.path(forResource: n, ofType: "jpg"), let im = UIImage(contentsOfFile: p) {
+                    let r = UIGraphicsImageRenderer(size: CGSize(width: 320, height: 180)).image { _ in
+                        let s = max(320 / im.size.width, 180 / im.size.height)
+                        im.draw(in: CGRect(x: (320 - im.size.width * s) / 2, y: (180 - im.size.height * s) / 2, width: im.size.width * s, height: im.size.height * s))
+                    }
+                    Shared.d.set(r.jpegData(compressionQuality: 0.8), forKey: "w_hpimg_\(i)")
+                }
+            }
             let pals = (Shared.read("w_pals", [Shared.PalOpt].self) ?? [])
             for (tk, pp) in [("app", WPal.current)] + ["silver"].compactMap({ k in pals.first { $0.key == k }.map { _ in (k, WPal.of(k)) } }) {
                 save("N-\(tk)-times-small", Frame(w: 170, h: 170, bg: pp.bg, radius: 22, v: TimesView(forced: .systemSmall, e: TimesEntry(date: now, pal: pp))))

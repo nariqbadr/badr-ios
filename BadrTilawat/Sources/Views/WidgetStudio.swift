@@ -58,16 +58,7 @@ struct WidgetStudioView: View {
                             Label(tr("عدّل عليه"), systemImage: "slider.horizontal.3").font(F.plex(13, .semibold)).foregroundStyle(c.gold)
                         }.buttonStyle(Press())
                     }
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(alignment: .bottom, spacing: 12) {
-                            ForEach(WDSize.allCases, id: \.self) { s in
-                                VStack(spacing: 5) {
-                                    WDPreview(x: x, size: s, data: data, scale: s == .small ? 0.8 : 0.62)
-                                    Text(tr(sizeName(s))).font(F.plex(11)).foregroundStyle(c.faint)
-                                }
-                            }
-                        }.padding(.vertical, 2)
-                    }
+                    threeSizes(x)
                 }
             }
         }
@@ -162,9 +153,7 @@ struct WidgetStudioView: View {
                         Button { draft = x; tab = 1; rev += 1 } label: { Image(systemName: "pencil").foregroundStyle(c.gold).frame(width: 34, height: 34) }.buttonStyle(Press())
                         Button { WDStore.remove(x.id); mine = WDStore.mine; WidgetCenter.shared.reloadTimelines(ofKind: "custom") } label: { Image(systemName: "trash").foregroundStyle(c.danger).frame(width: 34, height: 34) }.buttonStyle(Press())
                     }
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(alignment: .bottom, spacing: 12) { ForEach(WDSize.allCases, id: \.self) { s in WDPreview(x: x, size: s, data: data, scale: s == .small ? 0.8 : 0.62) } }
-                    }
+                    threeSizes(x)
                 }
             }
         }
@@ -180,6 +169,17 @@ struct WidgetStudioView: View {
     }
 
     // MARK: small parts
+
+    /// a design in its three sizes: the medium across, the small and the large side by side under it
+    private func threeSizes(_ x: WDesign) -> some View {
+        VStack(spacing: 10) {
+            WDPreview(x: x, size: .medium, data: data)
+            HStack(alignment: .bottom, spacing: 10) {
+                WDPreview(x: x, size: .small, data: data)
+                WDPreview(x: x, size: .large, data: data, scale: 0.5)
+            }
+        }.frame(maxWidth: .infinity)
+    }
 
     private func sizeName(_ s: WDSize) -> String { s == .small ? "صغير" : s == .medium ? "متوسط" : "كبير" }
     private func section<V: View>(_ t: String, @ViewBuilder _ v: () -> V) -> some View {

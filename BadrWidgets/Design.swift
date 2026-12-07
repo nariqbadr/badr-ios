@@ -194,7 +194,9 @@ struct WDesignView {
     /// where the writing sits on a medium widget: the reading side
     private var textOnRight: Bool { data.rtl }
 
-    /// where the photo's subject sits: beside the writing on a medium widget, above it otherwise
+    /// a medium widget with the writing down one side
+    private var side: Bool { size == .medium && (x.show == "times" || x.show == "date") }
+    /// where the photo's subject sits: above the writing
     private var anchor: CGPoint {
         switch size {
         case .small: return CGPoint(x: 0.5, y: 0.34)
@@ -207,7 +209,17 @@ struct WDesignView {
         let k = x.dim
         return ZStack {
             if photo {
-                WDPhoto(img: WDStore.picture(x, size), focus: focus, ink: Color(wdHex: x.ink), anchor: anchor)
+                if side {
+                    // the writing on one side, the photo's subject on the other: the photo fills two thirds of the width
+                    GeometryReader { g in
+                        ZStack(alignment: textOnRight ? .leading : .trailing) {
+                            Color.black
+                            WDPhoto(img: WDStore.picture(x, size), focus: focus, ink: Color(wdHex: x.ink)).frame(width: g.size.width * 0.64)
+                        }
+                    }
+                } else {
+                    WDPhoto(img: WDStore.picture(x, size), focus: focus, ink: Color(wdHex: x.ink), anchor: anchor)
+                }
                 scrim(k)
             } else {
                 Color(wdHex: x.ink)
@@ -220,7 +232,7 @@ struct WDesignView {
         let b = Color.black
         switch (size, x.show) {
         case (.medium, "times"), (.medium, "date"):
-            LinearGradient(stops: [.init(color: b.opacity(0.9 * k), location: 0), .init(color: b.opacity(0.75 * k), location: 0.48), .init(color: b.opacity(0.05), location: 1)],
+            LinearGradient(stops: [.init(color: b.opacity(0.92 * k), location: 0), .init(color: b.opacity(0.8 * k), location: 0.4), .init(color: b.opacity(0.0), location: 0.72)],
                            startPoint: textOnRight ? .trailing : .leading, endPoint: textOnRight ? .leading : .trailing)
         case (.large, _):
             LinearGradient(stops: [.init(color: b.opacity(0.95 * k), location: 0), .init(color: b.opacity(0.82 * k), location: 0.4), .init(color: b.opacity(0.25 * k), location: 0.62), .init(color: b.opacity(0.02), location: 0.85)], startPoint: .bottom, endPoint: .top)
@@ -350,17 +362,16 @@ struct WDesignView {
                     }.padding(.vertical, 7).background(RoundedRectangle(cornerRadius: 12).fill(.black.opacity(0.3)))
                 }
             default:
-                VStack(spacing: 6) {
+                VStack(alignment: lead, spacing: 4) {
                     Spacer(minLength: 0)
-                    HStack(alignment: .lastTextBaseline) {
-                        VStack(alignment: lead, spacing: 1) {
-                            Text(x.show == "date" ? "\(data.weekday) \(data.hijriDay) \(data.hijriMonth)" : "\(data.weekday) · \(hijriLine)")
-                                .font(x.show == "date" ? title(22) : plex(11)).foregroundStyle(x.show == "date" ? .white : .white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.6)
-                            Text(nextLabel).font(title(x.show == "date" ? 13 : 17)).foregroundStyle(.white.opacity(x.show == "date" ? 0.8 : 1))
-                        }
-                        Spacer(minLength: 4); countdown(26)
+                    Text(x.show == "date" ? "\(data.weekday) \(data.hijriDay) \(data.hijriMonth)" : "\(data.weekday) · \(hijriLine)")
+                        .font(x.show == "date" ? title(22) : plex(11)).foregroundStyle(x.show == "date" ? .white : .white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.6)
+                        .padding(.horizontal, 6)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(nextLabel).font(title(x.show == "date" ? 14 : 17)).foregroundStyle(.white.opacity(x.show == "date" ? 0.85 : 1)).lineLimit(1)
+                        Spacer(minLength: 4); countdown(x.show == "date" ? 20 : 26)
                     }.padding(.horizontal, 6)
-                    rowsView(13, 3.2)
+                    rowsView(13, 3.2).frame(height: 150)
                 }
             }
         }

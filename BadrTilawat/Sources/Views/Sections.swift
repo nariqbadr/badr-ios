@@ -567,6 +567,25 @@ struct NoticesSheet: View {
 
 /// «الويدجت على الشاشة الرئيسية»: what each widget shows and how to add it.
 struct WidgetsHelpView: View {
+    struct Item { let icon: String; let title: String; let sub: String; let pics: [String] }
+    /// the order: the day and its prayers, the Two Holy Mosques, the Quran, remembrance, the rest
+    static let items: [Item] = [
+        Item(icon: "clock", title: "الصلاة القادمة", sub: "الصلاة القادمة والعدّ التنازلي على سماء وقتك وطقسك — وعلى شاشة القفل", pics: ["S-small", "S-medium", "L-ar-next"]),
+        Item(icon: "calendar", title: "مواقيت الصلاة بألوان المظهر", sub: "المواقيت مكتوبة بخط واضح والصلاة القادمة والعدّ التنازلي، بألوان المظهر الذي تختاره", pics: ["N-app-times-small", "N-app-times-medium", "N-app-times-large"]),
+        Item(icon: "calendar", title: "التاريخ ومواقيت الصلاة", sub: "التاريخ الهجري والمواقيت والعدّ التنازلي — صغير ومتوسط وكبير، وعلى شاشة القفل", pics: ["L-ar-day-small", "L-ar-day-row", "L-ar-day-large"]),
+        Item(icon: "calendar", title: "اليوم بالخط ومواقيت الصلاة", sub: "اسم اليوم بالخط مع التاريخ الهجري والمواقيت", pics: ["L-ar-day-callig"]),
+        Item(icon: "calendar", title: "إطار المصحف", sub: "التاريخ الهجري في إطار مزدوج مع المواقيت والعدّ التنازلي", pics: ["L-ar-day-frame"]),
+        Item(icon: "calendar", title: "التقويم الهجري", sub: "الشهر الهجري كاملًا واليوم فيه، مع الأيام البيض وما يقترب من المناسبات", pics: ["N-app-hijri-medium", "N-app-hijri-large"]),
+        Item(icon: "user", title: "من يؤم الآن", sub: "إمام الصلاة الحالية أو القادمة في المسجد الحرام والمسجد النبوي، بصورته", pics: ["N-app-imam-small", "N-app-imam-medium"]),
+        Item(icon: "play", title: "أحدث صلوات الحرمين", sub: "آخر ما سُجّل من صلوات المسجد الحرام والمسجد النبوي — المس لتشاهد", pics: ["N-app-hp-medium", "N-app-hp-large"]),
+        Item(icon: "book", title: "آية اليوم", sub: "آية تتغير كل يوم؛ وعلى شاشة القفل آية قصيرة بين القوسين المزخرفين", pics: ["L-ar-ayah"]),
+        Item(icon: "scroll", title: "الورد اليومي", sub: "ورد اليوم ونسبة الختمة", pics: ["L-ar-wird"]),
+        Item(icon: "beads", title: "الأذكار", sub: "أذكار الصباح والمساء والنوم حسب الوقت", pics: ["L-ar-dhikr", "N-app-dhikr-medium", "N-app-dhikr-large"]),
+        Item(icon: "beads", title: "عدّاد التسبيح", sub: "المس الأداة نفسها لتسبّح", pics: ["L-ar-tasbih", "N-app-tasbih-medium"]),
+        Item(icon: "check", title: "عبادات اليوم", sub: "علّم على صلواتك وأذكارك ووردك من الأداة", pics: ["L-ar-ibada"]),
+        Item(icon: "refresh", title: "متابعة الوضوء", sub: "المسها عند الوضوء، ومرة أخرى إذا انتقض", pics: ["L-ar-wudu"]),
+        Item(icon: "play", title: "المشغّل", sub: "التلاوة الحالية — المسه لفتح المشغّل", pics: ["L-ar-player"]),
+        Item(icon: "moon", title: "رمضان", sub: "كم يومًا بقي على رمضان، وفي رمضان: اليوم والوقت المتبقي للإفطار", pics: ["L-ar-ram-small-in", "L-ar-ram-medium"])]
     @Environment(\.pal) private var c
     private var ui: UIState { UIState.shared! }
     var body: some View {
@@ -591,17 +610,23 @@ struct WidgetsHelpView: View {
                     .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(c.gold.opacity(0.5), lineWidth: 1))
                 }.buttonStyle(Press())
                 Text(tr("أضف ويدجت «بدر التلاوات» إلى الشاشة الرئيسية أو شاشة القفل لترى التاريخ الهجري ومواعيد الصلاة وآية اليوم دون فتح التطبيق. المس الأداة مطوّلًا ← «تعديل الأداة» لتغيير لونها وشكلها.")).font(F.plex(14)).foregroundStyle(c.muted)
-                ForEach([("calendar", tr("التاريخ ومواقيت الصلاة"), tr("التاريخ الهجري والمواقيت والعدّ التنازلي — صغير ومتوسط وكبير، وعلى شاشة القفل")),
-                         ("calendar", tr("اليوم بالخط ومواقيت الصلاة"), tr("اسم اليوم بالخط مع التاريخ الهجري والمواقيت")), ("calendar", tr("إطار المصحف"), tr("التاريخ الهجري في إطار مزدوج مع المواقيت والعدّ التنازلي")),
-                         ("clock", tr("الصلاة القادمة"), tr("الصلاة القادمة والعدّ التنازلي — وعلى شاشة القفل")), ("moon", tr("رمضان"), tr("كم يومًا بقي على رمضان، وفي رمضان: اليوم والوقت المتبقي للإفطار")),
-                         ("book", tr("آية اليوم"), tr("آية تتغير كل يوم؛ وعلى شاشة القفل آية قصيرة بين القوسين المزخرفين")),
-                         ("beads", tr("عدّاد التسبيح"), tr("المس الأداة نفسها لتسبّح")), ("check", tr("عبادات اليوم"), tr("علّم على صلواتك وأذكارك ووردك من الأداة")),
-                         ("refresh", tr("متابعة الوضوء"), tr("المسها عند الوضوء، ومرة أخرى إذا انتقض")), ("scroll", tr("الورد اليومي"), tr("ورد اليوم ونسبة الختمة")),
-                         ("play", tr("المشغّل"), tr("التلاوة الحالية — المسه لفتح المشغّل")), ("beads", tr("الأذكار"), tr("أذكار الصباح والمساء والنوم حسب الوقت"))], id: \.1) { i, t, s in
+                // every widget with real pictures of its sizes (drawn by the widgets' own views in the tests, «wpv-…»)
+                ForEach(WidgetsHelpView.items, id: \.title) { it in
                     Panel(pad: 14, lattice: false) {
-                        HStack(spacing: 12) {
-                            SiteIcon(name: i, size: 22, color: c.gold).frame(width: 40, height: 40).background(RoundedRectangle(cornerRadius: 13).fill(c.gold.opacity(0.13)))
-                            VStack(alignment: .leading, spacing: 1) { Text(t).font(F.plex(15, .semibold)).foregroundStyle(c.text); Text(s).font(F.plex(12.5)).foregroundStyle(c.muted) }
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 12) {
+                                SiteIcon(name: it.icon, size: 22, color: c.gold).frame(width: 40, height: 40).background(RoundedRectangle(cornerRadius: 13).fill(c.gold.opacity(0.13)))
+                                VStack(alignment: .leading, spacing: 1) { Text(tr(it.title)).font(F.plex(15, .semibold)).foregroundStyle(c.text); Text(tr(it.sub)).font(F.plex(12.5)).foregroundStyle(c.muted) }
+                            }
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(alignment: .bottom, spacing: 10) {
+                                    ForEach(it.pics, id: \.self) { n in
+                                        if let i = UIImage(named: "wpv-" + n) {
+                                            Image(uiImage: i).resizable().scaledToFit().frame(height: i.size.width > i.size.height * 1.5 ? 100 : i.size.width < 700 ? 120 : 170)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
