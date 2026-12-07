@@ -593,21 +593,22 @@ struct WidgetsHelpView: View {
             VStack(alignment: .leading, spacing: 12) {
                 // «الويدجت الخاص»: the ready designs on real photographs and one's own
                 Button { ui.path.append(.widgetStudio) } label: {
-                    ZStack(alignment: .bottomLeading) {
-                        WDPreview(x: WDStore.ready[0], size: .medium, data: WDData.sample(t: { tr($0) }), scale: 1).allowsHitTesting(false)
-                            .frame(maxWidth: .infinity).frame(height: 158).clipped()
-                        LinearGradient(colors: [.black.opacity(0.85), .clear], startPoint: .bottom, endPoint: .top).frame(height: 90)
+                    // the design itself, then its name under it (the name over the picture covered its times)
+                    VStack(alignment: .leading, spacing: 10) {
+                        WDPreview(x: WDStore.ready[0], size: .medium, data: WDData.sample(t: { tr($0) })).allowsHitTesting(false)
+                            .frame(maxWidth: .infinity)
                         HStack {
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(tr("الويدجت الخاص")).font(F.amiri(22)).foregroundStyle(.white)
-                                Text(tr("تصاميم على صور حقيقية للحرمين، أو صمّم ويدجتك بنفسك")).font(F.plex(12)).foregroundStyle(.white.opacity(0.85))
+                                Text(tr("الويدجت الخاص")).font(F.amiri(22)).foregroundStyle(c.text)
+                                Text(tr("تصاميم على صور حقيقية للحرمين، أو صمّم ويدجتك بنفسك")).font(F.plex(12.5)).foregroundStyle(c.muted)
                             }
                             Spacer()
-                            Image(systemName: "chevron.forward").foregroundStyle(.white)
-                        }.padding(14)
+                            Image(systemName: "chevron.forward").foregroundStyle(c.gold)
+                        }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(c.gold.opacity(0.5), lineWidth: 1))
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(c.surface))
+                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(c.gold.opacity(0.45), lineWidth: 1))
                 }.buttonStyle(Press())
                 Text(tr("أضف ويدجت «بدر التلاوات» إلى الشاشة الرئيسية أو شاشة القفل لترى التاريخ الهجري ومواعيد الصلاة وآية اليوم دون فتح التطبيق. المس الأداة مطوّلًا ← «تعديل الأداة» لتغيير لونها وشكلها.")).font(F.plex(14)).foregroundStyle(c.muted)
                 // every widget with real pictures of its sizes (drawn by the widgets' own views in the tests, «wpv-…»)
