@@ -39,12 +39,12 @@ extension Color {
 enum WDPhotos {
     struct P { let key: String; let name: String; let file: String; let large: String; let focus: CGPoint; let focusLarge: CGPoint; let accent: String }
     static let all: [P] = [
-        P(key: "clockn", name: "برج الساعة", file: "wp-clockn1", large: "wp-clockn2", focus: CGPoint(x: 0.5, y: 0.34), focusLarge: CGPoint(x: 0.5, y: 0.3), accent: "7CE3A4"),
-        P(key: "dome", name: "القبة الخضراء", file: "wp-dome", large: "wp-dome", focus: CGPoint(x: 0.3, y: 0.48), focusLarge: CGPoint(x: 0.4, y: 0.42), accent: "8FE0B0"),
-        P(key: "madnight", name: "ليل المدينة", file: "wp-madnight", large: "wp-madnight", focus: CGPoint(x: 0.6, y: 0.4), focusLarge: CGPoint(x: 0.6, y: 0.45), accent: "F1DDA2"),
-        P(key: "columns", name: "أروقة النبوي", file: "wp-columns", large: "wp-columns", focus: CGPoint(x: 0.5, y: 0.45), focusLarge: CGPoint(x: 0.5, y: 0.5), accent: "F3D08A"),
-        P(key: "mataf", name: "المطاف", file: "wp-mataf", large: "wp-mataf", focus: CGPoint(x: 0.5, y: 0.3), focusLarge: CGPoint(x: 0.5, y: 0.35), accent: "E8E1CF"),
-        P(key: "haramn", name: "الحرم ليلًا", file: "wp-haramn", large: "wp-haramn", focus: CGPoint(x: 0.5, y: 0.42), focusLarge: CGPoint(x: 0.5, y: 0.45), accent: "BFE3FF")]
+        P(key: "clockn", name: "برج الساعة", file: "wp-clockn1", large: "wp-clockn1", focus: CGPoint(x: 0.5, y: 0.44), focusLarge: CGPoint(x: 0.5, y: 0.42), accent: "7CE3A4"),
+        P(key: "dome", name: "القبة الخضراء", file: "wp-dome", large: "wp-dome", focus: CGPoint(x: 0.32, y: 0.56), focusLarge: CGPoint(x: 0.4, y: 0.5), accent: "8FE0B0"),
+        P(key: "madnight", name: "ليل المدينة", file: "wp-madnight", large: "wp-madnight", focus: CGPoint(x: 0.55, y: 0.52), focusLarge: CGPoint(x: 0.55, y: 0.52), accent: "F1DDA2"),
+        P(key: "columns", name: "أروقة النبوي", file: "wp-columns", large: "wp-columns", focus: CGPoint(x: 0.5, y: 0.45), focusLarge: CGPoint(x: 0.5, y: 0.45), accent: "F3D08A"),
+        P(key: "mataf", name: "المطاف", file: "wp-mataf", large: "wp-mataf", focus: CGPoint(x: 0.4, y: 0.24), focusLarge: CGPoint(x: 0.4, y: 0.22), accent: "E8E1CF"),
+        P(key: "haramn", name: "الحرم ليلًا", file: "wp-haramn", large: "wp-haramn", focus: CGPoint(x: 0.5, y: 0.45), focusLarge: CGPoint(x: 0.5, y: 0.42), accent: "BFE3FF")]
     static func of(_ k: String) -> P? { all.first { $0.key == k } }
 }
 
@@ -165,13 +165,15 @@ struct WDData {
 /// the photo filling its frame around a point of interest
 struct WDPhoto: View {
     let img: UIImage?; let focus: CGPoint; let ink: Color
+    /** where in the frame the photo's subject goes (fractions): clear of the writing */
+    var anchor = CGPoint(x: 0.5, y: 0.5)
     var body: some View {
         GeometryReader { g in
             if let img, img.size.width > 0 {
                 let s = max(g.size.width / img.size.width, g.size.height / img.size.height)
                 let w = img.size.width * s, h = img.size.height * s
-                let x = min(0, max(g.size.width - w, g.size.width / 2 - w * focus.x))
-                let y = min(0, max(g.size.height - h, g.size.height / 2 - h * focus.y))
+                let x = min(0, max(g.size.width - w, g.size.width * anchor.x - w * focus.x))
+                let y = min(0, max(g.size.height - h, g.size.height * anchor.y - h * focus.y))
                 Image(uiImage: img).resizable().frame(width: w, height: h).offset(x: x, y: y)
             } else { ink }
         }
@@ -192,12 +194,20 @@ struct WDesignView {
     /// where the writing sits on a medium widget: the reading side
     private var textOnRight: Bool { data.rtl }
 
+    /// where the photo's subject sits: beside the writing on a medium widget, above it otherwise
+    private var anchor: CGPoint {
+        switch size {
+        case .small: return CGPoint(x: 0.5, y: 0.34)
+        case .medium: return x.show == "times" || x.show == "date" ? CGPoint(x: textOnRight ? 0.26 : 0.74, y: 0.5) : CGPoint(x: 0.5, y: 0.42)
+        case .large: return CGPoint(x: 0.5, y: x.show == "ayah" ? 0.36 : 0.28)
+        }
+    }
     var background: some View {
         let p = WDPhotos.of(x.bg), focus = size == .large ? (p?.focusLarge ?? CGPoint(x: 0.5, y: 0.5)) : (p?.focus ?? CGPoint(x: 0.5, y: 0.5))
         let k = x.dim
         return ZStack {
             if photo {
-                WDPhoto(img: WDStore.picture(x, size), focus: focus, ink: Color(wdHex: x.ink))
+                WDPhoto(img: WDStore.picture(x, size), focus: focus, ink: Color(wdHex: x.ink), anchor: anchor)
                 scrim(k)
             } else {
                 Color(wdHex: x.ink)
@@ -213,7 +223,7 @@ struct WDesignView {
             LinearGradient(stops: [.init(color: b.opacity(0.9 * k), location: 0), .init(color: b.opacity(0.75 * k), location: 0.48), .init(color: b.opacity(0.05), location: 1)],
                            startPoint: textOnRight ? .trailing : .leading, endPoint: textOnRight ? .leading : .trailing)
         case (.large, _):
-            LinearGradient(stops: [.init(color: b.opacity(0.95 * k), location: 0), .init(color: b.opacity(0.85 * k), location: 0.42), .init(color: b.opacity(0.05), location: 0.78)], startPoint: .bottom, endPoint: .top)
+            LinearGradient(stops: [.init(color: b.opacity(0.95 * k), location: 0), .init(color: b.opacity(0.82 * k), location: 0.4), .init(color: b.opacity(0.25 * k), location: 0.62), .init(color: b.opacity(0.02), location: 0.85)], startPoint: .bottom, endPoint: .top)
         default:
             LinearGradient(stops: [.init(color: b.opacity(0.92 * k), location: 0), .init(color: b.opacity(0.55 * k), location: 0.5), .init(color: b.opacity(0.08), location: 1)], startPoint: .bottom, endPoint: .top)
         }
@@ -235,12 +245,12 @@ struct WDesignView {
         VStack(spacing: 0) {
             ForEach(data.rows, id: \.self) { r in
                 HStack {
-                    Text(r.name).font(plex(s, r.on)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(r.name).font(plex(s, r.on)).lineLimit(1).fixedSize()
                     Spacer(minLength: 4)
                     Text(r.time).font(plex(s, r.on)).monospacedDigit().environment(\.layoutDirection, .leftToRight)
                 }
                 .foregroundStyle(r.on ? accent : .white.opacity(r.past ? 0.62 : 0.95))
-                .padding(.vertical, pad).padding(.horizontal, 6)
+                .padding(.horizontal, 6).frame(minHeight: s + pad * 2, maxHeight: .infinity)
                 .background { if r.on { RoundedRectangle(cornerRadius: 7).fill(accent.opacity(0.16)) } }
             }
         }
