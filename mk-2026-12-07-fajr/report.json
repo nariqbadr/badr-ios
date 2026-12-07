@@ -16,7 +16,8 @@
    "from": 8,
    "to": 20,
    "matched": 30,
-   "at_in_video": 0.0
+   "at_in_video": 0.0,
+   "extended": true
   },
   {
    "rakah": 2,
@@ -29,7 +30,8 @@
    "from": 21,
    "to": 23,
    "matched": 12,
-   "at_in_video": 412.89
+   "at_in_video": 412.89,
+   "extended": true
   }
  ],
  "fatiha_at": [
