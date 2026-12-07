@@ -2,17 +2,20 @@ name: track-analyze
 # 7 Dec: the recitations analysed for «وضع القراءة» here (tools/analyze) — the ones nobody analysed on a computer, and the
 # ones asked again from a phone — every ten minutes, so the dashboard need not stay open on a computer.
 on:
-  schedule: [{ cron: '*/10 * * * *' }]
+  # GitHub's schedule hardly ever starts a run in this repository (as with haram-rec): so a run here is a watcher —
+  # it asks the site every two minutes for about five and a half hours, then starts the next watcher itself.
+  # The schedule stays only as one more way back for a watcher that stopped.
+  schedule: [{ cron: '41 */3 * * *' }]
   workflow_dispatch:
     inputs:
       test_audio: { description: 'a test: this audio URL heard, the result shown, nothing saved', required: false, default: '' }
       n: { description: 'how many recitations this run', required: false, default: '3' }
-concurrency: { group: track-analyze, cancel-in-progress: false }
-permissions: { contents: write }
+concurrency: { group: "track-analyze-${{ inputs.test_audio != '' && 'test' || 'watch' }}", cancel-in-progress: false }
+permissions: { contents: write, actions: write }
 jobs:
   analyze:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 355
     defaults: { run: { working-directory: tools/analyze } }
     steps:
       - uses: actions/checkout@v4
@@ -33,7 +36,17 @@ jobs:
           SPLIT_FILE: ${{ inputs.test_audio != '' && 'test-split.cjs' || '' }}
           N: ${{ inputs.n || '3' }}
           DUMP: ${{ inputs.test_audio != '' && '/tmp/dump' || '' }}
-        run: node analyze.mjs
+          GH_TOKEN: ${{ github.token }}
+          ONE: ${{ inputs.test_audio != '' && '1' || '' }}
+        run: |
+          if [ -n "$ONE" ]; then node analyze.mjs; exit $?; fi
+          end=$(( $(date +%s) + 300*60 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            node analyze.mjs || echo "this round failed — the next one in two minutes"
+            sleep 120
+          done
+          # the next watcher (it waits for this one to end)
+          gh workflow run track-analyze.yml --ref main -R "$GITHUB_REPOSITORY" || true
       - if: ${{ inputs.test_audio != '' }}
         working-directory: /tmp
         run: |
