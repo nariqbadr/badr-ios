@@ -68,6 +68,7 @@ async function main() {
       if (ff.status !== 0 || !ff.stdout.length) throw new Error('audio: ' + String(ff.stderr).slice(0, 200));
       const pcm = new Float32Array(ff.stdout.buffer, ff.stdout.byteOffset, ff.stdout.length >> 2);
       const duration = Math.round(pcm.length / 16);   // ms
+      if (duration > 75 * 60 * 1000) throw new Error('too_long (over 75 minutes)');
       // the loudness every 20 ms (dB), as the dashboard's listen()
       const hopN = Math.round(SP.HOP * 16000), En = Math.ceil(duration / (SP.HOP * 1000));
       const E = new Float32Array(En).fill(-90);
