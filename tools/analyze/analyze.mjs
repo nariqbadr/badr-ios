@@ -26,7 +26,10 @@ async function main() {
   const TEST = process.env.TEST_AUDIO || '';
   let tracks;
   // «find:words» — the recitation whose title has these words, its saved timings shown too
-  if (TEST.startsWith('find:')) {
+  // «redo:words» — that recitation analysed again with test-split.cjs and saved (as from the dashboard)
+  const SAVE = TEST.startsWith('redo:');
+  let redo = null;
+  if (TEST.startsWith('find:') || SAVE) {
     const want = TEST.slice(5).trim().split(/\s+/);
     const d = await (await fetch(`${SITE}/wp-admin/admin-ajax.php?action=bz&do=data`)).json();
     const recs = ((d.data || d).recitations || []).filter(r => want.every(w => String(r.title || '').includes(w)));
@@ -37,6 +40,7 @@ async function main() {
     }
     if (!recs.length) { log('nothing found'); return; }
     const a = recs[0].audio;
+    if (SAVE) { if (recs.length !== 1) { log('more than one found — nothing done'); return; } redo = [{ id: recs[0].id, title: recs[0].title, audio: /^https?:/.test(a) ? a : SITE + '/' + a.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/'), surahNumber: 0, only: [] }]; }
     process.env.TEST_AUDIO = /^https?:/.test(a) ? a : SITE + '/' + a.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
   }
   // «many:N» — the N newest analysed recitations (not the Two Holy Mosques' prayers), each heard and kept for comparing
@@ -56,7 +60,7 @@ async function main() {
     }
     log('comparing', many.length, many.map(t => t.title).join(' | '));
   }
-  try { ({ tracks } = many ? { tracks: many } : TEST ? { tracks: [{ id: 'test', title: 'test', audio: process.env.TEST_AUDIO, surahNumber: 0, only: [] }] } : await rec('rdpending', new URLSearchParams(), '&n=' + (process.env.N || 3))); }
+  try { ({ tracks } = redo ? { tracks: redo } : many ? { tracks: many } : TEST ? { tracks: [{ id: 'test', title: 'test', audio: process.env.TEST_AUDIO, surahNumber: 0, only: [] }] } : await rec('rdpending', new URLSearchParams(), '&n=' + (process.env.N || 3))); }
   catch (e) { if (/unknown_action/.test(String(e.message))) { log('the site has no server analysis yet (its theme is older than 2.24.53)'); return; } throw e; }
   log('waiting:', tracks.length, tracks.map(t => t.title).join(' | '));
   if (!tracks.length) return;
@@ -134,13 +138,13 @@ async function main() {
       const setTitle = t.autoTitle ? (a0 === 1 && a1 === quran[s - 1].length ? `سورة ${SURAHS[s - 1]}` : `تلاوة من سورة ${SURAHS[s - 1]}`) : '';
       const form = new URLSearchParams({ id: t.id, surah: String(s), setTitle, ayahs: JSON.stringify(r.ayahs), words: JSON.stringify(r.words), src: 'ai', classify: '1', surahName: SURAHS[s - 1],
         tags: JSON.stringify(tags), durationSec: String(Math.round(duration / 1000)), extra: JSON.stringify((r.extra || []).map(x => ({ surah: x.surah, ayahs: x.ayahs, words: x.words }))), fatiha: JSON.stringify(r.fatiha || []) });
-      if (TEST) { console.log(JSON.stringify({ surah: s, ayahs: r.ayahs, fatiha: (r.fatiha || []).map(x => x.ayahs), extra: (r.extra || []).map(x => ({ surah: x.surah, ayahs: x.ayahs })) })); }
+      if (TEST && !SAVE) { console.log(JSON.stringify({ surah: s, ayahs: r.ayahs, fatiha: (r.fatiha || []).map(x => x.ayahs), extra: (r.extra || []).map(x => ({ surah: x.surah, ayahs: x.ayahs })) })); }
       else await rec('rdsave', form);
       const parts = [`${SURAHS[s - 1]} ${a0}–${a1}`, ...(r.extra || []).map(x => `${SURAHS[x.surah - 1]} ${x.ayahs[0][0]}–${x.ayahs[x.ayahs.length - 1][0]}`)];
       log(`  saved: ${parts.join(' · ')}${r.fatiha && r.fatiha.length ? ` · الفاتحة ×${r.fatiha.length}` : ''} (${Math.round((Date.now() - t0) / 1000)} s)`);
     } catch (e) {
       log('  failed:', String(e && e.message || e).slice(0, 300));
-      if (!TEST) try { await rec('rdsave', new URLSearchParams({ id: t.id, failed: '1' })); } catch { }
+      if (!TEST || SAVE) try { await rec('rdsave', new URLSearchParams({ id: t.id, failed: '1' })); } catch { }
     }
   }
 }
