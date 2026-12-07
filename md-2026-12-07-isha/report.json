@@ -8,7 +8,7 @@
   {
    "rakah": 1,
    "start": 927.0,
-   "end": 1134.3,
+   "end": 1134.6,
    "start_by": "manual (the takbir, after «اعتدلوا استووا»)",
    "end_by": "manual (the ruku' takbir)",
    "len": 207.3,
@@ -18,12 +18,13 @@
    "matched": 0,
    "head": "الله أكبر",
    "tail": "الله أكبر",
-   "at_in_video": 0.0
+   "at_in_video": 0.0,
+   "extended": true
   },
   {
    "rakah": 2,
    "start": 1198.6,
-   "end": 1312.1,
+   "end": 1312.3,
    "start_by": "manual (the takbir before the Fatiha)",
    "end_by": "silence",
    "len": 113.5,
@@ -33,7 +34,8 @@
    "matched": 5,
    "head": "ولك الحمد",
    "tail": "وواوووووووووو وأوووووو وووووو فششششن",
-   "at_in_video": 207.3
+   "at_in_video": 207.6,
+   "extended": true
   }
  ],
  "fatiha_at": [
@@ -46,7 +48,8 @@
  "iqama_after_adhan_min": 11.8,
  "video": {
   "file": "prayer.mp4",
-  "len": 162.9
+  "len": 321.3,
+  "from": "720p kept video"
  },
  "note": "7 Dec: the 1st rak'ah's Fatiha not heard by Whisper (only one found) — the two rak'ahs set by hand from the sound"
 }
