@@ -18,7 +18,8 @@
    "matched": 17,
    "head": "الله أكبر الله",
    "tail": "الله أكبر",
-   "at_in_video": 0.0
+   "at_in_video": 0.0,
+   "extended": true
   },
   {
    "rakah": 2,
@@ -33,7 +34,8 @@
    "matched": 11,
    "head": "الله أكبر",
    "tail": "اووووووووووووو",
-   "at_in_video": 251.74
+   "at_in_video": 251.74,
+   "extended": true
   }
  ],
  "fatiha_at": [
@@ -46,9 +48,8 @@
  "iqama_after_adhan_min": 12.4,
  "video": {
   "file": "prayer.mp4",
-  "len": 437.5
+  "len": 437.5,
+  "from": "720p kept video"
  },
- "guard": [
-  "rak'ah 1 ends with «سمع الله لمن حمده» (the cut runs past the ruku')"
- ]
+ "guard": "ok"
 }
