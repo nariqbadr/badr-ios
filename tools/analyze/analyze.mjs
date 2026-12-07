@@ -25,7 +25,21 @@ async function main() {
   // a test (workflow_dispatch «test_audio»): one file heard and its result shown, nothing saved
   const TEST = process.env.TEST_AUDIO || '';
   let tracks;
-  try { ({ tracks } = TEST ? { tracks: [{ id: 'test', title: 'test', audio: TEST, surahNumber: 0, only: [] }] } : await rec('rdpending', new URLSearchParams(), '&n=' + (process.env.N || 3))); }
+  // «find:words» — the recitation whose title has these words, its saved timings shown too
+  if (TEST.startsWith('find:')) {
+    const want = TEST.slice(5).trim().split(/\s+/);
+    const d = await (await fetch(`${SITE}/wp-admin/admin-ajax.php?action=bz&do=data`)).json();
+    const recs = ((d.data || d).recitations || []).filter(r => want.every(w => String(r.title || '').includes(w)));
+    for (const r of recs) {
+      log('found', r.id, r.title, r.audio);
+      const t = await (await fetch(`${SITE}/wp-admin/admin-ajax.php?action=bz&do=track_times&id=${encodeURIComponent(r.id)}`)).json();
+      console.log('SAVED ' + JSON.stringify({ surah: t.surah, ayahs: t.ayahs, fatiha: t.fatiha, extra: (t.extra || []).map(x => ({ surah: x.surah, ayahs: x.ayahs })) }));
+    }
+    if (!recs.length) { log('nothing found'); return; }
+    const a = recs[0].audio;
+    process.env.TEST_AUDIO = /^https?:/.test(a) ? a : SITE + '/' + a.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
+  }
+  try { ({ tracks } = TEST ? { tracks: [{ id: 'test', title: 'test', audio: process.env.TEST_AUDIO, surahNumber: 0, only: [] }] } : await rec('rdpending', new URLSearchParams(), '&n=' + (process.env.N || 3))); }
   catch (e) { if (/unknown_action/.test(String(e.message))) { log('the site has no server analysis yet (its theme is older than 2.24.53)'); return; } throw e; }
   log('waiting:', tracks.length, tracks.map(t => t.title).join(' | '));
   if (!tracks.length) return;
