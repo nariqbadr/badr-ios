@@ -421,6 +421,8 @@ struct CollectionsRow: View {
     @EnvironmentObject var repo: Repo
     /* UI actions only */ private var ui: UIState { UIState.shared! }
     @Environment(\.pal) private var c
+    /// a tap marks the collection seen at once («جديد» goes) — the card is drawn again by this
+    @State private var seenTick = 0
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHead(title: tr("المجموعات"))
@@ -430,7 +432,11 @@ struct CollectionsRow: View {
                         let l = repo.collectionTracks(col.id)
                         let who = showReciter ? (repo.reciter(col.reciterId).map { nm(noSheikh($0.name)) } ?? col.desc) : col.desc
                         let sub = [who, tr("{0} تلاوة", l.count.ar)].filter { !$0.isEmpty }.joined(separator: " · ")
-                        Button { ui.path.append(.collection(col.id)) } label: {
+                        Button {
+                            if let m = l.map(\.stamp.timeIntervalSince1970).max() { UserDefaults.standard.set(max(m, UserDefaults.standard.double(forKey: "colSeen_\(col.id)")), forKey: "colSeen_\(col.id)") }
+                            seenTick += 1
+                            ui.path.append(.collection(col.id))
+                        } label: {
                             ZStack(alignment: .topTrailing) {
                                 VStack(alignment: .leading, spacing: 0) {
                                     // the cover from the dashboard, in place of the icon
@@ -441,7 +447,9 @@ struct CollectionsRow: View {
                                         Text(sub).font(F.plex(12.5)).foregroundStyle(c.muted).lineLimit(1)
                                     }.frame(width: 144, alignment: .leading).padding(14)
                                 }
-                                if l.contains(where: isNewTrack) { Text(tr("جديد")).font(F.plex(11, .bold)).foregroundStyle(c.onGold).padding(.horizontal, 8).padding(.vertical, 1).background(Capsule().fill(c.goldBrush)).padding(10) }
+                                // «جديد»: a recitation added lately that this phone has not seen in the collection yet — gone once it is
+                                // opened, back with the next one (7 Dec: «صلوات الحرمين» gets new prayers every day, so it never went away)
+                                if seenTick >= 0 && l.contains(where: { isNewTrack($0) && $0.stamp.timeIntervalSince1970 > UserDefaults.standard.double(forKey: "colSeen_\(col.id)") }) { Text(tr("جديد")).font(F.plex(11, .bold)).foregroundStyle(c.onGold).padding(.horizontal, 8).padding(.vertical, 1).background(Capsule().fill(c.goldBrush)).padding(10) }
                             }
                             .clipShape(RoundedRectangle(cornerRadius: 18)).background(RoundedRectangle(cornerRadius: 18).fill(col.featured ? c.surface2 : c.surface))
                             .overlay(RoundedRectangle(cornerRadius: 18).stroke(col.featured ? c.gold : c.lineSoft, lineWidth: col.featured ? 1.5 : 1))
@@ -468,6 +476,8 @@ struct CollectionView: View {
             let all = repo.collectionTracks(id)
             let r = repo.reciter(col.reciterId)
             let _ = savedTick
+            // opened: what is in it now is seen («جديد» on its card goes)
+            let _ = { if let m = all.map(\.stamp.timeIntervalSince1970).max(), m > UserDefaults.standard.double(forKey: "colSeen_\(id)") { UserDefaults.standard.set(m, forKey: "colSeen_\(id)") } }()
             let saved = Set(all.filter { OfflineFiles.local($0.id) != nil }.map(\.id))
             let prayer = all.contains { $0.tags.contains("في الصلاة") }
             let base = f == "prayer" ? all.filter { $0.tags.contains("في الصلاة") } : f == "saved" ? all.filter { saved.contains($0.id) } : all
