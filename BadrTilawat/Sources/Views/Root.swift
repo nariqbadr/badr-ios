@@ -217,6 +217,7 @@ struct RootView: View {
         case "mosques": if mosquesOn { ui.path = [.mosques] }
         case "friday": ui.adhkarTab = "friday"; ui.go(.adhkar)
         case "fadail": ui.path = [.fadail]
+        case "studio": ui.path = [.widgets, .widgetStudio]
         case "liveMd": ui.path = [.liveAt("md")]
         case "lang": ui.sheet = .lang
         // the place found as each start finds it (the tests' cities: loc.txt), then the prayer page
@@ -273,6 +274,7 @@ struct RootView: View {
         case .imams: return tr("جدول أئمة الحرمين")
         case .imamAlerts: return tr("تنبيهات الأئمة")
         case .fadail: return tr("فضائل يوم الجمعة")
+        case .widgetStudio: return tr("الويدجت الخاص")
         case .liveAt: return tr("البث المباشر")
         case .cm(let a): return a == "notifications" ? tr("الإشعارات") : a.hasPrefix("search") ? tr("استكشف") : a == "bookmarks" ? tr("المحفوظات") : a.hasPrefix("tag:") ? "\u{2068}#\(a.dropFirst(4))\u{2069}" : tr("المجتمع")
         default: return ["recitations": tr("التلاوات"), "quran": tr("القرآن الكريم"), "adhkar": tr("الأذكار"), "library": tr("مكتبتي"), "prayer": tr("مواقيت الصلاة"), "live": tr("مباشر"), "fiqh": Lessons.title, "about": tr("عن الشيخ"), "timeline": tr("الخط الزمني"), "community": tr("المجتمع"), "home": tr("الرئيسية")][r.tabKey ?? ""] ?? ""
@@ -344,6 +346,7 @@ struct RootView: View {
         case .imams(let m): ImamsView(start: m)
         case .imamAlerts: ImamAlertsView()
         case .fadail: FadailView()
+        case .widgetStudio: WidgetStudioView()
         case .liveAt(let m): HaramLiveView(start: m)
         case .readIndex: ReadIndexView()
         case .read(let a, let b): ReadView(a: a, b: b).id(a + "/" + b)

@@ -155,6 +155,7 @@ struct HijriView: View {
         let day1 = Calendar.current.date(byAdding: .day, value: -(d - 1), to: e.date) ?? e.date
         let first = Calendar(identifier: .gregorian).component(.weekday, from: day1) - 1   // 0 = Sunday
         let last = Calendar.current.date(byAdding: .day, value: len - 1, to: day1) ?? e.date
+        let prevLen = cal.range(of: .day, in: .month, for: day1.addingTimeInterval(-86400))?.count ?? 30
         let gf: DateFormatter = { let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = WL.locale; f.dateFormat = "d MMM"; return f }()
         let note: String = {
             if d < 13 { return T("الأيام البيض بعد {0}", Hj.daysText(13 - d)) }
@@ -190,7 +191,9 @@ struct HijriView: View {
                 }
             } else {
                 let col0 = (first + d - 1) % 7
-                HStack(spacing: 0) { ForEach(0..<7, id: \.self) { c in let n = d - col0 + c; if (1...len).contains(n) { cell(n, c, 15) } else { Color.clear.frame(maxWidth: .infinity) } } }
+                HStack(spacing: 0) { ForEach(0..<7, id: \.self) { c in let n = d - col0 + c
+                    if (1...len).contains(n) { cell(n, c, 15) }
+                    else { Text(String(n < 1 ? n + prevLen : n - len)).font(plex(15, .semibold)).foregroundStyle(p.muted.opacity(0.55)).frame(maxWidth: .infinity, maxHeight: .infinity) } } }
                     .frame(maxHeight: .infinity)
             }
             Rectangle().fill(p.gold.opacity(0.25)).frame(height: 0.5)
@@ -246,7 +249,7 @@ private struct ImamCol: View {
                 ZStack {
                     Circle().fill(p.gold).frame(width: small ? 54 : 50, height: small ? 54 : 50)
                     if let img { Image(uiImage: img).resizable().scaledToFill().frame(width: small ? 51 : 47, height: small ? 51 : 47, alignment: .top).clipShape(Circle()) }
-                    else { Circle().fill(p.surface).frame(width: small ? 51 : 47, height: small ? 51 : 47); Text(String(s.imam.split(separator: " ").last?.prefix(1) ?? "")).font(amiriB(22)).foregroundStyle(p.gold) }
+                    else { Circle().fill(p.surface).frame(width: small ? 51 : 47, height: small ? 51 : 47); Text(WInitial.of(s.imam)).font(amiriB(22)).foregroundStyle(p.gold) }
                 }.padding(.vertical, 2)
                 if !s.nick.isEmpty {
                     Text(s.nick).font(amiriB(15)).foregroundStyle(p.gold).lineLimit(1).minimumScaleFactor(0.7)
@@ -366,5 +369,14 @@ struct HPWidget: Widget {
 }
 
 struct NewWidgets: WidgetBundle {
-    var body: some Widget { TimesWidget(); HijriWidget(); ImamWidget(); HPWidget() }
+    var body: some Widget { DesignWidget(); TimesWidget(); HijriWidget(); ImamWidget(); HPWidget() }
+}
+
+/// the letter in the imam's circle when there's no photo: the family name's first letter, without «ال» (an alef alone reads as «١»)
+enum WInitial {
+    static func of(_ name: String) -> String {
+        var w = String(name.split(separator: " ").last ?? "")
+        if w.hasPrefix("ال") && w.count > 2 { w = String(w.dropFirst(2)) }
+        return String(w.prefix(1))
+    }
 }

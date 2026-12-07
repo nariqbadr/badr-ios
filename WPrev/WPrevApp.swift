@@ -121,6 +121,13 @@ struct Shots: View {
                 save("N-\(tk)-dhikr-medium", Frame(w: 364, h: 170, bg: pp.bg, radius: 22, v: DhikrWidgetView(e: DhikrEntry(date: now, label: T("أذكار الصباح"), text: "سبحان الله وبحمده، سبحان الله العظيم", count: 100, pal: pp), forced: .systemMedium)))
             }
         }
+        // «الويدجت الخاص»: every ready design in its three sizes, and two of one's own (a plain colour, a ready photo with other choices)
+        do {
+            let data = WDData.load(now, t: { T($0) })
+            let own = [WDesign(id: "u1", name: "حبر", bg: "ink", show: "times", accent: "D9B26A", dim: 0.85, frame: true, font: "plex", ink: "101A2A", mine: true),
+                       WDesign(id: "u2", name: "ليل", bg: "clockn", show: "ayah", accent: "FFFFFF", dim: 1, frame: false, font: "amiri", mine: true)]
+            for x in WDStore.ready + own { for sz in WDSize.allCases { save("C-\(x.id)-\(sz.rawValue)", WDPreview(x: x, size: sz, data: data)) } }
+        }
         try? "ok".write(to: dir.appendingPathComponent("done.txt"), atomically: true, encoding: .utf8)
     }
 }

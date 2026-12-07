@@ -568,9 +568,28 @@ struct NoticesSheet: View {
 /// «الويدجت على الشاشة الرئيسية»: what each widget shows and how to add it.
 struct WidgetsHelpView: View {
     @Environment(\.pal) private var c
+    private var ui: UIState { UIState.shared! }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                // «الويدجت الخاص»: the ready designs on real photographs and one's own
+                Button { ui.path.append(.widgetStudio) } label: {
+                    ZStack(alignment: .bottomLeading) {
+                        WDPreview(x: WDStore.ready[0], size: .medium, data: WDData.sample(t: { tr($0) }), scale: 1).allowsHitTesting(false)
+                            .frame(maxWidth: .infinity).frame(height: 158).clipped()
+                        LinearGradient(colors: [.black.opacity(0.85), .clear], startPoint: .bottom, endPoint: .top).frame(height: 90)
+                        HStack {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(tr("الويدجت الخاص")).font(F.amiri(22)).foregroundStyle(.white)
+                                Text(tr("تصاميم على صور حقيقية للحرمين، أو صمّم ويدجتك بنفسك")).font(F.plex(12)).foregroundStyle(.white.opacity(0.85))
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.forward").foregroundStyle(.white)
+                        }.padding(14)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(c.gold.opacity(0.5), lineWidth: 1))
+                }.buttonStyle(Press())
                 Text(tr("أضف ويدجت «بدر التلاوات» إلى الشاشة الرئيسية أو شاشة القفل لترى التاريخ الهجري ومواعيد الصلاة وآية اليوم دون فتح التطبيق. المس الأداة مطوّلًا ← «تعديل الأداة» لتغيير لونها وشكلها.")).font(F.plex(14)).foregroundStyle(c.muted)
                 ForEach([("calendar", tr("التاريخ ومواقيت الصلاة"), tr("التاريخ الهجري والمواقيت والعدّ التنازلي — صغير ومتوسط وكبير، وعلى شاشة القفل")),
                          ("calendar", tr("اليوم بالخط ومواقيت الصلاة"), tr("اسم اليوم بالخط مع التاريخ الهجري والمواقيت")), ("calendar", tr("إطار المصحف"), tr("التاريخ الهجري في إطار مزدوج مع المواقيت والعدّ التنازلي")),

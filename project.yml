@@ -16,6 +16,9 @@ targets:
       - path: BadrTilawat
       # the sky's rules, shared with the widgets (the card and the widgets choose the same picture)
       - path: BadrWidgets/SkyPick.swift
+      # «الويدجت الخاص»: the designs and their photos, drawn alike in the app's gallery and on the home screen
+      - path: BadrWidgets/Design.swift
+      - path: BadrWidgets/Photos
     dependencies:
       - package: Adhan
       - target: BadrWidgets
@@ -25,7 +28,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: BadrTilawat/BadrTilawat.entitlements
         PRODUCT_BUNDLE_IDENTIFIER: com.bawazirquran.app
         PRODUCT_NAME: BadrTilawat
-        MARKETING_VERSION: "2.10.245"
+        MARKETING_VERSION: "2.10.246"
         CURRENT_PROJECT_VERSION: "232"
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"
@@ -79,7 +82,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.bawazirquran.app.widgets
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         PRODUCT_NAME: BadrWidgets
-        MARKETING_VERSION: "2.10.245"
+        MARKETING_VERSION: "2.10.246"
         CURRENT_PROJECT_VERSION: "232"
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"
