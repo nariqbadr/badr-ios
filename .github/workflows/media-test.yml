@@ -1,0 +1,15 @@
+name: media-test
+on: { workflow_dispatch: {} }
+permissions: { contents: write }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          ffmpeg -v error -y -f lavfi -i testsrc=duration=5:size=320x240:rate=25 -f lavfi -i sine=duration=5 -c:v libx264 -c:a aac -movflags +faststart t.mp4 || sudo apt-get install -y ffmpeg >/dev/null && ffmpeg -v error -y -f lavfi -i testsrc=duration=5:size=320x240:rate=25 -f lavfi -i sine=duration=5 -c:v libx264 -c:a aac -movflags +faststart t.mp4
+          gh release view media-test -R $GITHUB_REPOSITORY >/dev/null 2>&1 || gh release create media-test -R $GITHUB_REPOSITORY --prerelease -t "media test" -n "test"
+          gh release upload media-test t.mp4 -R $GITHUB_REPOSITORY --clobber
+          U="https://github.com/$GITHUB_REPOSITORY/releases/download/media-test/t.mp4"
+          echo "== HEAD"; curl -sIL "$U" | grep -iE "^HTTP|content-type|content-length|accept-ranges|content-disposition|location|access-control|cache-control"
+          echo "== RANGE"; curl -sL -o /dev/null -D - -H "Range: bytes=100-199" "$U" | grep -iE "^HTTP|content-range|content-length|content-type"
+        env: { GH_TOKEN: '${{ github.token }}' }
