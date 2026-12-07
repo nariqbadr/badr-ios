@@ -30,16 +30,23 @@ enum NoticeFeed {
         }
     }
 
+    // made once (a formatter is slow to make, and the bell asks on every screen)
+    private static let iso = ISO8601DateFormatter()
+    private static let isoF: ISO8601DateFormatter = { let i = ISO8601DateFormatter(); i.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return i }()
+    private static let plain: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC"); return f }()
     private static func date(_ s: String) -> Date? {
         if s.isEmpty { return nil }
-        let i = ISO8601DateFormatter(); if let x = i.date(from: s) { return x }
-        i.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; if let x = i.date(from: s) { return x }
-        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC")
-        for p in ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd"] { f.dateFormat = p; if let x = f.date(from: s) { return x } }
+        if let x = iso.date(from: s) ?? isoF.date(from: s) { return x }
+        for p in ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd"] { plain.dateFormat = p; if let x = plain.date(from: s) { return x } }
         return nil
     }
+    // the list worked out once for the same data and the same notifications
+    @MainActor private static var cache: (key: String, items: [Item])?
 
     @MainActor static func items(_ repo: Repo) -> [Item] {
+        let log = d.array(forKey: "pushLog") as? [[String: Any]] ?? []
+        let key = "\(ObjectIdentifier(repo).hashValue):\(repo.data?.recitations.count ?? -1):\(repo.data?.notices.count ?? -1):\(repo.data?.recitations.first?.id ?? ""):\(log.count):\((log.first?["id"] as? String) ?? ""):\(Int(Date().timeIntervalSince1970 / 600))"
+        if let c = cache, c.key == key { return c.items }
         var out: [Item] = []
         for n in repo.data?.notices ?? [] {
             out.append(Item(id: "n:" + n.id, icon: "bell", title: n.title, text: n.text, at: date(n.date) ?? .distantPast, link: n.link))
@@ -47,7 +54,8 @@ enum NoticeFeed {
         // what was added in the last two weeks
         let since = Date().addingTimeInterval(-14 * 86400)
         let added = (repo.data?.recitations ?? []).compactMap { t -> (Track, Date)? in
-            guard let at = date(t.publishAt.isEmpty ? t.createdAt : t.publishAt), at > since, at <= Date().addingTimeInterval(600) else { return nil }
+            let at = t.stamp
+            guard at > since, at <= Date().addingTimeInterval(600) else { return nil }
             return (t, at)
         }.sorted { $0.1 > $1.1 }.prefix(30)
         for (t, at) in added {
@@ -57,14 +65,16 @@ enum NoticeFeed {
         }
         // the notifications received: the imams («يتقدم الآن»), and what the list above does not have already
         let have = Set(out.map(\.track).filter { !$0.isEmpty })
-        for p in d.array(forKey: "pushLog") as? [[String: Any]] ?? [] {
+        for p in log {
             let tid = p["track"] as? String ?? ""
             if !tid.isEmpty && have.contains(tid) { continue }
             let open = p["open"] as? String ?? ""
             out.append(Item(id: "p:" + (p["id"] as? String ?? ""), icon: open.hasPrefix("live") ? "mosque" : "bell", title: p["title"] as? String ?? "", text: p["body"] as? String ?? "",
                             at: Date(timeIntervalSince1970: p["at"] as? Double ?? 0), track: tid, open: open))
         }
-        return out.sorted { $0.at > $1.at }
+        let res = out.sorted { $0.at > $1.at }
+        cache = (key, res)
+        return res
     }
 
     // MARK: read / not read
