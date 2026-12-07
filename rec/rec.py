@@ -79,7 +79,7 @@ def record(a):
 # ------------------------------------------------------------------ analysis
 AR_DIAC = re.compile('[ؐ-ًؚ-ٰٟۖ-ۭـ]')
 # a word of «سمع الله لمن حمده» / «ربنا ولك الحمد» as Whisper writes it (سميع، حميده، ربلك …)
-SAMI_W = re.compile(r'^(سمع|سميع|سمعا|لمن|ربلك|ولك|لك)$|حم[يى]?د')
+SAMI_W = re.compile(r'^(سمع|سميع|سمعا|لمن|ربلك|ولك|لك)$|حم[يى]?د[هة]$')  # 7 Dec: not «الحمد» (a Fatiha's first word glued to the silence before it was taken for the rising from ruku')
 
 def norm(s):
     s = AR_DIAC.sub('', s)

@@ -27,7 +27,7 @@ try:
         x = AR_DIAC.sub('', x)
         for p_, q_ in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ٱ', 'ا'), ('ى', 'ي'), ('ة', 'ه'), ('ؤ', 'و'), ('ئ', 'ي'), ('ء', '')): x = x.replace(p_, q_)
         return re.sub(r'[^ء-ي ]', ' ', x).split()
-    SAMI_W = re.compile(r'^(سمع|سميع|سمعا|لمن|ربلك|ولك|لك)$|حم[يى]?د')
+    SAMI_W = re.compile(r'^(سمع|سميع|سمعا|لمن|ربلك|ولك|لك)$|حم[يى]?د[هة]$')  # 7 Dec: not «الحمد» (a Fatiha's first word glued to the silence before it was taken for the rising from ruku')
     words = json.load(open(f'{OUT}/words.json')) if os.path.exists(f'{OUT}/words.json') else []
     # the recording's clock → the kept video's (voiced is on the video's clock)
     vw = [{'s': w['s'] - off, 'e': w['e'] - off, 'w': w['w']} for w in words]

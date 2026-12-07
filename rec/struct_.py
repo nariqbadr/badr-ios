@@ -17,7 +17,7 @@ def norm(s):
 
 FATIHA_LINES = ['الحمد لله رب العالمين', 'الرحمن الرحيم', 'مالك يوم الدين', 'اياك نعبد واياك نستعين', 'اهدنا الصراط المستقيم',
                 'صراط الذين انعمت عليهم', 'غير المغضوب عليهم ولا الضالين']
-SAMI = re.compile(r'^(سمع|سميع|سمعا|لمن|لمنحمده)$|^حم[يى]?د[هة]$')
+SAMI = re.compile(r'^(سمع|سميع|سمعا|لمن)$|حم[يى]?د[هة]$')
 
 def _fz():
     from rapidfuzz import fuzz
@@ -92,12 +92,23 @@ def fatiha_lines_in(segl, a, b):
     text = [' '.join(norm(s['t'])) for s in segl if a - 1 <= s['s'] < b]
     return sum(1 for f in FATIHA_LINES if any(w and fuzz.partial_ratio(f, w) >= 80 for w in text))
 
+def settled(words):
+    """[(time, word)] with a word glued to a silence after it (the next word > 8 s later) put just before the next one —
+    Whisper's «سمع» at 912 s for «سمع الله لمن حمده» said at 923 s (6 Dec)"""
+    ws = sorted(words, key=lambda w: w['s']); out = []
+    for i, w in enumerate(ws):
+        t = w['s']
+        if i + 1 < len(ws) and ws[i + 1]['s'] - w['e'] > 8: t = ws[i + 1]['s'] - 1.0
+        out.append((t, (norm(w['w']) or [''])[0]))
+    return out
+
 def guard(rep, segl, words):
     """[] when the cut is the prayer; otherwise what is wrong (it is then held back, not published)"""
     bad = []
     rk = rep.get('rakahs') or []; exp = rep.get('expected') or 2
     iq = rep.get('iqama_at_s'); dur = (rep.get('audio_min') or 0) * 60
     sal = salam(segl, (iq if iq is not None else (rk[0]['start'] if rk else 0)) + 60)
+    sw = settled(words)
     if iq is None and sal is None: bad.append('neither the iqama nor the salam heard')
     if iq is None and sal is not None and rk and sal - rk[0]['start'] > 1500: bad.append("the 1st rak'ah starts more than 25 min before the salam")
     if len(rk) != exp: bad.append(f'{len(rk)} rak\'ahs found, {exp} expected')
@@ -108,8 +119,10 @@ def guard(rep, segl, words):
         if not (45 <= r['end'] - r['start'] <= 1200): bad.append(f"rak'ah {n} is {r['end'] - r['start']:.0f} s long")
         fl = fatiha_lines_in(segl, r['start'], min(r['end'], r['start'] + 150))
         if fl < 3: bad.append(f"rak'ah {n}: only {fl} of the Fatiha's ayat heard at its start")
-        head = [(norm(w['w']) or [''])[0] for w in words if r['start'] - 0.2 <= w['s'] <= r['start'] + 12]
-        if any(SAMI.match(x) for x in head): bad.append(f"rak'ah {n} begins with «سمع الله لمن حمده» (the rising from ruku', not a rak'ah's start)")
+        head = [x for t, x in sw if r['start'] - 0.2 <= t <= r['start'] + 12]
+        if any(SAMI.search(x) for x in head): bad.append(f"rak'ah {n} begins with «سمع الله لمن حمده» (the rising from ruku', not a rak'ah's start)")
+        tail = [x for t, x in sw if r['end'] - 15 <= t <= r['end'] - 1.0]
+        if any(SAMI.search(x) for x in tail): bad.append(f"rak'ah {n} ends with «سمع الله لمن حمده» (the cut runs past the ruku')")
         if not r.get('surah'): bad.append(f"rak'ah {n}: no surah found")
         if k + 1 < len(rk):
             g = rk[k + 1]['start'] - r['end']
