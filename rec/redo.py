@@ -7,7 +7,9 @@ rep = json.load(open(f'{OUT}/report.json'))
 off = max(0.0, (rep.get('iqama_at_s') or 0) - 30)
 src = f'{OUT}/prayer-720-from-iqama.mp4'
 rk = rep.get('rakahs') or []
-# the ruku' takbir said in full — the imam's and the muballigh's after it (3 Dec): each end goes on over that sound
+# the ruku' takbir said in full — the imam's and the muballigh's after it (3 Dec): each end goes on over that sound, to
+# the silence of the ruku' (7 Dec: a 6 s cap cut the muballigh's long takbir in the middle; up to 10 s now — the ruku'
+# itself is silent for more than 2 s, so «سمع الله لمن حمده» after it is never reached)
 try:
     import sys, numpy as np
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -36,7 +38,7 @@ try:
         sm = sami_after(vw, b - 25, min(nx, b + 40), norm, SAMI_W) if vw else None
         te = takbir_end_before(voiced, sm) if sm is not None else None
         if te is not None and b - 20 < te < nx: e2 = te; how = 'to the silence before «سمع الله لمن حمده»'
-        else: e2 = max(b, echo_end(voiced, max(0, b - 1.0), min(b + 6.0, nx))); how = "over the muballigh's takbir"
+        else: e2 = max(b, echo_end(voiced, max(0, b - 1.0), min(b + 10.0, nx))); how = "over the muballigh's takbir"
         if abs(e2 - b) > 0.2: print(f"rak'ah {r['rakah']}: {b + off:.2f} → {e2 + off:.2f} ({how})"); r['end'] = round(e2 + off, 2)
 except Exception as e: print('the takbir not extended:', str(e)[:150])
 SUR = json.loads(subprocess.run(['curl', '-fsSL', 'https://api.alquran.cloud/v1/meta'], capture_output=True, check=True).stdout)['data']['surahs']['references']
