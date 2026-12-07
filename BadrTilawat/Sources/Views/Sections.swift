@@ -565,7 +565,8 @@ struct NoticesSheet: View {
     }
 }
 
-/// «الويدجت على الشاشة الرئيسية»: what each widget shows and how to add it.
+/// «الويدجت على الشاشة الرئيسية» (7 Dec): every widget as it is on the home screen — its name above it, no card around it,
+/// at its own size; a tap on it shows its next shape (its sizes; the designs of «الويدجت الخاص»).
 struct WidgetsHelpView: View {
     struct Item { let icon: String; let title: String; let sub: String; let pics: [String] }
     /// the order: the day and its prayers, the Two Holy Mosques, the Quran, remembrance, the rest
@@ -590,57 +591,65 @@ struct WidgetsHelpView: View {
     private var ui: UIState { UIState.shared! }
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                // «الويدجت الخاص»: the ready designs on real photographs and one's own
-                Button { ui.path.append(.widgetStudio) } label: {
-                    // the design itself, then its name under it (the name over the picture covered its times)
-                    VStack(alignment: .leading, spacing: 10) {
-                        WDPreview(x: WDStore.ready[0], size: .medium, data: WDData.sample(t: { tr($0) })).allowsHitTesting(false)
-                            .frame(maxWidth: .infinity)
-                        HStack {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(tr("الويدجت الخاص")).font(F.amiri(22)).foregroundStyle(c.text)
-                                Text(tr("تصاميم على صور حقيقية للحرمين، أو صمّم ويدجتك بنفسك")).font(F.plex(12.5)).foregroundStyle(c.muted)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.forward").foregroundStyle(c.gold)
-                        }
-                    }
-                    .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(c.surface))
-                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(c.gold.opacity(0.45), lineWidth: 1))
-                }.buttonStyle(Press())
-                Text(tr("أضف ويدجت «بدر التلاوات» إلى الشاشة الرئيسية أو شاشة القفل لترى التاريخ الهجري ومواعيد الصلاة وآية اليوم دون فتح التطبيق. المس الأداة مطوّلًا ← «تعديل الأداة» لتغيير لونها وشكلها.")).font(F.plex(14)).foregroundStyle(c.muted)
-                // every widget with real pictures of its sizes (drawn by the widgets' own views in the tests, «wpv-…»)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(tr("المس الصورة لتغيير الشكل · لإضافتها: المس الشاشة الرئيسية مطوّلًا ← + ← «بدر التلاوات»")).font(F.plex(13)).foregroundStyle(c.muted)
+                    .padding(.bottom, 14)
+                WidgetShow(title: tr("الويدجت الخاص"), sub: tr("تصاميم على صور حقيقية للحرمين، أو صمّم ويدجتك بنفسك"),
+                           shapes: WDStore.all.prefix(8).flatMap { d in [WShape.design(d, .medium), .design(d, .small), .design(d, .large)] }) {
+                    Button { ui.path.append(.widgetStudio) } label: {
+                        Label(tr("صمّم بنفسك"), systemImage: "slider.horizontal.3").font(F.plex(14, .semibold)).foregroundStyle(c.onGold)
+                            .padding(.horizontal, 18).padding(.vertical, 9).background(Capsule().fill(c.gold))
+                    }.buttonStyle(Press())
+                }
                 ForEach(WidgetsHelpView.items, id: \.title) { it in
-                    Panel(pad: 14, lattice: false) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack(spacing: 12) {
-                                SiteIcon(name: it.icon, size: 22, color: c.gold).frame(width: 40, height: 40).background(RoundedRectangle(cornerRadius: 13).fill(c.gold.opacity(0.13)))
-                                VStack(alignment: .leading, spacing: 1) { Text(tr(it.title)).font(F.plex(15, .semibold)).foregroundStyle(c.text); Text(tr(it.sub)).font(F.plex(12.5)).foregroundStyle(c.muted) }
-                            }
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(alignment: .bottom, spacing: 10) {
-                                    ForEach(it.pics, id: \.self) { n in
-                                        if let i = UIImage(named: "wpv-" + n) {
-                                            Image(uiImage: i).resizable().scaledToFit().frame(height: i.size.width > i.size.height * 1.5 ? 100 : i.size.width < 700 ? 120 : 170)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    Rectangle().fill(c.line).frame(height: 0.5).padding(.vertical, 18)
+                    WidgetShow(title: tr(it.title), sub: tr(it.sub), shapes: it.pics.map { WShape.pic($0) }) { EmptyView() }
                 }
-                Text(tr("طريقة الإضافة")).font(F.amiri(22)).foregroundStyle(c.text).padding(.top, 8)
-                ForEach(Array([tr("المس مكانًا فارغًا في الشاشة الرئيسية مطوّلًا حتى تهتز الأيقونات."), tr("اضغط «تعديل» أو علامة + في الأعلى."), tr("ابحث عن «بدر التلاوات» واختر الويدجت والحجم."), tr("اضغط «إضافة ويدجت» ثم «تم».")].enumerated()), id: \.offset) { k, s in
-                    HStack(alignment: .top, spacing: 10) { Text((k + 1).ar).font(F.plex(13, .bold)).foregroundStyle(c.onGold).frame(width: 24, height: 24).background(Circle().fill(c.gold)); Text(s).font(F.plex(14)).foregroundStyle(c.text) }
-                }
-                Text(tr("تأخذ الويدجت ألوان المظهر الذي تختاره في التطبيق.")).font(F.plex(12.5)).foregroundStyle(c.faint).padding(.top, 6)
+                Text(tr("تأخذ الويدجت ألوان المظهر الذي تختاره في التطبيق، ويمكنك تغيير لون كل ويدجت من «تعديل الأداة».")).font(F.plex(12.5)).foregroundStyle(c.faint).padding(.top, 22)
             }.padding(16)
         }
     }
 }
 
+enum WShape { case pic(String), design(WDesign, WDSize) }
+
+/// one widget: its name and what it shows, then the widget itself at its size (a tap: the next shape), dots for its shapes
+private struct WidgetShow<Extra: View>: View {
+    let title: String; let sub: String; let shapes: [WShape]
+    @ViewBuilder let extra: () -> Extra
+    @Environment(\.pal) private var c
+    @State private var at = 0
+    private let data = WDData.sample(t: { tr($0) })
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(F.plex(17, .semibold)).foregroundStyle(c.text)
+            Text(sub).font(F.plex(12.5)).foregroundStyle(c.muted).fixedSize(horizontal: false, vertical: true)
+            if !shapes.isEmpty {
+                shape(shapes[at % shapes.count])
+                    .frame(maxWidth: .infinity).padding(.top, 10)
+                    .contentShape(Rectangle())
+                    .onTapGesture { if shapes.count > 1 { withAnimation(.easeInOut(duration: 0.22)) { at = (at + 1) % shapes.count } } }
+                if shapes.count > 1 {
+                    HStack(spacing: 6) {
+                        if shapes.count <= 12 { ForEach(0..<shapes.count, id: \.self) { j in Circle().fill(j == at % shapes.count ? c.gold : c.line).frame(width: j == at % shapes.count ? 8 : 6, height: j == at % shapes.count ? 8 : 6) } }
+                        else { Text("\((at % shapes.count + 1).ar) / \(shapes.count.ar)").font(F.plex(12)).foregroundStyle(c.faint) }
+                    }.frame(maxWidth: .infinity).padding(.top, 8)
+                }
+            }
+            HStack { Spacer(); extra(); Spacer() }.padding(.top, 8)
+        }
+    }
+    @ViewBuilder private func shape(_ s: WShape) -> some View {
+        switch s {
+        case .design(let d, let size): WDPreview(x: d, size: size, data: data)
+        case .pic(let n):
+            if let i = UIImage(named: "wpv-" + n) {
+                // the pictures are drawn at 3× the widget's size in points
+                Image(uiImage: i).resizable().scaledToFit().frame(maxWidth: i.size.width / 3, maxHeight: i.size.height / 3)
+            }
+        }
+    }
+}
 
 /// «أيقونة التطبيق»: the colour of the app's icon on the home screen (alternate icons «AppIcon-<key>» in the asset catalog).
 struct AppIconPicker: View {
