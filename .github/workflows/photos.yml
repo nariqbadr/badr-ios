@@ -8,7 +8,10 @@ jobs:
       - run: |
           mkdir -p out && cd out
           for id in _p-bW-gh80U 4pPy57_zm6c vs9M2P9K328 _u5_ziByHD8 EORKjdmuewo OOfDylEcDs8 KvQ8sir6X-s 6ZjvZ6Us5hU RJjHsurofj8 4SkAcfGO0Zo Kio5Nipt7PQ iEAe4sbrlec kGuJD9G1Cfg yiTUI-1pp9c mtZ4yK9csCA 7EJFrFpW91s M2-oLL72F6c J0bPAf4zK5c; do
-            curl -sSL -A "Mozilla/5.0" -o "$id.jpg" "https://unsplash.com/photos/$id/download?force=true&w=1600" || echo "fail $id"
+            # the photo's own page names its picture (og:image); the picture asked for at 1600 px
+            u=$(curl -sSL -A "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15" "https://unsplash.com/photos/$id" | grep -oE 'https://images\.unsplash\.com/photo-[A-Za-z0-9_-]+' | head -1)
+            echo "$id -> $u"
+            [ -n "$u" ] && curl -sSL -o "$id.jpg" "$u?w=1600&q=85&fm=jpg" || echo "fail $id"
             file "$id.jpg" | grep -q JPEG || { echo "notjpeg $id"; rm -f "$id.jpg"; continue; }
             convert "$id.jpg" -resize 1600x1600\> -quality 85 "$id.jpg"
             convert "$id.jpg" -resize 400x400 -gravity south -background black -splice 0x24 -fill white -pointsize 16 -annotate +0+4 "$id" "t_$id.jpg"
