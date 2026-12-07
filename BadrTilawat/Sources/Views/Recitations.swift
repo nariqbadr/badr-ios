@@ -24,7 +24,9 @@ struct RecitationsView: View {
     /// «مرئي» in three: the Haram (mk), the Prophet's Mosque (md), the others ("") — kept on the phone
     @AppStorage("videoMosque") private var vmSaved = "mk"
     var body: some View {
-        let all = repo.data?.recitations ?? []
+        // 7 Dec: the prayers of the Two Holy Mosques (recorded: «hp-…») are in their own collection («صلوات الحرمين») and on
+        // the home page — not among the recitations (their count, «تشغيل الكل», «هذا الأسبوع»); the search at the top still finds them
+        let all = (repo.data?.recitations ?? []).filter { !$0.id.hasPrefix("hp-") }
         // «الكل · سمعي · مرئي» under the reciters, only when the chosen one (or all of them) has both
         let scope = rec.isEmpty ? all : all.filter { $0.reciterId == rec }
         let vids = scope.filter(\.isVideo).count
@@ -48,7 +50,7 @@ struct RecitationsView: View {
                 ReciterCircles(all: all, rec: rec) { rec = $0 }
                 if bothKinds { KindTabs(kind: kind, nAll: scope.count, nAudio: scope.count - vids, nVideo: vids) { self.kind = $0; RecKind.value = $0 }.padding(.horizontal, 16).padding(.vertical, 8) }
                 HStack {
-                    Text(kv ? "\(list.count.ar) \(list.count == 1 ? "تلاوة مرئية" : "تلاوات مرئية")" : tr("{0} تلاوة", list.count.ar) + (rec.isEmpty ? tr(" من {0} قارئ", (repo.data?.reciters.count ?? 0).ar) : tr(" للشيخ {0}", noSheikh(repo.reciter(rec)?.name ?? ""))))
+                    Text(kv ? "\(list.count.ar) \(list.count == 1 ? "تلاوة مرئية" : "تلاوات مرئية")" : tr("{0} تلاوة", list.count.ar) + (rec.isEmpty ? tr(" من {0} قارئ", Set(all.map { $0.reciterId }).count.ar) : tr(" للشيخ {0}", noSheikh(repo.reciter(rec)?.name ?? ""))))
                         .font(F.plex(12.5)).foregroundStyle(c.muted)
                     Spacer()
                     OptMenu(label: "", value: sort, opts: SORTS) { sort = $0 }
