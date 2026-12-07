@@ -8,7 +8,7 @@
   {
    "rakah": 1,
    "start": 1221.31,
-   "end": 1628.6,
+   "end": 1634.2,
    "start_by": "by hand (the takbir at 1221.56)",
    "end_by": "by hand (after «الميعاد»; the takbir followed by redo)",
    "len": 401.3,
@@ -21,7 +21,7 @@
   {
    "rakah": 2,
    "start": 1701.8,
-   "end": 1922.85,
+   "end": 1924.32,
    "start_by": "energy",
    "end_by": "words",
    "len": 215.0,
@@ -29,7 +29,7 @@
    "from": 21,
    "to": 23,
    "matched": 12,
-   "at_in_video": 407.29
+   "at_in_video": 412.89
   }
  ],
  "fatiha_at": [
@@ -42,7 +42,7 @@
  "iqama_after_adhan_min": 16.8,
  "video": {
   "file": "prayer.mp4",
-  "len": 628.3,
+  "len": 635.4,
   "from": "720p kept video"
  },
  "note": "7 Dec: first cut wrong (the 1st Fatiha «الحبد» missed; the Quran after the salam taken for a rak'ah) — cut again",
