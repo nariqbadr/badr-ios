@@ -100,7 +100,7 @@ jobs:
           if [ "$WS" = true ]; then
             for th in dark default; do for r in widgets studio; do
               SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_SET="theme=$th" SIMCTL_CHILD_BZ_ROUTE=$r T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
-              sleep 24; T 10 xcrun simctl io "$UDID" screenshot /tmp/w.png >/dev/null 2>&1 && sips -Z 1100 -s format jpeg -s formatOptions 75 /tmp/w.png --out "shots/WS-$th-$r.jpg" >/dev/null 2>&1 || echo "WS $th $r no shot" >> shots/runs.txt
+              sleep 70; T 10 xcrun simctl io "$UDID" screenshot /tmp/w.png >/dev/null 2>&1 && sips -Z 1100 -s format jpeg -s formatOptions 75 /tmp/w.png --out "shots/WS-$th-$r.jpg" >/dev/null 2>&1 || echo "WS $th $r no shot" >> shots/runs.txt
             done; done
             exit 0
           fi
