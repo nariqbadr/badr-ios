@@ -4,12 +4,24 @@ permissions: { contents: write }
 jobs:
   t:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - run: |
-          ffmpeg -v error -y -f lavfi -i testsrc=duration=5:size=320x240:rate=25 -f lavfi -i sine=duration=5 -c:v libx264 -c:a aac -movflags +faststart t.mp4 || sudo apt-get install -y ffmpeg >/dev/null && ffmpeg -v error -y -f lavfi -i testsrc=duration=5:size=320x240:rate=25 -f lavfi -i sine=duration=5 -c:v libx264 -c:a aac -movflags +faststart t.mp4
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          # a prayer kept on the site, put on a release, and both served side by side
+          V=$(curl -fsSL "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data" | python3 -c "
+          import json,sys; d=json.load(sys.stdin); d=d.get('data',d)
+          t=[r for r in d['recitations'] if r['id']=='hp-md-2026-12-07-isha'][0]
+          print(t['video']['q'][0]['url'])")
+          case "$V" in http*) ;; *) V="https://bawazirquran.com/$V";; esac
+          echo "site video: $V"
+          curl -fsSL -o prayer.mp4 "$V"; ls -la prayer.mp4
           gh release view media-test -R $GITHUB_REPOSITORY >/dev/null 2>&1 || gh release create media-test -R $GITHUB_REPOSITORY --prerelease -t "media test" -n "test"
-          gh release upload media-test t.mp4 -R $GITHUB_REPOSITORY --clobber
-          U="https://github.com/$GITHUB_REPOSITORY/releases/download/media-test/t.mp4"
-          echo "== HEAD"; curl -sIL "$U" | grep -iE "^HTTP|content-type|content-length|accept-ranges|content-disposition|location|access-control|cache-control"
-          echo "== RANGE"; curl -sL -o /dev/null -D - -H "Range: bytes=100-199" "$U" | grep -iE "^HTTP|content-range|content-length|content-type"
-        env: { GH_TOKEN: '${{ github.token }}' }
+          gh release upload media-test prayer.mp4 -R $GITHUB_REPOSITORY --clobber
+          U="https://github.com/$GITHUB_REPOSITORY/releases/download/media-test/prayer.mp4"
+          echo "== HEAD"; curl -sIL "$U" | grep -iE "^HTTP|content-type|content-length|accept-ranges|content-disposition|^location|access-control|cache-control"
+          echo "== RANGE"; curl -sL -o /dev/null -D - -H "Range: bytes=1000000-1999999" "$U" | grep -iE "^HTTP|content-range|content-length|content-type"
+          echo "== FIRST 2 MB (time to start)"
+          for u in "$V" "$U"; do curl -sL -o /dev/null -r 0-2097151 -w "%{time_total}s %{speed_download}B/s $u\n" "$u"; done
+          echo "== A SEEK (2 MB in the middle)"
+          for u in "$V" "$U"; do curl -sL -o /dev/null -r 20000000-22097151 -w "%{time_total}s %{http_code} $u\n" "$u"; done
