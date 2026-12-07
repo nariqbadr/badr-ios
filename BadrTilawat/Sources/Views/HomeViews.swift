@@ -485,7 +485,7 @@ struct AyahOfDay: View {
     /// the reciters, worked out once per ayah and data (not on every redraw while it plays)
     nonisolated(unsafe) private static var cache: (key: String, opts: [AyahPlayer.Option]) = ("", [])
     static func opts(_ p: AyahPlayer, _ repo: Repo, _ s: Int, _ a: Int) -> [AyahPlayer.Option] {
-        let k = "\(s):\(a)|\(repo.gen)"
+        let k = "\(s):\(a)|\(repo.gen)|\(L.code)"
         if cache.key != k { cache = (k, p.options(s, a)) }
         return cache.opts
     }
