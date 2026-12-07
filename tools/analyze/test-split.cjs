@@ -552,7 +552,10 @@ function analyzeAuto(emis, NL, T, frameMs, letterClass, quran, E, hint = 0, eHop
   }
   // 2) no surah ayah inside al-Fatiha (an ayah heard over «وَلَا الضَّالِّينَ» or its «آمين»), and none of another surah
   //    over the main surah's own time (a second reading of the same sound)
-  const inFat = t => fatiha.some(x => t > x.ayahs[0][1] - 500 && t < x.ayahs[x.ayahs.length - 1][2] - 400);
+  //    (inside = before the last word of «وَلَا الضَّالِّينَ» was heard: the end of al-Fatiha's last ayah can run on over
+  //    the surah's first ayah when no silence was found after it, and that first ayah is kept)
+  const inFat = t => fatiha.some(x => { const n = x.ayahs.length - 1, w = x.words[n] || [], lw = w.length ? w[w.length - 1][1] : x.ayahs[n][2] - 400;
+    return t > x.ayahs[0][1] - 500 && t < Math.min(lw + 500, x.ayahs[n][2] - 400); });
   const keepIdx = (ay, ok) => ay.map((a, i) => ok(a) ? i : -1).filter(i => i >= 0);
   if (fatiha.length) {
     const k = keepIdx(main.ayahs, a => !inFat(a[1]));
