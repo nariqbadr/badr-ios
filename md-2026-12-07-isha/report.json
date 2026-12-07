@@ -51,5 +51,8 @@
   "len": 321.3,
   "from": "720p kept video"
  },
- "note": "7 Dec: the 1st rak'ah's Fatiha not heard by Whisper (only one found) — the two rak'ahs set by hand from the sound"
+ "note": "7 Dec: the 1st rak'ah's Fatiha not heard by Whisper (only one found) — the two rak'ahs set by hand from the sound",
+ "guard": [
+  "rak'ah 1: only 0 of the Fatiha's ayat heard at its start"
+ ]
 }
