@@ -1,0 +1,20 @@
+name: photo-fetch
+on: { push: { branches: [photo-fetch] } }
+permissions: { contents: write }
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir -p out && cd out
+          for id in _p-bW-gh80U 4pPy57_zm6c vs9M2P9K328 _u5_ziByHD8 EORKjdmuewo OOfDylEcDs8 KvQ8sir6X-s 6ZjvZ6Us5hU RJjHsurofj8 4SkAcfGO0Zo Kio5Nipt7PQ iEAe4sbrlec kGuJD9G1Cfg yiTUI-1pp9c mtZ4yK9csCA 7EJFrFpW91s M2-oLL72F6c J0bPAf4zK5c; do
+            curl -sSL -A "Mozilla/5.0" -o "$id.jpg" "https://unsplash.com/photos/$id/download?force=true&w=1600" || echo "fail $id"
+            file "$id.jpg" | grep -q JPEG || { echo "notjpeg $id"; rm -f "$id.jpg"; continue; }
+            convert "$id.jpg" -resize 1600x1600\> -quality 85 "$id.jpg"
+            convert "$id.jpg" -resize 400x400 -gravity south -background black -splice 0x24 -fill white -pointsize 16 -annotate +0+4 "$id" "t_$id.jpg"
+          done
+          montage t_*.jpg -tile 4x -geometry +6+6 -background '#222' sheet.jpg; rm t_*.jpg; ls -la
+      - run: |
+          cd out && git init -q && git checkout -q -b photos-out && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm photos
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" photos-out
