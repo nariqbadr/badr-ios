@@ -18,6 +18,16 @@ def norm(s):
 FATIHA_LINES = ['الحمد لله رب العالمين', 'الرحمن الرحيم', 'مالك يوم الدين', 'اياك نعبد واياك نستعين', 'اهدنا الصراط المستقيم',
                 'صراط الذين انعمت عليهم', 'غير المغضوب عليهم ولا الضالين']
 SAMI = re.compile(r'^(سمع|سميع|سمعا|لمن)$|حم[يى]?د[هة]$')
+SAMI_CORE = re.compile(r'^(سمع|سميع|سمعا)$|حم[يى]?د[هة]$')
+
+
+def has_sami(xs):
+    """«سمع الله لمن حمده» among these words: «لمن» alone is not it (7 Dec, Madinah Maghrib: «إن ذلك لمن عزم الأمور»
+    at the end of rak'ah 1 held a right cut) — only beside «سمع» or «حمده»."""
+    for i, x in enumerate(xs):
+        if SAMI_CORE.search(x): return True
+        if x == 'لمن' and any(SAMI_CORE.search(y) for y in xs[max(0, i - 2):i + 3] if y != x): return True
+    return False
 
 def _fz():
     from rapidfuzz import fuzz
@@ -120,9 +130,9 @@ def guard(rep, segl, words):
         fl = fatiha_lines_in(segl, r['start'], min(r['end'], r['start'] + 150))
         if fl < 3: bad.append(f"rak'ah {n}: only {fl} of the Fatiha's ayat heard at its start")
         head = [x for t, x in sw if r['start'] - 0.2 <= t <= r['start'] + 12]
-        if any(SAMI.search(x) for x in head): bad.append(f"rak'ah {n} begins with «سمع الله لمن حمده» (the rising from ruku', not a rak'ah's start)")
+        if has_sami(head): bad.append(f"rak'ah {n} begins with «سمع الله لمن حمده» (the rising from ruku', not a rak'ah's start)")
         tail = [x for t, x in sw if r['end'] - 15 <= t <= r['end'] - 1.0]
-        if any(SAMI.search(x) for x in tail): bad.append(f"rak'ah {n} ends with «سمع الله لمن حمده» (the cut runs past the ruku')")
+        if has_sami(tail): bad.append(f"rak'ah {n} ends with «سمع الله لمن حمده» (the cut runs past the ruku')")
         if not r.get('surah'): bad.append(f"rak'ah {n}: no surah found")
         if k + 1 < len(rk):
             g = rk[k + 1]['start'] - r['end']
