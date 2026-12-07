@@ -8,7 +8,7 @@
   {
    "rakah": 1,
    "start": 722.94,
-   "end": 917.58,
+   "end": 923.58,
    "start_by": "whisper",
    "end_by": "words",
    "len": 194.6,
@@ -23,7 +23,7 @@
   {
    "rakah": 2,
    "start": 995.82,
-   "end": 1123.44,
+   "end": 1129.44,
    "start_by": "energy",
    "end_by": "words",
    "len": 127.6,
@@ -33,7 +33,7 @@
    "matched": 6,
    "head": "الله و أكمل",
    "tail": "أكبر",
-   "at_in_video": 194.64
+   "at_in_video": 200.64
   }
  ],
  "fatiha_at": [
@@ -46,6 +46,7 @@
  "iqama_after_adhan_min": 8.5,
  "video": {
   "file": "prayer.mp4",
-  "len": 322.3
+  "len": 334.3,
+  "from": "720p kept video"
  }
 }
