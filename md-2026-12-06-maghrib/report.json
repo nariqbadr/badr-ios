@@ -34,7 +34,7 @@
    "matched": 6,
    "head": "الله و أكمل",
    "tail": "أكبر",
-   "at_in_video": 201.01,
+   "at_in_video": 196.66,
    "extended": true
   }
  ],
@@ -48,7 +48,7 @@
  "iqama_after_adhan_min": 8.5,
  "video": {
   "file": "prayer.mp4",
-  "len": 334.6,
+  "len": 327.7,
   "from": "720p kept video"
  },
  "guard": "ok"
