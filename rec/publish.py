@@ -110,6 +110,14 @@ def main():
             if how == 'voice' and os.environ.get('VOICE_APPLY') != '1': log(f'imam: the voice says {ik2} — not applied yet'); how = 'schedule'
             else: ik = ik2
     except Exception as e: log('voice check skipped:', str(e)[:160])
+    # 7 Dec: a redo has no voiceprint of its own — the recording's decision (branch rec-log) stays (today's Fajr in Makkah,
+    # al-Dosari by his voice, came out of its redo without his name)
+    if how != 'manual' and not os.path.exists(f'{OUT}/voice_v.json') and os.path.exists(f'{OUT}/voice_prev.json'):
+        try:
+            pv = json.load(open(f'{OUT}/voice_prev.json'))
+            if pv.get('imam') and (pv.get('sure') or pv.get('how') in ('voice', 'schedule-voice', 'by hand')):
+                ik = pv['imam']; how = pv.get('how') or 'voice'; log(f'imam: from the recording\'s voice check -> {ik} ({how})')
+        except Exception as e: log('the recording\'s voice check not read:', str(e)[:120])
     dur = round(sum(r['end'] - max(0, r['start']) for r in rep['rakahs'])) if rep.get('rakahs') else 0
     # copies
     sh('ffmpeg', '-loglevel', 'error', '-y', '-i', f'{OUT}/prayer.mp4', '-vf', 'scale=-2:480', '-c:v', 'libx264', '-crf', '27', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', f'{OUT}/prayer-480.mp4')
