@@ -64,7 +64,7 @@ async function main() {
     try {
       log('«' + t.title + '»', t.again ? '(again)' : '');
       // the sound, 16 kHz mono
-      const ff = spawnSync('ffmpeg', ['-loglevel', 'error', '-i', t.audio, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', '-'], { maxBuffer: 1 << 31 });
+      const ff = spawnSync('ffmpeg', ['-loglevel', 'error', '-i', t.audio, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', '-'], { maxBuffer: 2 ** 30 });
       if (ff.status !== 0 || !ff.stdout.length) throw new Error('audio: ' + String(ff.stderr).slice(0, 200));
       const pcm = new Float32Array(ff.stdout.buffer, ff.stdout.byteOffset, ff.stdout.length >> 2);
       const duration = Math.round(pcm.length / 16);   // ms
