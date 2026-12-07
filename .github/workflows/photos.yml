@@ -7,16 +7,30 @@ jobs:
     steps:
       - run: |
           mkdir -p out && cd out
-          for id in _p-bW-gh80U 4pPy57_zm6c vs9M2P9K328 _u5_ziByHD8 EORKjdmuewo OOfDylEcDs8 KvQ8sir6X-s 6ZjvZ6Us5hU RJjHsurofj8 4SkAcfGO0Zo Kio5Nipt7PQ iEAe4sbrlec kGuJD9G1Cfg yiTUI-1pp9c mtZ4yK9csCA 7EJFrFpW91s M2-oLL72F6c J0bPAf4zK5c; do
-            # the photo's own page names its picture (og:image); the picture asked for at 1600 px
-            u=$(curl -sSL -A "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15" "https://unsplash.com/photos/$id" | grep -oE 'https://images\.unsplash\.com/photo-[A-Za-z0-9_-]+' | head -1)
-            echo "$id -> $u"
-            [ -n "$u" ] && curl -sSL -o "$id.jpg" "$u?w=1600&q=85&fm=jpg" || echo "fail $id"
-            file "$id.jpg" | grep -q JPEG || { echo "notjpeg $id"; rm -f "$id.jpg"; continue; }
-            convert "$id.jpg" -resize 1600x1600\> -quality 85 "$id.jpg"
-            convert "$id.jpg" -resize 400x400 -gravity south -background black -splice 0x24 -fill white -pointsize 16 -annotate +0+4 "$id" "t_$id.jpg"
-          done
-          montage t_*.jpg -tile 4x -geometry +6+6 -background '#222' sheet.jpg; rm t_*.jpg; ls -la
+          while read name pid; do
+            [ -z "$name" ] && continue
+            curl -sSL -A "Mozilla/5.0" -o "$name.jpg" "https://images.unsplash.com/$pid?w=1600&q=85&fm=jpg" || echo "fail $name"
+            file "$name.jpg" | grep -q JPEG || { echo "notjpeg $name"; head -c 300 "$name.jpg"; rm -f "$name.jpg"; continue; }
+            convert "$name.jpg" -resize 400x400 -gravity south -background black -splice 0x24 -fill white -pointsize 16 -annotate +0+4 "$name" "t_$name.jpg"
+          done <<'L'
+          clock1 photo-1738987196288-f8245e601c42
+          clock2 photo-1704104501099-62b45bc4a43d
+          clock3 photo-1639574321485-a13faed965c6
+          clock4 photo-1707386929234-4a3f2438bc77
+          kaaba1 photo-1566747675140-317e7484b10d
+          nabawi1 photo-1729931421786-7bbd6c7d78f6
+          nabawi2 photo-1589610294199-f45ba471c849
+          nabawi3 photo-1646424857576-2a66db82a65c
+          nabawi4 photo-1711576109103-79d79079dbd2
+          nabawi5 photo-1711261817080-8f064416206c
+          nabawi6 photo-1677835238946-20fc43ab0533
+          nabawi7 photo-1588086748224-9147bde7942a
+          columns1 photo-1704104501140-476216730933
+          lanterns1 photo-1758573795557-24dd2ad652de
+          arches1 photo-1724228701997-aa185aa366f8
+          minbar1 photo-1758573795565-f68bb75b2c0f
+          L
+          montage t_*.jpg -tile 4x -geometry +6+6 -background '#222' sheet.jpg; rm -f t_*.jpg; ls -la
       - run: |
           cd out && git init -q && git checkout -q -b photos-out && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm photos
