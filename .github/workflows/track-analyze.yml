@@ -8,7 +8,7 @@ on:
       test_audio: { description: 'a test: this audio URL heard, the result shown, nothing saved', required: false, default: '' }
       n: { description: 'how many recitations this run', required: false, default: '3' }
 concurrency: { group: track-analyze, cancel-in-progress: false }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   analyze:
     runs-on: ubuntu-latest
@@ -35,7 +35,8 @@ jobs:
           DUMP: ${{ inputs.test_audio != '' && '/tmp/dump' || '' }}
         run: node analyze.mjs
       - if: ${{ inputs.test_audio != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: dump
-          path: /tmp/dump*
+        working-directory: /tmp
+        run: |
+          mkdir -p /tmp/o && cp /tmp/dump* /tmp/o/ && cd /tmp/o && gzip -9 dump.emis && git init -q && git checkout -q -b analyze-dump && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "dump ${GITHUB_RUN_NUMBER}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" analyze-dump
