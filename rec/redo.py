@@ -34,12 +34,15 @@ try:
     # the recording's clock → the kept video's (voiced is on the video's clock)
     vw = [{'s': w['s'] - off, 'e': w['e'] - off, 'w': w['w']} for w in words]
     for k, r in enumerate(rk):
+        # 7 Dec: extended once only (each redo went on from the last end: 6 Dec Maghrib in Madinah reached «سمع»)
+        if r.get('extended'): continue
         b = r['end'] - off; nx = (rk[k + 1]['start'] - off) if k + 1 < len(rk) else b + 60
         sm = sami_after(vw, b - 25, min(nx, b + 40), norm, SAMI_W) if vw else None
         te = takbir_end_before(voiced, sm) if sm is not None else None
         if te is not None and b - 20 < te < nx: e2 = te; how = 'to the silence before «سمع الله لمن حمده»'
         else: e2 = max(b, echo_end(voiced, max(0, b - 1.0), min(b + 10.0, nx))); how = "over the muballigh's takbir"
         if abs(e2 - b) > 0.2: print(f"rak'ah {r['rakah']}: {b + off:.2f} → {e2 + off:.2f} ({how})"); r['end'] = round(e2 + off, 2)
+        r['extended'] = True
 except Exception as e: print('the takbir not extended:', str(e)[:150])
 SUR = json.loads(subprocess.run(['curl', '-fsSL', 'https://api.alquran.cloud/v1/meta'], capture_output=True, check=True).stdout)['data']['surahs']['references']
 ordn = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة']
