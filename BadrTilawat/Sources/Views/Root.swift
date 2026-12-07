@@ -132,6 +132,10 @@ struct RootView: View {
             case "player": if player.current != nil { ui.playerOpen = true } else { ui.go(.recitations) }
             case "play": if p.count >= 2, let t = repo.track(p[1].removingPercentEncoding ?? p[1]) { player.play(t); ui.playerOpen = true } else { ui.go(.recitations) }
             case "ayah": if p.count >= 3, let s = Int(p[1]), let a = Int(p[2]) { ui.tab = "quran"; ui.path = [.surah(s * 1000 + a)] }
+            // the widgets of the Two Holy Mosques (7 Dec): the live stream of a mosque, a prayer to watch, their row of prayers
+            case "live": ui.go(.liveAt(p.count >= 2 && p[1] == "md" ? "md" : "mk"))
+            case "watchid": if p.count >= 2 { ui.openWatch(p[1].removingPercentEncoding ?? p[1]) }
+            case "haram": RecKind.value = "video"; ui.go(.recitations)
             default: ui.go(.home)
             }
         }
@@ -158,7 +162,7 @@ struct RootView: View {
             let env = ProcessInfo.processInfo.environment
             if let l = env["BZ_LOGIN"], let p = env["BZ_PASS"], !l.isEmpty { try? await Community.shared.login(l, p) }
             #endif
-            await repo.refresh(); WidgetBridge.tracks(); if let t = repo.data?.site.defaultTheme { store.applyDefaultTheme(t) }
+            await repo.refresh(); WidgetBridge.tracks(); WidgetBridge.haram(); if let t = repo.data?.site.defaultTheme { store.applyDefaultTheme(t) }
             if RootView.shot != nil, let th = ProcessInfo.processInfo.environment["BZ_THEME"], !th.isEmpty { store.theme = th }
             if let r = RootView.shot { openShot(r) }
         }

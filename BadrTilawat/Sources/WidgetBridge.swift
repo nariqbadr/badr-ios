@@ -130,7 +130,7 @@ enum WidgetBridge {
         d?.set(L.code, forKey: "w_lang"); d?.set(t, forKey: "w_tr")
     }
     static func refreshAll() {
-        lang(); prayers(); theme(); now(); tracks(); wird()
+        lang(); prayers(); theme(); now(); tracks(); wird(); haram()
         Task.detached(priority: .utility) {
             MushafData.load()
             await MainActor.run { ayahs(); WidgetCenter.shared.reloadAllTimelines() }
@@ -182,6 +182,57 @@ enum WidgetBridge {
     static func tracks() {
         guard let d = Repo.shared.data else { return }
         put("w_tracks", d.recitations.filter { !$0.isVideo }.prefix(400).map { TrackOpt(id: $0.id, title: titleL($0), sub: nm(Repo.shared.reciter($0.reciterId)?.name)) })
+    }
+    // 7 Dec: «من يؤم الآن» and «أحدث صلوات الحرمين»
+    private struct HaramSlot: Codable { let m: String; let key: String; let name: String; let at: Double; let iq: Double; let end: Double; let imam: String; let nick: String; let id: String; let clock: String }
+    private struct HPItem: Codable { let id: String; let title: String; let sub: String }
+    private static var sentPics = Set<String>()
+    /// each mosque's prayers of today and tomorrow (Makkah's clock) with their imams and photos; the latest prayers of the
+    /// Two Holy Mosques with their pictures
+    static func haram() {
+        var out: [HaramSlot] = []
+        var faces: [(String, String)] = []
+        for m in ["mk", "md"] {
+            for off in 0...1 {
+                guard let day = Haram.ksaCal.date(byAdding: .day, value: off, to: Date()) else { continue }
+                let t = Haram.times(m, day), sl = Haram.slots(m, day), fri = Haram.ksaCal.component(.weekday, from: day) == 6
+                for p in Haram.prayerKeys {
+                    guard let at = t[p] else { continue }
+                    let jum = fri && p == "dhuhr", k = jum ? "jumuah" : p
+                    let iq = at.addingTimeInterval(TimeInterval((jum ? Haram.khutbahMin : Haram.iqamaMin(m, p)) * 60))
+                    let end = iq.addingTimeInterval(TimeInterval(Haram.prayMin(m, p) * 60))
+                    let who = Haram.person(sl?[k]?.imam ?? sl?[p]?.imam)
+                    if let who, !who.photo.isEmpty { faces.append((who.id, who.photo)) }
+                    out.append(HaramSlot(m: m, key: k, name: jum ? tr("الجمعة") : Haram.prayerName(p), at: at.timeIntervalSince1970, iq: iq.timeIntervalSince1970, end: end.timeIntervalSince1970,
+                                         imam: who?.name ?? "", nick: who?.nick ?? "", id: who?.id ?? "", clock: Haram.clock(at)))
+                }
+            }
+        }
+        put("w_haram", out)
+        d?.set(Haram.chosen, forKey: "w_liveMosque")
+        if let data = Repo.shared.data {
+            let l = data.recitations.filter { $0.isHaramPrayer && $0.isVideo }.sorted { $0.stamp > $1.stamp }
+            let head: (Track) -> String = { t in
+                var s = t.title.components(separatedBy: " | ").first ?? t.title
+                if s.hasPrefix("صلاة ") { s = String(s.dropFirst(5)) }
+                return s.trimmingCharacters(in: .whitespaces)
+            }
+            put("w_hp", l.prefix(4).map { HPItem(id: $0.id, title: head($0), sub: [nm(Repo.shared.reciter($0.reciterId)?.name), Fmt.ago($0.stamp)].filter { !$0.isEmpty }.joined(separator: " · ")) })
+            d?.set(l.count, forKey: "w_hpCount")
+            for (i, t) in l.prefix(4).enumerated() {
+                let key = "hp\(i)|" + t.cover
+                guard !sentPics.contains(key), let u = Repo.media(t.cover) else { continue }
+                sentPics.insert(key)
+                Task { if let im = await ImageCache.shared.load(u), let sm = im.preparingThumbnail(of: CGSize(width: 320, height: 180)), let j = sm.jpegData(compressionQuality: 0.75) { d?.set(j, forKey: "w_hpimg_\(i)"); WidgetCenter.shared.reloadTimelines(ofKind: "hpray") } }
+            }
+        }
+        for (id, ph) in Dictionary(faces, uniquingKeysWith: { a, _ in a }) {
+            let key = "imam|" + id + "|" + ph
+            guard !sentPics.contains(key), let u = Repo.media(ph) else { continue }
+            sentPics.insert(key)
+            Task { if let im = await ImageCache.shared.load(u), let sm = im.preparingThumbnail(of: CGSize(width: 150, height: 150 * im.size.height / max(1, im.size.width))), let j = sm.jpegData(compressionQuality: 0.8) { d?.set(j, forKey: "w_imam_" + id); WidgetCenter.shared.reloadTimelines(ofKind: "imam") } }
+        }
+        WidgetCenter.shared.reloadTimelines(ofKind: "imam"); WidgetCenter.shared.reloadTimelines(ofKind: "hpray")
     }
     private static var lastNow = ""
     private static var lastArt = ""

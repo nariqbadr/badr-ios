@@ -20,7 +20,7 @@ enum Haram {
         let k = UserDefaults.standard.string(forKey: "liveMosque") ?? "mk"
         return k == "md" && madinahOn ? "md" : "mk"
     }
-    static func choose(_ k: String) { UserDefaults.standard.set(k, forKey: "liveMosque") }
+    static func choose(_ k: String) { UserDefaults.standard.set(k, forKey: "liveMosque"); UserDefaults(suiteName: "group.com.bawazirquran.app")?.set(k, forKey: "w_liveMosque") }
 
     /// The stream: its title, its page, and what to embed (a video, or a channel's current live).
     struct Src { let title: String, url: String, embed: String, poster: String }
@@ -50,7 +50,7 @@ enum Haram {
     static func ymd(_ d: Date) -> String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = ksa; f.dateFormat = "yyyy-MM-dd"; return f.string(from: d) }
 
     // ------------------------------------------------------------------ the imams
-    struct Person: Identifiable { let id: String, mosque: String, name: String, full: String, title: String, photo: String; var nameAr: String }
+    struct Person: Identifiable { let id: String, mosque: String, name: String, full: String, title: String, photo: String; var nameAr: String; var nick: String = "" }
     /// The people, with their names in the app language (Arabic for Arabic, Urdu and Persian; the dashboard's English names for the rest).
     @MainActor static func people() -> [Person] {
         let latin = !["ar", "ur", "fa"].contains(L.code)
@@ -58,7 +58,7 @@ enum Haram {
             let n = p["name"].str, f = p["full"].str.isEmpty ? n : p["full"].str, ne = p["nameEn"].str, fe = p["fullEn"].str
             return Person(id: p["id"].str, mosque: p["mosque"].str == "md" ? "md" : "mk",
                           name: latin ? (ne.isEmpty ? Names.of(n) : ne) : n, full: latin ? (fe.isEmpty ? (ne.isEmpty ? Names.of(f) : ne) : fe) : f,
-                          title: tr(p["title"].str), photo: p["photo"].str, nameAr: n)
+                          title: tr(p["title"].str), photo: p["photo"].str, nameAr: n, nick: p["nick"].str)
         }
     }
     @MainActor static func person(_ id: String?) -> Person? { guard let id, !id.isEmpty else { return nil }; return people().first { $0.id == id } }

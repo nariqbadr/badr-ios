@@ -5,7 +5,7 @@ import SwiftUI
 @main
 struct BadrWidgets: WidgetBundle {
     var body: some Widget {
-        DayWidget(); DayCalligWidget(); DayFrameWidget(); PrayerWidget(); RamadanWidget()
+        DayWidget(); DayCalligWidget(); DayFrameWidget(); PrayerWidget(); RamadanWidget(); NewWidgets().body
         AyahWidget(); NowWidget(); DhikrWidget(); MoreWidgets().body
     }
 }

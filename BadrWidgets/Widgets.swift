@@ -63,7 +63,7 @@ struct WCard: ViewModifier {
     let p: WPal
     func body(content: Content) -> some View {
         if #available(iOS 17.0, *) {
-            content.containerBackground(for: .widget) { ZStack { p.bg; RadialGradient(colors: [p.gold.opacity(0.18), .clear], center: .topTrailing, startRadius: 0, endRadius: 260) } }
+            content.containerBackground(for: .widget) { WInk(p: p) }
         } else {
             content.padding().background(ZStack { p.bg; RadialGradient(colors: [p.gold.opacity(0.18), .clear], center: .topTrailing, startRadius: 0, endRadius: 260) })
         }
@@ -178,7 +178,7 @@ struct AyahWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "ayah", intent: ColorIntent.self, provider: AyahProvider()) { AyahWidgetView(e: $0) }
             .configurationDisplayName(T("آية اليوم")).description(T("آية تتغير كل يوم، والمس لتسمعها في التطبيق"))
-            .supportedFamilies([.systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
     }
 }
 
@@ -255,11 +255,16 @@ struct DhikrProvider: AppIntentTimelineProvider {
 }
 struct DhikrWidgetView: View {
     let e: DhikrEntry
+    var forced: WidgetFamily? = nil
+    @Environment(\.widgetFamily) private var famEnv
+    private var fam: WidgetFamily { forced ?? famEnv }
     var body: some View {
-        let p = e.pal
+        let p = e.pal, wide = fam != .systemSmall
         VStack(alignment: .leading, spacing: 6) {
             Text(e.label).font(plex(11, .semibold)).foregroundStyle(p.gold)
-            Text(e.text).font(.custom("Amiri-Bold", size: 16)).foregroundStyle(p.text).minimumScaleFactor(0.55).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).environment(\.layoutDirection, WL.dir)
+            // 7 Dec: as large as it fits, in the middle of the bigger sizes (it sat at the top)
+            Text(e.text).font(.custom("Amiri-Bold", size: fam == .systemLarge ? 26 : wide ? 21 : 16)).foregroundStyle(p.text).lineSpacing(wide ? 4 : 0).multilineTextAlignment(wide ? .center : .leading)
+                .minimumScaleFactor(0.5).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: wide ? .center : .topLeading).environment(\.layoutDirection, WL.dir)
             HStack {
                 Text(e.count == 1 ? T("مرة واحدة") : T("{0} مرات", e.count.ar)).font(plex(10.5)).foregroundStyle(p.muted)
                 Spacer()
@@ -275,7 +280,7 @@ struct DhikrWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "dhikr", intent: ColorIntent.self, provider: DhikrProvider()) { DhikrWidgetView(e: $0) }
             .configurationDisplayName(T("الأذكار")).description(T("أذكار الصباح والمساء والنوم حسب الوقت"))
-            .supportedFamilies([.systemSmall, .systemMedium])
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 

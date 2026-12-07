@@ -155,7 +155,7 @@ struct DayWidgetView: View {
 struct DayBg: ViewModifier {
     let p: WPal; let acc: Bool
     func body(content: Content) -> some View {
-        if acc { content.modifier(AccCard()) } else { content.containerBackground(for: .widget) { p.bg } }
+        if acc { content.modifier(AccCard()) } else { content.containerBackground(for: .widget) { WInk(p: p) } }
     }
 }
 
@@ -474,6 +474,7 @@ struct PrayerWidgetView: View {
                 } else { Image(systemName: "moon.stars") }
             case .accessoryInline:
                 if let n = d.next { Text(rtl("\(n.name) \(PDay.hm(n.at)) \(PDay.ampm(n.at))")) } else { Text(T("مواقيت الصلاة")) }
+            case .systemLarge: DayLarge(e: DayEntry(date: e.date, pal: e.pal))
             default: PrayerRow(at: e.date, p: p, hijri: true).overlay(alignment: .top) { WxCorner(at: e.date).offset(y: 2) }.shadow(color: .black.opacity(0.4), radius: 3)
             }
         }
@@ -486,7 +487,7 @@ struct PrayerWidgetView: View {
 struct PrayerBg: ViewModifier {
     let at: Date; let p: WPal; let sky: Bool; let acc: Bool
     func body(content: Content) -> some View {
-        if acc { content.modifier(AccCard()) } else if sky { content.modifier(SkyCard(at: at)) } else { content.containerBackground(for: .widget) { p.bg } }
+        if acc { content.modifier(AccCard()) } else if sky { content.modifier(SkyCard(at: at)) } else { content.containerBackground(for: .widget) { WInk(p: p) } }
     }
 }
 /// small: the next prayer in the middle, its countdown, and the iqama
@@ -509,7 +510,7 @@ struct PrayerWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "prayer", intent: ColorIntent.self, provider: PrayerProvider()) { PrayerWidgetView(e: $0) }
             .configurationDisplayName(T("الصلاة القادمة")).description(T("الصلاة القادمة والعدّ التنازلي — وعلى شاشة القفل"))
-            .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular, .accessoryInline])
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryCircular, .accessoryInline])
     }
 }
 
@@ -720,10 +721,29 @@ struct TasbihProvider: AppIntentTimelineProvider {
 }
 struct TasbihView: View {
     let e: TasbihEntry
+    var forced: WidgetFamily? = nil
+    @Environment(\.widgetFamily) private var famEnv
+    private var fam: WidgetFamily { forced ?? famEnv }
     var body: some View {
         let p = e.pal, (word, of) = Tasbih.seq[Tasbih.i], n = Tasbih.n
         ZStack(alignment: .topLeading) {
             Button(intent: TasbihTap()) {
+                if fam == .systemMedium {
+                    // 7 Dec: wide — the words and the round on one side, the count in its ring on the other
+                    HStack(spacing: 14) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(word).font(amiri(26)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(T("من {0} · اليوم {1}", of, Tasbih.total)).font(plex(11)).foregroundStyle(p.muted)
+                            Spacer(minLength: 0)
+                            Text(T("المس للتسبيح")).font(plex(10.5, .semibold)).foregroundStyle(p.gold)
+                        }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 22)
+                        ZStack {
+                            Circle().stroke(p.surface, lineWidth: 5)
+                            Circle().trim(from: 0, to: Double(n) / Double(of)).stroke(p.gold, style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
+                            Text("\(n)").font(plex(32, .bold)).foregroundStyle(p.text).contentTransition(.numericText())
+                        }.padding(4)
+                    }
+                } else {
                 VStack(spacing: 2) {
                     Text(word).font(amiri(19)).foregroundStyle(p.gold).lineLimit(1).minimumScaleFactor(0.7)
                     ZStack {
@@ -733,10 +753,11 @@ struct TasbihView: View {
                     }.padding(.horizontal, 22)
                     Text(T("من {0} · اليوم {1}", of, Tasbih.total)).font(plex(10.5)).foregroundStyle(p.muted)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }.buttonStyle(.plain)
             Button(intent: TasbihReset()) { Image(systemName: "arrow.counterclockwise").font(.system(size: 12, weight: .semibold)).foregroundStyle(p.muted).frame(width: 26, height: 26).background(Circle().fill(p.surface)) }.buttonStyle(.plain)
         }
-        .containerBackground(for: .widget) { p.bg }
+        .containerBackground(for: .widget) { WInk(p: p) }
         .environment(\.layoutDirection, WL.dir)
     }
 }
@@ -744,7 +765,7 @@ struct TasbihWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "tasbih", intent: ColorIntent.self, provider: TasbihProvider()) { TasbihView(e: $0) }
             .configurationDisplayName(T("عدّاد التسبيح")).description(T("المس الأداة لتسبّح: سبحان الله، الحمد لله، الله أكبر"))
-            .supportedFamilies([.systemSmall])
+            .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
 
@@ -801,7 +822,7 @@ struct IbadaView: View {
             }
             if fam == .systemLarge { Spacer(minLength: 0) }
         }
-        .containerBackground(for: .widget) { p.bg }
+        .containerBackground(for: .widget) { WInk(p: p) }
         .environment(\.layoutDirection, WL.dir)
     }
 }
@@ -835,7 +856,7 @@ struct WuduView: View {
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .buttonStyle(.plain)
-        .containerBackground(for: .widget) { p.bg }
+        .containerBackground(for: .widget) { WInk(p: p) }
         .environment(\.layoutDirection, WL.dir)
     }
 }
@@ -883,7 +904,7 @@ struct WirdView: View {
                 Spacer(minLength: 0)
             }
         }
-        .containerBackground(for: .widget) { p.bg }
+        .containerBackground(for: .widget) { WInk(p: p) }
         .environment(\.layoutDirection, WL.dir)
         .widgetURL(URL(string: "badr://wird"))
     }

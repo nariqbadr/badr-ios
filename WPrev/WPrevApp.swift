@@ -89,6 +89,38 @@ struct Shots: View {
             save("S-\(k)-small", sky(NextSmall(d: PDay(now), p: sp).overlay(alignment: .topTrailing) { WxCorner(at: now).offset(x: 4, y: -4) }.shadow(color: .black.opacity(0.4), radius: 3), 170, 170))
             save("S-\(k)-medium", sky(PrayerRow(at: now, p: sp, hijri: true).overlay(alignment: .top) { WxCorner(at: now).offset(y: 2) }.shadow(color: .black.opacity(0.4), radius: 3), 364, 170))
         }
+        // 7 Dec: the new widgets and the new sizes, in Arabic, in two themes (the app's «الويدجت» shows these pictures)
+        Shared.d.set("ar", forKey: "w_lang"); Shared.d.set([String: String](), forKey: "w_tr")
+        do {
+            let base = Calendar.current.startOfDay(for: now)
+            let times: [(String, String, Double)] = [("fajr", "الفجر", 4.9), ("sunrise", "الشروق", 6.4), ("dhuhr", "الظهر", 11.7), ("asr", "العصر", 14.75), ("maghrib", "المغرب", 17.1), ("isha", "العشاء", 18.4)]
+            var pr: [Shared.Prayer] = []
+            for dd in 0..<2 { for (k, n, h) in times { let t = base.addingTimeInterval(Double(dd) * 86400 + h * 3600).timeIntervalSince1970; pr.append(Shared.Prayer(key: k, name: n, at: t, iq: t + 1200)) } }
+            if let x = try? JSONEncoder().encode(pr) { Shared.d.set(x, forKey: "w_prayers") }
+            Shared.d.set("القاهرة، مصر", forKey: "w_place")
+            let at = now.addingTimeInterval(3600).timeIntervalSince1970
+            let hs = [HaramSlot(m: "mk", key: "maghrib", name: "المغرب", at: at, iq: at + 600, end: at + 1140, imam: "الشيخ د. الوليد الشمسان", nick: "شمس الحرم", id: "x1", clock: "٥:٤٢ م"),
+                      HaramSlot(m: "md", key: "maghrib", name: "المغرب", at: at + 600, iq: at + 1200, end: at + 1700, imam: "الشيخ عبدالله القرافي", nick: "", id: "x2", clock: "٥:٥٢ م")]
+            if let x = try? JSONEncoder().encode(hs) { Shared.d.set(x, forKey: "w_haram") }
+            let hp = [HPItem(id: "a", title: "الفجر من المسجد النبوي من سورة القصص", sub: "محمد برهجي · ٩ س"), HPItem(id: "b", title: "المغرب من المسجد الحرام من سورتي الطارق والفيل", sub: "عبدالرحمن السديس · ١٠ س"),
+                      HPItem(id: "c", title: "العشاء من المسجد الحرام", sub: "ماهر المعيقلي · ١ ي"), HPItem(id: "d", title: "العشاء من المسجد النبوي", sub: "عبدالله البعيجان · ١ ي")]
+            if let x = try? JSONEncoder().encode(hp) { Shared.d.set(x, forKey: "w_hp") }; Shared.d.set(17, forKey: "w_hpCount")
+            let pals = (Shared.read("w_pals", [Shared.PalOpt].self) ?? [])
+            for (tk, pp) in [("app", WPal.current)] + ["silver"].compactMap({ k in pals.first { $0.key == k }.map { _ in (k, WPal.of(k)) } }) {
+                save("N-\(tk)-times-small", Frame(w: 170, h: 170, bg: pp.bg, radius: 22, v: TimesView(forced: .systemSmall, e: TimesEntry(date: now, pal: pp))))
+                save("N-\(tk)-times-medium", Frame(w: 364, h: 170, bg: pp.bg, radius: 22, v: TimesView(forced: .systemMedium, e: TimesEntry(date: now, pal: pp))))
+                save("N-\(tk)-times-large", Frame(w: 364, h: 382, bg: pp.bg, radius: 22, v: TimesView(forced: .systemLarge, e: TimesEntry(date: now, pal: pp))))
+                save("N-\(tk)-hijri-medium", Frame(w: 364, h: 170, bg: pp.bg, radius: 22, v: HijriView(forced: .systemMedium, e: HijriEntry(date: now, pal: pp))))
+                save("N-\(tk)-hijri-large", Frame(w: 364, h: 382, bg: pp.bg, radius: 22, v: HijriView(forced: .systemLarge, e: HijriEntry(date: now, pal: pp))))
+                save("N-\(tk)-imam-small", Frame(w: 170, h: 170, bg: pp.bg, radius: 22, v: ImamView(forced: .systemSmall, e: ImamEntry(date: now, pal: pp))))
+                save("N-\(tk)-imam-medium", Frame(w: 364, h: 170, bg: pp.bg, radius: 22, v: ImamView(forced: .systemMedium, e: ImamEntry(date: now, pal: pp))))
+                save("N-\(tk)-hp-medium", Frame(w: 364, h: 170, bg: pp.bg, radius: 22, v: HPView(forced: .systemMedium, e: HPEntry(date: now, pal: pp))))
+                save("N-\(tk)-hp-large", Frame(w: 364, h: 382, bg: pp.bg, radius: 22, v: HPView(forced: .systemLarge, e: HPEntry(date: now, pal: pp))))
+                save("N-\(tk)-tasbih-medium", Frame(w: 364, h: 170, bg: pp.bg, radius: 22, v: TasbihView(e: TasbihEntry(date: now, pal: pp), forced: .systemMedium)))
+                save("N-\(tk)-dhikr-large", Frame(w: 364, h: 382, bg: pp.bg, radius: 22, v: DhikrWidgetView(e: DhikrEntry(date: now, label: T("أذكار الصباح"), text: "أصبحنا وأصبح الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير", count: 1, pal: pp), forced: .systemLarge)))
+                save("N-\(tk)-dhikr-medium", Frame(w: 364, h: 170, bg: pp.bg, radius: 22, v: DhikrWidgetView(e: DhikrEntry(date: now, label: T("أذكار الصباح"), text: "سبحان الله وبحمده، سبحان الله العظيم", count: 100, pal: pp), forced: .systemMedium)))
+            }
+        }
         try? "ok".write(to: dir.appendingPathComponent("done.txt"), atomically: true, encoding: .utf8)
     }
 }
