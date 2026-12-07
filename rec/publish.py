@@ -180,8 +180,11 @@ def main():
                     except Exception as e: log('YouTube delete failed:', str(e)[:200])
             except Exception as e: log('YouTube failed:', str(e)[:300])
     else: log('YouTube: no YT_* secrets — skipped')
-    if not (media.get('video_url') or media.get('youtube_id')) and os.environ.get('PUBLISH_AUDIO_ONLY') != '1':
+    # 7 Dec (Makkah Isha): archive.org refused and YouTube's day quota was used — the video is kept on the site itself
+    # (below), so the prayer is published all the same; YouTube can be added later (haram-redo «again»)
+    if not (media.get('video_url') or media.get('youtube_id')) and os.environ.get('PUBLISH_AUDIO_ONLY') != '1' and os.environ.get('SITE_VIDEO', '1') != '1':
         log('nothing stored (no archive.org / YouTube) — not published on the site'); return 0
+    if not (media.get('video_url') or media.get('youtube_id')): log('no archive.org / YouTube: the video kept on the site only')
     # the site
     body = {'mosque': MOSQUE, 'prayer': PRAYER, 'date': DATE, 'hijri': hj, 'imam_key': ik, 'imam_by': how, 'duration': dur,
             'rakahs': [{'n': r['rakah'], 'surah': r.get('surah') or 0, 'from': r.get('from') or 0, 'to': r.get('to') or 0, 'at': r.get('at_in_video', 0)} for r in rep['rakahs']], **media}
