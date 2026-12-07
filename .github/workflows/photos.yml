@@ -10,7 +10,7 @@ jobs:
           mkdir -p out && cd out
           while read name pid; do
             [ -z "$name" ] && continue
-            curl -sSL -A "Mozilla/5.0" -o "$name.jpg" "https://images.unsplash.com/$pid?w=1600&q=85&fm=jpg" || echo "fail $name"
+            case "$pid" in http*) u="$pid";; *) u="https://images.unsplash.com/$pid?w=1600&q=85&fm=jpg";; esac; curl -sSL -A "Mozilla/5.0" -o "$name.jpg" "$u" || echo "fail $name"
             file "$name.jpg" | grep -q JPEG || { echo "notjpeg $name"; head -c 300 "$name.jpg"; rm -f "$name.jpg"; continue; }
             convert "$name.jpg" -resize 400x400 -gravity south -background black -splice 0x24 -fill white -pointsize 16 -annotate +0+4 "$name" "t_$name.jpg"
           done <<'L'
@@ -30,6 +30,9 @@ jobs:
           lanterns1 photo-1758573795557-24dd2ad652de
           arches1 photo-1724228701997-aa185aa366f8
           minbar1 photo-1758573795565-f68bb75b2c0f
+          clockn1 photo-1778567090660-6becd8b28312
+          clockn2 https://images.pexels.com/photos/29660818/pexels-photo-29660818.jpeg?auto=compress&cs=srgb&w=1600
+          haramn1 photo-1780265861345-a787b955b505
           L
           montage t_*.jpg -tile 4x -geometry +6+6 -background '#222' sheet.jpg; rm -f t_*.jpg; ls -la
       - run: |
