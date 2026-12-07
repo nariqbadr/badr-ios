@@ -112,6 +112,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     // show the adhan alert (with its sound) even while the app is open
     // the adhan while the app is open: the full-screen adhan plays the whole adhan instead of the 30 s sound
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        await MainActor.run { NoticeFeed.log(notification.request.content, at: notification.date, id: notification.request.identifier) }
         // the test from the settings: shown as it arrives, with the adhan's own sound (the settings sheet stays open)
         // 2.10.203: the iqama's and the reminders' sounds while the app is open are the system's own again (2.10.200 played
         // them in the app, and then nothing stopped them — not swiping the banner away, the volume keys or locking the phone)
@@ -124,6 +125,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
+        await MainActor.run { NoticeFeed.log(response.notification.request.content, at: response.notification.date, id: response.notification.request.identifier) }
         await MainActor.run {
             // a tap on the adhan notification: the whole adhan plays at once — the 30 s the notification sounded are not
             // the whole adhan (it opened the adhan screen only, and play had to be pressed)

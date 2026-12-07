@@ -537,34 +537,6 @@ struct NameSheet: View {
     }
 }
 
-struct NoticesSheet: View {
-    @EnvironmentObject var repo: Repo
-    /* UI actions only: reading it does not redraw this view on every tab or sheet change */ private var ui: UIState { UIState.shared! }
-    @Environment(\.pal) private var c
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        let list = (repo.data?.notices ?? []).sorted { $0.date > $1.date }
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                SheetHead(title: tr("التنبيهات"))
-                if list.isEmpty { Empty(text: tr("لا توجد تنبيهات جديدة."), icon: "bell") }
-                ForEach(list) { n in
-                    Panel(pad: 16, lattice: false) {
-                        Text(n.title).font(F.plex(16, .semibold)).foregroundStyle(c.text)
-                        if !n.text.isEmpty { Text(n.text).font(F.plex(14)).foregroundStyle(c.muted).padding(.top, 4) }
-                        if !n.link.isEmpty { Button { open(n.link) } label: { Text(tr("التفاصيل ‹")).font(F.plex(14, .semibold)).foregroundStyle(c.gold) }.padding(.top, 8) }
-                    }.padding(.horizontal, 18).padding(.vertical, 5)
-                }
-            }.padding(.bottom, 16)
-        }.background(c.bg2.ignoresSafeArea()).environment(\.layoutDirection, L.dir)
-    }
-    private func open(_ l: String) {
-        let u = l.hasPrefix("/") ? Repo.site.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + l : l
-        if u.hasPrefix(Repo.site), let r = Route.fromSite(u) { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if let t = r.tabKey { ui.go(Route.tab(t) ?? .home) } else { ui.path.append(r) } } }
-        else if let x = URL(string: u) { UIApplication.shared.open(x) }
-    }
-}
-
 /// «الويدجت على الشاشة الرئيسية» (7 Dec): every widget as it is on the home screen — its name above it, no card around it,
 /// at its own size; a tap on it shows its next shape (its sizes; the designs of «الويدجت الخاص»).
 struct WidgetsHelpView: View {

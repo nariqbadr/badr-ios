@@ -162,7 +162,7 @@ struct RootView: View {
             let env = ProcessInfo.processInfo.environment
             if let l = env["BZ_LOGIN"], let p = env["BZ_PASS"], !l.isEmpty { try? await Community.shared.login(l, p) }
             #endif
-            await repo.refresh(); WidgetBridge.tracks(); WidgetBridge.haram(); if let t = repo.data?.site.defaultTheme { store.applyDefaultTheme(t) }
+            await repo.refresh(); WidgetBridge.tracks(); WidgetBridge.haram(); NoticeFeed.collectDelivered(); if let t = repo.data?.site.defaultTheme { store.applyDefaultTheme(t) }
             if RootView.shot != nil, let th = ProcessInfo.processInfo.environment["BZ_THEME"], !th.isEmpty { store.theme = th }
             if let r = RootView.shot { openShot(r) }
         }
@@ -376,7 +376,7 @@ struct TopBar: View {
     @Environment(\.pal) private var c
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        let unseen = !(repo.data?.notices ?? []).isEmpty && Set((repo.data?.notices ?? []).map(\.id)) != Set(store.str("seenNotices").split(separator: ",").map(String.init))
+        let unseen = NoticeFeed.unread(repo) > 0
         HStack(spacing: 0) {
             if !tab {
                 Button { if ui.leaveGuard?() == true { return }; if !ui.path.isEmpty { ui.path.removeLast() } else { dismiss() } } label: { Ico(name: "arrow.right", size: 24.0).foregroundStyle(c.text).frame(width: 48, height: 48) }.accessibilityLabel(tr("رجوع"))
@@ -387,7 +387,7 @@ struct TopBar: View {
             else { Text(title).font(F.amiri(21)).foregroundStyle(c.text).lineLimit(1) }
             Spacer(minLength: 4)
             barButton("search", tr("بحث")) { ui.path.append(.search) }
-            barButton("bell", tr("التنبيهات")) { store.set("seenNotices", (repo.data?.notices ?? []).map(\.id).joined(separator: ",")); store.objectWillChange.send(); ui.sheet = .notices }
+            barButton("bell", tr("التنبيهات")) { ui.sheet = .notices }
                 .overlay(alignment: .topTrailing) { if unseen { Circle().fill(c.danger).frame(width: 8, height: 8).offset(x: -12, y: 12) } }
             barButton("palette", tr("المظهر")) { ui.sheet = .theme }
         }
