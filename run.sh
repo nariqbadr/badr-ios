@@ -5,7 +5,7 @@ adb root; sleep 3
 adb shell settings put secure immersive_mode_confirmations confirmed; sleep 20; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS; adb shell input keyevent KEYCODE_HOME; sleep 5
 adb install -r app.apk > shots/install.txt 2>&1
 timeout 40 adb shell am start -W -n $P/.MainActivity --ez shot true --es lang ar --es open home > /dev/null; sleep 55
-for th in dark; do WO="--es wonly custom,hijri,imam,dhikr,designs";
+for th in dark; do WO="--es wonly custom,times,hijri,imam,hpray,designs";
   timeout 15 adb shell am force-stop $P
   adb shell rm -f /sdcard/Android/data/$P/files/wshot_*.png
   timeout 40 adb shell am start -W -n $P/.MainActivity --ez shot true --es lang ar --es theme $th $WO --es open wshots > /dev/null; sleep 60
