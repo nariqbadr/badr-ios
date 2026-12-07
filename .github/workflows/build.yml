@@ -245,7 +245,7 @@ jobs:
             # full sweep: every screen, Arabic and English, three themes; the app must still be running after each
             L() { SIMCTL_CHILD_BZ_LANG=$1 SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_SET="theme=${3:-dark}" SIMCTL_CHILD_BZ_ROUTE=$2 T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "$1 $2 launch hung" >> shots/runs.txt; }
             alive() { a=$( (T 20 xcrun simctl spawn "$UDID" launchctl list || true) | grep -c UIKitApplication:com.bawazirquran.app || true); echo "$1 running=$a" >> shots/runs.txt; }
-            for r in home recitations quran prayer prayerSettings adhkar community library fiqh live liveMd about timeline mushaf search surah imams imamsMd reciter collection player drawer wird watch read friday fadail maker lang; do
+            for r in home recitations quran prayer prayerSettings adhkar community library fiqh live liveMd about timeline mushaf search surah imams imamsMd reciter collection player drawer wird watch read friday fadail maker lang widgets studio imamAlerts mosques; do
               L ar $r; shot "S-ar-$r" 14; alive "ar $r"
             done
             for r in home recitations quran prayer adhkar live drawer imams library; do L en $r; shot "S-en-$r" 14; alive "en $r"; done
