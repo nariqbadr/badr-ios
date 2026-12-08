@@ -141,29 +141,43 @@ struct PrayerSun: View {
 }
 private struct SunArc: View {
     let d: PDay; let p: WPal; let at: Date
+    private var sr: Shared.Prayer? { d.today.first { $0.key == "sunrise" } }
+    private var mg: Shared.Prayer? { d.today.first { $0.key == "maghrib" } }
+    private var t: Double? {
+        guard let sr, let mg else { return nil }
+        let v: Double = (at.timeIntervalSince1970 - sr.at) / max(1, mg.at - sr.at)
+        return (0...1).contains(v) ? v : nil
+    }
+    private static func bez(_ a: CGPoint, _ c: CGPoint, _ b: CGPoint, _ t: Double) -> CGPoint {
+        let u: CGFloat = 1 - t, tt = CGFloat(t)
+        let x: CGFloat = u * u * a.x + 2 * u * tt * c.x + tt * tt * b.x
+        let y: CGFloat = u * u * a.y + 2 * u * tt * c.y + tt * tt * b.y
+        return CGPoint(x: x, y: y)
+    }
     var body: some View {
-        let sr = d.today.first { $0.key == "sunrise" }, mg = d.today.first { $0.key == "maghrib" }
-        GeometryReader { g in
-            let w = g.size.width, h = g.size.height, base = h - 16
-            // right to left: sunrise on the right, sunset on the left
-            let p0 = CGPoint(x: w - 8, y: base), c = CGPoint(x: w / 2, y: -h * 0.55), p2 = CGPoint(x: 8, y: base)
-            let t: Double? = { guard let sr, let mg else { return nil }; let v = (at.timeIntervalSince1970 - sr.at) / max(1, mg.at - sr.at); return (0...1).contains(v) ? v : nil }()
-            ZStack {
-                Path { $0.move(to: CGPoint(x: 0, y: base)); $0.addLine(to: CGPoint(x: w, y: base)) }.stroke(p.text.opacity(0.12), lineWidth: 0.6)
-                Path { $0.move(to: p0); $0.addQuadCurve(to: p2, control: c) }.stroke(p.text.opacity(0.18), style: StrokeStyle(lineWidth: 1.5, dash: [3, 5]))
-                if let t {
-                    let q0 = CGPoint(x: p0.x + (c.x - p0.x) * t, y: p0.y + (c.y - p0.y) * t)
-                    let s = CGPoint(x: (1 - t) * (1 - t) * p0.x + 2 * (1 - t) * t * c.x + t * t * p2.x, y: (1 - t) * (1 - t) * p0.y + 2 * (1 - t) * t * c.y + t * t * p2.y)
-                    Path { $0.move(to: p0); $0.addQuadCurve(to: s, control: q0) }.stroke(p.gold, style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
-                    Circle().fill(RadialGradient(colors: [p.text.opacity(0.55), .clear], center: .center, startRadius: 0, endRadius: 18)).frame(width: 36, height: 36).position(s)
-                    Circle().fill(p.text).frame(width: 12, height: 12).position(s)
-                } else {
-                    Image(systemName: "moon.fill").font(.system(size: 20)).foregroundStyle(p.text).position(x: w / 2, y: h * 0.38)
-                }
-                if let sr { Text(rtl(T("الشروق") + " " + PDay.hm(sr.at))).font(plex(9.5)).foregroundStyle(p.muted).position(x: w - 34, y: h - 5) }
-                if let mg { Text(rtl(T("المغرب") + " " + PDay.hm(mg.at))).font(plex(9.5)).foregroundStyle(p.muted).position(x: 34, y: h - 5) }
+        GeometryReader { g in arc(g.size) }.environment(\.layoutDirection, .leftToRight)
+    }
+    @ViewBuilder private func arc(_ size: CGSize) -> some View {
+        let w: CGFloat = size.width, h: CGFloat = size.height, base: CGFloat = h - 16
+        // right to left: sunrise on the right, sunset on the left
+        let p0 = CGPoint(x: w - 8, y: base), c = CGPoint(x: w / 2, y: -h * 0.55), p2 = CGPoint(x: 8, y: base)
+        ZStack {
+            Path { $0.move(to: CGPoint(x: 0, y: base)); $0.addLine(to: CGPoint(x: w, y: base)) }.stroke(p.text.opacity(0.12), lineWidth: 0.6)
+            Path { $0.move(to: p0); $0.addQuadCurve(to: p2, control: c) }.stroke(p.text.opacity(0.18), style: StrokeStyle(lineWidth: 1.5, dash: [3, 5]))
+            if let t { sun(p0, c, p2, t) } else {
+                Image(systemName: "moon.fill").font(.system(size: 20)).foregroundStyle(p.text).position(x: w / 2, y: h * 0.38)
             }
-        }.environment(\.layoutDirection, .leftToRight)
+            if let sr { Text(rtl(T("الشروق") + " " + PDay.hm(sr.at))).font(plex(9.5)).foregroundStyle(p.muted).position(x: w - 34, y: h - 5) }
+            if let mg { Text(rtl(T("المغرب") + " " + PDay.hm(mg.at))).font(plex(9.5)).foregroundStyle(p.muted).position(x: 34, y: h - 5) }
+        }
+    }
+    @ViewBuilder private func sun(_ p0: CGPoint, _ c: CGPoint, _ p2: CGPoint, _ t: Double) -> some View {
+        // the part of the path walked so far: the same curve cut at t (its control point moves along p0→c)
+        let q0 = CGPoint(x: p0.x + (c.x - p0.x) * CGFloat(t), y: p0.y + (c.y - p0.y) * CGFloat(t))
+        let s = SunArc.bez(p0, c, p2, t)
+        Path { $0.move(to: p0); $0.addQuadCurve(to: s, control: q0) }.stroke(p.gold, style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+        Circle().fill(RadialGradient(colors: [p.text.opacity(0.55), .clear], center: .center, startRadius: 0, endRadius: 18)).frame(width: 36, height: 36).position(s)
+        Circle().fill(p.text).frame(width: 12, height: 12).position(s)
     }
 }
 
@@ -636,32 +650,3 @@ struct SizesWidgets: WidgetBundle {
     var body: some Widget { AsmaWidget(); FridayWidget(); LiveWidget() }
 }
 
-/// The 99 names, one a day: the name and a short meaning (as Android's Asma).
-enum AsmaData {
-    static let all: [(String, String)] = [
-        ("الرحمن", "ذو الرحمة الواسعة التي وسعت كل شيء"), ("الرحيم", "الذي يرحم عباده المؤمنين"), ("الملك", "المالك لكل شيء، المتصرف فيه"), ("القدوس", "المنزّه عن كل نقص وعيب"),
-        ("السلام", "السالم من كل عيب، ومنه السلام"), ("المؤمن", "المصدّق رسله، الذي يؤمّن عباده"), ("المهيمن", "الرقيب الحافظ لكل شيء"), ("العزيز", "الغالب الذي لا يُغلب"),
-        ("الجبار", "الذي يجبر الضعيف والكسير"), ("المتكبر", "المتعالي عن صفات الخلق"), ("الخالق", "الموجد للأشياء من العدم"), ("البارئ", "الذي خلق الخلق بريئًا من التفاوت"),
-        ("المصور", "الذي صوّر كل مخلوق على هيئته"), ("الغفار", "كثير المغفرة لذنوب عباده"), ("القهار", "الذي قهر كل شيء وذلّ له"), ("الوهاب", "كثير العطاء بلا عوض"),
-        ("الرزاق", "الذي يرزق الخلق جميعًا"), ("الفتاح", "الذي يفتح أبواب الرحمة والرزق"), ("العليم", "الذي أحاط علمه بكل شيء"), ("القابض", "الذي يقبض الأرزاق والأرواح بحكمته"),
-        ("الباسط", "الذي يبسط الرزق لمن يشاء"), ("الخافض", "الذي يخفض المتكبرين"), ("الرافع", "الذي يرفع أولياءه بالطاعة"), ("المعز", "الذي يهب العزة لمن يشاء"),
-        ("المذل", "الذي يذل من عصاه"), ("السميع", "الذي يسمع كل صوت وإن خفي"), ("البصير", "الذي يرى كل شيء وإن دقّ"), ("الحكم", "الحاكم بين عباده بالعدل"),
-        ("العدل", "الذي لا يظلم مثقال ذرة"), ("اللطيف", "العالم بدقائق الأمور، الرفيق بعباده"), ("الخبير", "العالم ببواطن الأشياء"), ("الحليم", "الذي لا يعاجل بالعقوبة"),
-        ("العظيم", "ذو العظمة والجلال"), ("الغفور", "الذي يستر الذنوب ويعفو عنها"), ("الشكور", "الذي يثيب على القليل بالكثير"), ("العلي", "العالي فوق خلقه"),
-        ("الكبير", "الذي كل شيء دونه"), ("الحفيظ", "الذي يحفظ عباده وأعمالهم"), ("المقيت", "الذي يوصل الأقوات إلى خلقه"), ("الحسيب", "الكافي عباده، المحاسب لهم"),
-        ("الجليل", "ذو الجلال والكمال"), ("الكريم", "كثير الخير والعطاء"), ("الرقيب", "المطّلع على كل شيء"), ("المجيب", "الذي يجيب دعاء من دعاه"),
-        ("الواسع", "الذي وسع كل شيء رحمة وعلمًا"), ("الحكيم", "الذي يضع الأشياء مواضعها"), ("الودود", "المحب لأوليائه، المحبوب لهم"), ("المجيد", "الواسع الكرم، العظيم الشأن"),
-        ("الباعث", "الذي يبعث الخلق يوم القيامة"), ("الشهيد", "الحاضر الذي لا يغيب عنه شيء"), ("الحق", "الثابت الذي لا شك فيه"), ("الوكيل", "الكفيل بأرزاق العباد ومصالحهم"),
-        ("القوي", "صاحب القدرة التامة"), ("المتين", "الشديد القوة"), ("الولي", "الناصر لعباده المؤمنين"), ("الحميد", "المحمود في ذاته وصفاته وأفعاله"),
-        ("المحصي", "الذي أحصى كل شيء عددًا"), ("المبدئ", "الذي بدأ الخلق"), ("المعيد", "الذي يعيد الخلق بعد الموت"), ("المحيي", "الذي يحيي الموتى"),
-        ("المميت", "الذي يميت الأحياء"), ("الحي", "الحي الذي لا يموت"), ("القيوم", "القائم بنفسه، المقيم لغيره"), ("الواجد", "الغني الذي لا يعوزه شيء"),
-        ("الماجد", "الكامل في الشرف والكرم"), ("الواحد", "المتفرد بالوحدانية"), ("الأحد", "الذي لا شريك له ولا نظير"), ("الصمد", "الذي يُقصد في الحوائج"),
-        ("القادر", "الذي لا يعجزه شيء"), ("المقتدر", "التام القدرة"), ("المقدم", "الذي يقدم من يشاء بحكمته"), ("المؤخر", "الذي يؤخر من يشاء بحكمته"),
-        ("الأول", "الذي ليس قبله شيء"), ("الآخر", "الذي ليس بعده شيء"), ("الظاهر", "الذي ليس فوقه شيء"), ("الباطن", "الذي ليس دونه شيء"),
-        ("الوالي", "المالك المتصرف في الأمور"), ("المتعالي", "المتنزه عن صفات المخلوقين"), ("البر", "المحسن إلى عباده"), ("التواب", "الذي يقبل توبة التائبين"),
-        ("المنتقم", "الذي ينتقم من المعاندين"), ("العفو", "الذي يمحو الذنوب"), ("الرؤوف", "شديد الرحمة بعباده"), ("مالك الملك", "الذي يملك الملك كله"),
-        ("ذو الجلال والإكرام", "المستحق للتعظيم والإكرام"), ("المقسط", "العادل في حكمه"), ("الجامع", "الذي يجمع الخلق ليوم لا ريب فيه"), ("الغني", "المستغني عن كل ما سواه"),
-        ("المغني", "الذي يغني من يشاء من عباده"), ("المانع", "الذي يمنع ما يشاء بحكمته"), ("الضار", "الذي يقدّر الضر بحكمته"), ("النافع", "الذي يوصل النفع إلى من يشاء"),
-        ("النور", "نور السماوات والأرض"), ("الهادي", "الذي يهدي القلوب إلى الحق"), ("البديع", "الخالق على غير مثال سابق"), ("الباقي", "الدائم الذي لا يفنى"),
-        ("الوارث", "الباقي بعد فناء الخلق"), ("الرشيد", "الذي يرشد الخلق إلى مصالحهم"), ("الصبور", "الذي لا يعاجل العصاة بالعقوبة")]
-}

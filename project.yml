@@ -18,6 +18,8 @@ targets:
       - path: BadrWidgets/SkyPick.swift
       # «الويدجت الخاص»: the designs and their photos, drawn alike in the app's gallery and on the home screen
       - path: BadrWidgets/Design.swift
+      # «اسم اليوم»: the 99 names and their meanings (the app translates the meanings for the widget)
+      - path: BadrWidgets/Asma.swift
       - path: BadrWidgets/Photos
     dependencies:
       - package: Adhan

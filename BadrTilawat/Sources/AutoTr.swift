@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 #if canImport(Translation)
 import Translation
 #endif
@@ -43,6 +44,8 @@ final class AutoTr: ObservableObject {
         if cache.count > 3000 { cache = out }
         UserDefaults.standard.set(cache, forKey: "autoTr_" + lang)
         rev += 1
+        // «اسم اليوم» shows the meanings translated here
+        if out.keys.contains(where: { k in AsmaData.all.contains { $0.1 == k } }) { WidgetBridge.lang(); WidgetCenter.shared.reloadTimelines(ofKind: "asma") }
     }
 }
 
