@@ -1,0 +1,9 @@
+name = "badr-media"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+account_id = "9ea6c7f07001cc6db5a4b833ba437704"
+workers_dev = true
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "badr-videos"

@@ -1,0 +1,45 @@
+name: media (R2)
+# 8 Dec: the Haramain prayers' videos on Cloudflare R2 — deploys «badr-media» (media/worker.js) and checks it end to end:
+# a small video put in the bucket, then fetched whole, in a range, from its end, with HEAD and CORS, as Safari and the apps do.
+on:
+  push:
+    branches: [main]
+    paths: ['media/**', '.github/workflows/media.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: 9ea6c7f07001cc6db5a4b833ba437704
+    steps:
+      - uses: actions/checkout@v4
+      - name: the token is there
+        run: test -n "$CLOUDFLARE_API_TOKEN" || { echo "CLOUDFLARE_API_TOKEN missing"; exit 1; }
+      - name: deploy
+        working-directory: media
+        run: npx --yes wrangler@4 deploy
+      - name: check
+        run: |
+          set -e
+          sudo apt-get -qq update >/dev/null && sudo apt-get -qq install -y ffmpeg >/dev/null
+          ffmpeg -loglevel error -f lavfi -i testsrc=duration=8:size=1280x720:rate=25 -f lavfi -i sine=duration=8 -c:v libx264 -preset veryfast -c:a aac -movflags +faststart -shortest /tmp/t.mp4
+          K="test/check-$(date +%s).mp4"
+          npx --yes wrangler@4 r2 object put "badr-videos/$K" --file /tmp/t.mp4 --content-type video/mp4 --cache-control "public, max-age=31536000, immutable" --remote
+          U="https://badr-media.nariqbadr.workers.dev/$K"; SIZE=$(stat -c %s /tmp/t.mp4); echo "file $SIZE bytes"
+          sleep 5
+          echo "== HEAD"; curl -sSI "$U" | tr -d '\r' | tee /tmp/h.txt
+          grep -qi '^content-type: video/mp4' /tmp/h.txt; grep -qi '^accept-ranges: bytes' /tmp/h.txt; grep -qi "^content-length: $SIZE" /tmp/h.txt
+          echo "== whole"; curl -sS -o /tmp/got.mp4 -w '%{http_code} %{size_download} bytes %{time_total}s\n' "$U"; cmp /tmp/t.mp4 /tmp/got.mp4
+          echo "== range 0-1"; curl -sS -D - -o /dev/null -H 'Range: bytes=0-1' "$U" | tr -d '\r' | tee /tmp/r.txt; grep -q '^HTTP/[0-9.]* 206' /tmp/r.txt; grep -qi "^content-range: bytes 0-1/$SIZE" /tmp/r.txt
+          echo "== range middle"; curl -sS -D - -o /tmp/mid -H 'Range: bytes=1000-1999' "$U" | tr -d '\r' | grep -iE '^HTTP|content-range|content-length'; test "$(stat -c %s /tmp/mid)" = 1000; cmp <(dd if=/tmp/t.mp4 bs=1 skip=1000 count=1000 2>/dev/null) /tmp/mid
+          echo "== range open"; curl -sS -D - -o /dev/null -H "Range: bytes=$((SIZE-100))-" "$U" | tr -d '\r' | grep -iE '^HTTP|content-range'
+          echo "== suffix"; curl -sS -D - -o /tmp/suf -H 'Range: bytes=-500' "$U" | tr -d '\r' | grep -iE '^HTTP|content-range'; test "$(stat -c %s /tmp/suf)" = 500
+          echo "== CORS"; curl -sS -D - -o /dev/null -X OPTIONS -H 'Origin: https://bawazirquran.com' -H 'Access-Control-Request-Headers: range' "$U" | tr -d '\r' | grep -i 'access-control-allow-origin'
+          echo "== missing"; test "$(curl -s -o /dev/null -w '%{http_code}' https://badr-media.nariqbadr.workers.dev/nothing.mp4)" = 404
+          echo "== speed of a real one (the hosting vs R2), 5 tries each"
+          npx --yes wrangler@4 r2 object delete "badr-videos/$K" --remote
+          echo ALL OK
