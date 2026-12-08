@@ -120,11 +120,9 @@ struct SkyPhotoView: View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height
             ZStack(alignment: .topLeading) {
-                if let img = SkyImages.image(key, small: small) {
-                    // 8 Dec: the sky only (the widgets and the app) — the photos end in a dark line of sea that read as a black band
-                    let cut: CGFloat = 0.22
-                    Image(uiImage: img).resizable().scaledToFill().frame(width: w, height: h / (1 - cut), alignment: .bottom)
-                        .frame(width: w, height: h, alignment: .top).clipped()
+                if let img = SkyImages.sky(key, small: small) {
+                    // 8 Dec: the sky only (the widgets and the app) — the photo without the dark line of sea at its foot
+                    Image(uiImage: img).resizable().scaledToFill().frame(width: w, height: h, alignment: .bottom).clipped()
                 } else { SkyPick.ground(key) }
                 if SkyPick.moonOn(key) && SkyPick.litFraction(moonDay) >= 0.04, let moon = SkyImages.image("moon", small: small, ext: "png") {
                     let r = max(9, w * moonR), c = CGPoint(x: w * moonAt.x, y: h * moonAt.y)
@@ -154,5 +152,16 @@ enum SkyImages {
         if let i = cache[name] { return i }
         guard let p = Bundle.main.path(forResource: name, ofType: ext), let i = UIImage(contentsOfFile: p) else { return nil }
         cache[name] = i; return i
+    }
+    /// 8 Dec: the photo without its foot: every sky ends in a dark line of sea (up to a fifth of the height) that showed
+    /// as a black band under the times — the top 77% is kept, then drawn bottom aligned as before
+    static func sky(_ key: String, small: Bool) -> UIImage? {
+        let name = (small ? "wsky-" : "sky-") + key + "#cut"
+        lock.lock(); if let i = cache[name] { lock.unlock(); return i }; lock.unlock()
+        guard let full = image(key, small: small), let cg = full.cgImage else { return nil }
+        let keep = Int(CGFloat(cg.height) * 0.77)
+        guard let top = cg.cropping(to: CGRect(x: 0, y: 0, width: cg.width, height: keep)) else { return full }
+        let i = UIImage(cgImage: top, scale: full.scale, orientation: full.imageOrientation)
+        lock.lock(); cache[name] = i; lock.unlock(); return i
     }
 }

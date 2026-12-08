@@ -559,7 +559,7 @@ struct RamadanView: View {
                 case .eid: Text(T("عيد مبارك"))
                 }
             case .systemMedium: RamadanMedium(s: s, p: p, maghrib: maghrib, at: e.date)
-            case .systemLarge: RamadanLarge(at: e.date, p: p)
+            case .systemLarge: RamadanLarge(at: e.date, p: p, maghrib: maghrib)
             default: RamadanSmall(s: s, p: p, maghrib: maghrib, at: e.date)
             }
         }
@@ -570,117 +570,124 @@ struct RamadanView: View {
 }
 /// «رمضان» in Ruqaa calligraphy
 func ruqaa(_ s: CGFloat) -> Font { .custom("ArefRuqaa-Bold", size: s) }
-/// the widget's colour with a soft moonlight in one corner and a few stars
+/// «سكون» (9 Dec): the widget's own colour, made calm — no gold, no stars
 struct RamadanBg: ViewModifier {
     let p: WPal; let acc: Bool
     func body(content: Content) -> some View {
         if acc { content.modifier(AccCard()) } else {
             content.containerBackground(for: .widget) {
-                ZStack {
-                    p.bg
-                    RadialGradient(colors: [p.gold.opacity(0.22), .clear], center: .topLeading, startRadius: 0, endRadius: 220)
-                    GeometryReader { g in
-                        ForEach(0..<9, id: \.self) { i in
-                            let x = [0.1, 0.24, 0.86, 0.93, 0.06, 0.95, 0.04, 0.15, 0.8][i], y = [0.12, 0.06, 0.08, 0.22, 0.32, 0.45, 0.6, 0.2, 0.18][i]
-                            Circle().fill(p.gold.opacity(i % 3 == 0 ? 0.55 : 0.3)).frame(width: i % 3 == 0 ? 2.6 : 1.8).position(x: g.size.width * x, y: g.size.height * y)
-                        }
-                    }
-                }
+                ZStack { p.bg; LinearGradient(colors: [p.text.opacity(0.05), .clear], startPoint: .top, endPoint: .bottom) }
             }
         }
     }
 }
-/// a thin bar that fills as Ramadan comes (as its days pass, in Ramadan)
-private struct RamadanBar: View {
-    let frac: Double; let p: WPal
+/// a thin crescent, only its outline
+struct ThinCrescent: View {
+    let r: CGFloat; let color: Color
     var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(p.text.opacity(0.12))
-                Capsule().fill(LinearGradient(colors: [p.gold.opacity(0.65), p.gold], startPoint: .leading, endPoint: .trailing)).frame(width: max(5, g.size.width * frac))
-            }
-        }.frame(height: 5)
+        Canvas { cx, sz in
+            let c = CGPoint(x: sz.width / 2, y: sz.height / 2)
+            let o = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+            let ir = r * 0.86, ic = CGPoint(x: c.x + r * 0.42, y: c.y - r * 0.3)
+            let i = Path(ellipseIn: CGRect(x: ic.x - ir, y: ic.y - ir, width: 2 * ir, height: 2 * ir))
+            cx.stroke(o.subtracting(i), with: .color(color), style: StrokeStyle(lineWidth: max(1, r * 0.09), lineJoin: .round))
+        }.frame(width: r * 2 + 4, height: r * 2 + 4)
     }
 }
-private func ramFrac(_ s: Hj.Season) -> Double { switch s { case .before(_, let f): return f; case .ramadan(let n): return Double(n) / 30; case .eid: return 1 } }
-/// «يومًا» after a number (the number is drawn on its own)
+/// what «سكون» shows: the large number and its word, what ticks and what is written under it
+struct Sukun {
+    let s: Hj.Season; let at: Date; let maghrib: Shared.Prayer?
+    var eid: Bool { if case .eid = s { return true }; return false }
+    var title: String {
+        switch s {
+        case .eid: return T("عيد الفطر")
+        case .before: return T("رمضان {0}", Hj.year(Hj.ramadanStart(at)))
+        case .ramadan: return T("رمضان {0}", Hj.year(at))
+        }
+    }
+    var num: String { switch s { case .before(let n, _): return String(max(0, n - 1)); case .ramadan(let n): return String(n); case .eid: return "" } }
+    var word: String { switch s { case .before(let n, _): return dayWord(max(0, n - 1)); case .ramadan: return T("من رمضان"); case .eid: return "" } }
+    /// Ramadan begins with a day: the hours left are the hours left of today; in Ramadan, the time to iftar
+    var tick: Double? {
+        switch s {
+        case .before: return Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: at))?.timeIntervalSince1970
+        case .ramadan: return maghrib?.at
+        case .eid: return nil
+        }
+    }
+    var tickWord: String {
+        switch s {
+        case .before: return T("ساعة · دقيقة · ثانية")
+        case .ramadan: return maghrib != nil ? T("الإفطار بعد") : T("رمضان كريم")
+        case .eid: return T("تقبّل الله منا ومنكم")
+        }
+    }
+}
+private func plexL(_ s: CGFloat) -> Font { plex(s, .regular) }
 /// the word after the number of days (the number is drawn large above it): Arabic's forms, or the language's «day» / «days»
 private func dayWord(_ n: Int) -> String {
     if WL.ar { return n == 1 ? "يوم" : n == 2 ? "يومان" : (3...10).contains(n) ? "أيام" : "يومًا" }
     return T(n == 1 ? "(يوم)" : "(أيام)")
 }
 
-/// small: «رمضان» in Ruqaa, the days left large, the bar, and the date it begins
+/// small: «رمضان» and the crescent at the top, the days left large, the hours ticking at the foot
 struct RamadanSmall: View {
     let s: Hj.Season; let p: WPal; let maghrib: Shared.Prayer?; let at: Date
     var body: some View {
+        let k = Sukun(s: s, at: at, maghrib: maghrib)
         VStack(spacing: 0) {
-            Text(caseTitle).font(ruqaa(34)).foregroundStyle(p.gold).lineLimit(1).minimumScaleFactor(0.6)
+            HStack {
+                ThinCrescent(r: 8, color: p.text.opacity(0.75))
+                Spacer(minLength: 4)
+                Text(k.eid ? k.title : T("رمضان")).font(plexL(11)).foregroundStyle(p.muted).lineLimit(1)
+            }.environment(\.layoutDirection, .rightToLeft)
             Spacer(minLength: 0)
-            switch s {
-            case .before(let n, _):
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(String(n)).font(plex(34, .bold)).foregroundStyle(p.text)
-                    Text(dayWord(n)).font(plex(13, .semibold)).foregroundStyle(p.muted)
-                }.environment(\.layoutDirection, WL.dir)
-            case .ramadan(let n):
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(dayOfMonth).font(plex(13, .semibold)).foregroundStyle(p.muted)
-                    Text(String(n)).font(plex(34, .bold)).foregroundStyle(p.text)
-                }
-            case .eid: Text(T("عيد مبارك")).font(plex(18, .bold)).foregroundStyle(p.text)
+            if k.eid {
+                Text(T("عيد مبارك")).font(plexL(21)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.6)
+            } else {
+                Text(k.num).font(plexL(48)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.6)
+                Text(k.word).font(plexL(11)).foregroundStyle(p.muted).lineLimit(1)
             }
             Spacer(minLength: 0)
-            RamadanBar(frac: ramFrac(s), p: p).padding(.bottom, 7)
-            footer.font(plex(10)).foregroundStyle(p.muted).lineLimit(1).minimumScaleFactor(0.7)
-        }
-    }
-    private var caseTitle: String { if case .eid = s { return T("عيد الفطر") }; return T("رمضان") }
-    @ViewBuilder private var footer: some View {
-        switch s {
-        case .before: Text(rtl(Hj.gregFull(Hj.ramadanStart(at))))
-        case .ramadan:
-            if let m = maghrib { HStack(spacing: 4) { Text(T("الإفطار")); Countdown(to: m.at, font: plex(10.5, .bold), color: p.gold) } }
-            else { Text(T("رمضان كريم")) }
-        case .eid: Text(T("تقبّل الله منا ومنكم"))
+            if let t = k.tick { Countdown(to: t, font: plexL(14), color: p.muted) }
+            else { Text(k.tickWord).font(plexL(10)).foregroundStyle(p.muted).lineLimit(1).minimumScaleFactor(0.7) }
         }
     }
 }
-/// medium: the calligraphy on one side; the days left, the date it begins (hijri and gregorian) and the bar on the other
+/// medium: the month and the date at the top; the days on one side of a hairline, the hours on the other
 struct RamadanMedium: View {
     let s: Hj.Season; let p: WPal; let maghrib: Shared.Prayer?; let at: Date
     var body: some View {
-        HStack(spacing: 14) {
-            VStack(spacing: 2) {
-                Text(isEid ? T("عيد الفطر") : T("رمضان")).font(WL.ar ? ruqaa(48) : plex(30, .bold)).foregroundStyle(p.gold).lineLimit(1).minimumScaleFactor(0.6)
-                Text(isEid ? T("تقبّل الله منا ومنكم") : T("شهر القرآن")).font(plex(11)).foregroundStyle(p.muted)
-            }.frame(maxWidth: .infinity)
-            Rectangle().fill(p.gold.opacity(0.25)).frame(width: 1).padding(.vertical, 8)
-            VStack(alignment: .leading, spacing: 4) {
-                switch s {
-                case .before(let n, _):
-                    Text(T("المتبقي")).font(plex(11)).foregroundStyle(p.muted)
-                    HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Text(String(n)).font(plex(36, .bold)).foregroundStyle(p.text)
-                        Text(dayWord(n)).font(plex(14, .semibold)).foregroundStyle(p.muted)
-                    }
-                    Text(rtl(T("١ رمضان {0}", Hj.ah(Hj.year(Hj.ramadanStart(at)))) + " · " + Hj.gregFull(Hj.ramadanStart(at)))).font(plex(10.5)).foregroundStyle(p.muted).lineLimit(1).minimumScaleFactor(0.7)
-                case .ramadan(let n):
-                    Text(T("رمضان كريم")).font(plex(11)).foregroundStyle(p.muted)
-                    HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Text(dayOfMonth).font(plex(14, .semibold)).foregroundStyle(p.muted)
-                        Text(String(n)).font(plex(36, .bold)).foregroundStyle(p.text)
-                    }
-                    if let m = maghrib { HStack(spacing: 4) { Text(T("الإفطار")).font(plex(11)).foregroundStyle(p.muted); Countdown(to: m.at, font: plex(12, .bold), color: p.gold) } }
-                case .eid(let n):
-                    Text(T("عيد مبارك")).font(plex(20, .bold)).foregroundStyle(p.text)
-                    Text(rtl(T("اليوم {0} من شوال", n))).font(plex(11)).foregroundStyle(p.muted)
-                }
-                RamadanBar(frac: ramFrac(s), p: p).padding(.top, 4)
-            }.frame(maxWidth: .infinity, alignment: .leading)
+        let k = Sukun(s: s, at: at, maghrib: maghrib)
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                ThinCrescent(r: 8, color: p.text.opacity(0.75))
+                Text(k.title).font(plexL(13)).foregroundStyle(p.text).lineLimit(1)
+                Spacer(minLength: 6)
+                Text(rtl(Hj.gregFull(k.eid ? at : { if case .before = s { return Hj.ramadanStart(at) }; return at }()))).font(plexL(10.5)).foregroundStyle(p.muted).lineLimit(1).minimumScaleFactor(0.7)
+            }.environment(\.layoutDirection, .rightToLeft)
+            Spacer(minLength: 0)
+            if k.eid {
+                Text(T("عيد مبارك")).font(plexL(26)).foregroundStyle(p.text)
+                Spacer(minLength: 0)
+                Text(k.tickWord).font(plexL(10.5)).foregroundStyle(p.muted)
+            } else {
+                HStack(spacing: 0) {
+                    VStack(spacing: 2) {
+                        Text(k.num).font(plexL(42)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.6)
+                        Text(k.word).font(plexL(10.5)).foregroundStyle(p.muted).lineLimit(1)
+                    }.frame(maxWidth: .infinity)
+                    Rectangle().fill(p.text.opacity(0.12)).frame(width: 1, height: 64)
+                    VStack(spacing: 2) {
+                        if let t = k.tick { Countdown(to: t, font: plexL(30), color: p.text).lineLimit(1).minimumScaleFactor(0.6) }
+                        Text(k.tickWord).font(plexL(k.tick == nil ? 12 : 10.5)).foregroundStyle(p.muted).lineLimit(1).minimumScaleFactor(0.7)
+                    }.frame(maxWidth: .infinity).frame(maxWidth: .infinity)
+                    .layoutPriority(1)
+                }.environment(\.layoutDirection, .rightToLeft)
+                .padding(.bottom, 2)
+            }
         }
     }
-    private var isEid: Bool { if case .eid = s { return true }; return false }
 }
 struct RamadanWidget: Widget {
     var body: some WidgetConfiguration {

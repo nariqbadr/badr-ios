@@ -483,44 +483,36 @@ struct TasbihBeads: View {
 // MARK: - المتبقي على رمضان (كبير)
 
 struct RamadanLarge: View {
-    let at: Date; let p: WPal
+    let at: Date; let p: WPal; var maghrib: Shared.Prayer? = nil
     var body: some View {
-        VStack(spacing: 4) {
-            ZStack { Circle().fill(p.gold).frame(width: 40, height: 40); Circle().fill(p.bg).frame(width: 37, height: 37).offset(x: 9, y: -6) }.frame(height: 44).padding(.top, 6)
-            switch Hj.season(at) {
-            case .before(let n, _):
-                let start = Hj.ramadanStart(at)
-                Text(T("رمضان")).font(WL.ar ? ruqaaF(36) : amiriB(30)).foregroundStyle(p.gold)
-                Text(T("المتبقي")).font(plex(11)).foregroundStyle(p.muted)
-                Text(n.ar).font(amiriB(64)).foregroundStyle(p.text).frame(height: 70)
-                Text(n == 1 ? T("يوم") : n == 2 ? T("يومان") : (3...10).contains(n) ? T("أيام") : T("يومًا")).font(plex(13, .semibold)).foregroundStyle(p.muted)
-                if n / 7 > 0 && n % 7 > 0 { Text(rtl(T("{0} أسابيع", (n / 7).ar) + " " + T("و") + " " + T("{0} أيام", (n % 7).ar))).font(plex(10.5)).foregroundStyle(p.muted) }
-                Spacer(minLength: 0)
-                let show = min(n, 60)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 15), spacing: 7) {
-                    ForEach(0..<60, id: \.self) { i in Circle().fill(i >= 60 - show ? p.gold.opacity(0.85) : p.text.opacity(0.1)).frame(width: 5, height: 5) }
-                }.padding(.horizontal, 8)
-                Text(rtl(T("١ رمضان {0}", Hj.ah(Hj.year(start))) + " · " + Hj.gregFull(start))).font(plex(10)).foregroundStyle(p.muted).padding(.top, 4)
-            case .ramadan(let n):
-                Text(T("رمضان")).font(WL.ar ? ruqaaF(40) : amiriB(32)).foregroundStyle(p.gold)
-                Spacer(minLength: 0)
-                Text(n.ar).font(amiriB(64)).foregroundStyle(p.text)
-                Text(rtl(T("اليوم {0} من رمضان", n))).font(plex(13, .semibold)).foregroundStyle(p.muted)
-                Spacer(minLength: 0)
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(p.text.opacity(0.12))
-                        Capsule().fill(p.gold).frame(width: g.size.width * CGFloat(n) / 30)
-                    }.environment(\.layoutDirection, WL.dir)
-                }.frame(height: 5).padding(.horizontal, 20)
-                Text(T("رمضان كريم")).font(plex(10.5)).foregroundStyle(p.muted)
-            case .eid:
-                Text(T("عيد الفطر")).font(WL.ar ? ruqaaF(40) : amiriB(32)).foregroundStyle(p.gold)
-                Spacer(minLength: 0)
-                Text(T("عيد مبارك")).font(amiriB(28)).foregroundStyle(p.text)
-                Spacer(minLength: 0)
-                Text(T("تقبّل الله منا ومنكم")).font(plex(11)).foregroundStyle(p.muted)
+        let s = Hj.season(at), k = Sukun(s: s, at: at, maghrib: maghrib)
+        VStack(spacing: 0) {
+            ThinCrescent(r: 14, color: p.text.opacity(0.75)).padding(.top, 10)
+            Text(k.title).font(plex(15)).foregroundStyle(p.text).padding(.top, 8)
+            Group {
+                switch s {
+                case .before: Text(T("يبدأ بعد"))
+                case .ramadan: Text(dayOfMonth)
+                case .eid: Text(rtl(Hj.gregFull(at)))
+                }
+            }.font(plex(11)).foregroundStyle(p.muted).padding(.top, 2)
+            Spacer(minLength: 0)
+            if k.eid { Text(T("عيد مبارك")).font(plex(34)).foregroundStyle(p.text) }
+            else {
+                Text(k.num).font(plex(88)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.5)
+                Text(k.word).font(plex(13)).foregroundStyle(p.muted)
             }
+            Spacer(minLength: 0)
+            GeometryReader { g in
+                ZStack(alignment: .trailing) {
+                    Rectangle().fill(p.text.opacity(0.12))
+                    if case .ramadan(let n) = s { Rectangle().fill(p.text.opacity(0.55)).frame(width: g.size.width * CGFloat(n) / 30, height: 1.4) }
+                }
+            }.frame(height: 1.4).padding(.horizontal, 24)
+            VStack(spacing: 3) {
+                if let t = k.tick { Countdown(to: t, font: plex(24), color: p.text) }
+                Text(k.tickWord).font(plex(k.tick == nil ? 12 : 10)).foregroundStyle(p.muted)
+            }.padding(.top, 14).padding(.bottom, 6)
         }.frame(maxWidth: .infinity)
     }
 }

@@ -51,6 +51,8 @@ struct Shots: View {
         save("ram-small-in", Frame(w: 170, h: 170, bg: p.bg, radius: 22, v: RamadanSmall(s: Hj.season(inRam), p: p, maghrib: nil, at: inRam)))
         save("ram-medium-in", Frame(w: 364, h: 170, bg: p.bg, radius: 22, v: RamadanMedium(s: Hj.season(inRam), p: p, maghrib: nil, at: inRam)))
         save("ram-medium-eid", Frame(w: 364, h: 170, bg: p.bg, radius: 22, v: RamadanMedium(s: Hj.season(inEid), p: p, maghrib: nil, at: inEid)))
+        save("ram-large", Frame(w: 364, h: 382, bg: p.bg, radius: 22, v: RamadanLarge(at: now, p: p)))
+        save("ram-large-in", Frame(w: 364, h: 382, bg: p.bg, radius: 22, v: RamadanLarge(at: inRam, p: p)))
         save("day-lock", Frame(w: 170, h: 76, bg: accBg, radius: 12, v: DayRect(e: DayEntry(date: now)).foregroundStyle(.white)))
         save("ram-lock", Frame(w: 170, h: 76, bg: accBg, radius: 12, v: RamadanView(e: RamadanEntry(date: now)).foregroundStyle(.white)))
         save("day-small", Frame(w: 170, h: 170, bg: p.bg, radius: 22, v: DaySmall(e: DayEntry(date: now))))
