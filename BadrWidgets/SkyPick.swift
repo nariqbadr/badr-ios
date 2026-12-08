@@ -121,8 +121,8 @@ struct SkyPhotoView: View {
             let w = g.size.width, h = g.size.height
             ZStack(alignment: .topLeading) {
                 if let img = SkyImages.image(key, small: small) {
-                    // 8 Dec: on the widgets the sky only — the photos end in a dark line of sea that read as a black band under the times
-                    let cut: CGFloat = small ? 0.22 : 0
+                    // 8 Dec: the sky only (the widgets and the app) — the photos end in a dark line of sea that read as a black band
+                    let cut: CGFloat = 0.22
                     Image(uiImage: img).resizable().scaledToFill().frame(width: w, height: h / (1 - cut), alignment: .bottom)
                         .frame(width: w, height: h, alignment: .top).clipped()
                 } else { SkyPick.ground(key) }
