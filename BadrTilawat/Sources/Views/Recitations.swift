@@ -415,7 +415,7 @@ extension Repo {
 private func colIcon(_ k: String) -> String { ["moon", "book", "mic", "heart", "bookmark"].contains(k) ? k : "calendar" }
 private func colHours(_ s: Int) -> String { let h = s / 3600, m = Int((Double(s % 3600) / 60).rounded()); return h > 0 ? (h == 1 ? tr("ساعة") : h == 2 ? tr("ساعتان") : tr("{0} ساعات", h.ar)) : m > 0 ? tr("{0} دقيقة", m.ar) : "" }
 
-/// The collections as a row of cards (the featured one framed in gold), each opening its page.
+/// The collections as a row of cards (the featured one first; 8 Dec: framed like the others), each opening its page.
 struct CollectionsRow: View {
     let cols: [TrackCollection]; let showReciter: Bool
     @EnvironmentObject var repo: Repo
@@ -451,8 +451,8 @@ struct CollectionsRow: View {
                                 // opened, back with the next one (7 Dec: «صلوات الحرمين» gets new prayers every day, so it never went away)
                                 if seenTick >= 0 && l.contains(where: { isNewTrack($0) && $0.stamp.timeIntervalSince1970 > UserDefaults.standard.double(forKey: "colSeen_\(col.id)") }) { Text(tr("جديد")).font(F.plex(11, .bold)).foregroundStyle(c.onGold).padding(.horizontal, 8).padding(.vertical, 1).background(Capsule().fill(c.goldBrush)).padding(10) }
                             }
-                            .clipShape(RoundedRectangle(cornerRadius: 18)).background(RoundedRectangle(cornerRadius: 18).fill(col.featured ? c.surface2 : c.surface))
-                            .overlay(RoundedRectangle(cornerRadius: 18).stroke(col.featured ? c.gold : c.lineSoft, lineWidth: col.featured ? 1.5 : 1))
+                            .clipShape(RoundedRectangle(cornerRadius: 18)).background(RoundedRectangle(cornerRadius: 18).fill(c.surface))
+                            .overlay(RoundedRectangle(cornerRadius: 18).stroke(c.lineSoft, lineWidth: 1))
                         }.buttonStyle(Press())
                     }
                 }.padding(.horizontal, 16).padding(.vertical, 2)
