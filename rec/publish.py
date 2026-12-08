@@ -208,6 +208,22 @@ def main():
     if not body.get('poster_url') and os.path.exists(f'{OUT}/poster.jpg'):
         try: body['poster_upload_id'] = send(f'{OUT}/poster.jpg', 'p-' + KEY.replace('_', '-') + '-' + stamp)
         except Exception as e: log('poster to the site failed:', str(e)[:150])
+    # 8 Dec: the video on Cloudflare R2 (served by badr-media.nariqbadr.workers.dev), 720p and 480p — the site's hosting
+    # keeps the sound and the cover; if R2 fails the video goes to the site as before
+    if not body.get('video_url') and os.environ.get('CLOUDFLARE_API_TOKEN', '').strip():
+        try:
+            if not os.path.exists(f'{OUT}/prayer-site.mp4'):
+                sh('ffmpeg', '-loglevel', 'error', '-y', '-i', f'{OUT}/prayer.mp4', '-vf', 'scale=-2:min(720\\,ih)', '-c:v', 'libx264', '-crf', '24', '-maxrate', '3M', '-bufsize', '6M', '-preset', 'veryfast',
+                   '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', f'{OUT}/prayer-site.mp4')
+            h = int(subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=height', '-of', 'csv=p=0', f'{OUT}/prayer-site.mp4'], capture_output=True, text=True).stdout.strip() or 720)
+            name = f'{MOSQUE}/{DATE}-{PRAYER}-{stamp}'
+            u720, u480 = r2_put(f'{OUT}/prayer-site.mp4', name + '.mp4'), r2_put(f'{OUT}/prayer-480.mp4', name + '-480.mp4')
+            body.update(video_url=u720, video_480_url=u480, video_h=h, video_size=os.path.getsize(f'{OUT}/prayer-site.mp4'))
+            media.update(video_url=u720)
+            log('video on R2:', h, 'p,', body['video_size'] // 1048576, 'MB —', u720)
+        except Exception as e:
+            for k in ('video_url', 'video_480_url', 'video_h'): body.pop(k, None)
+            log('R2 failed (the video goes to the site):', str(e)[:300])
     # archive.org did not take the video (a new account is held as spam for a while): kept on the site, 720p and 480p, so the
     # prayer is a video recitation («مرئي») in the apps all the same
     if not body.get('video_url') and os.environ.get('SITE_VIDEO', '1') == '1':
@@ -230,6 +246,22 @@ def main():
     json.dump({'key': KEY, 'site': res, **{k: v for k, v in media.items() if k != 'video_size'}}, open(f'{OUT}/publish.json', 'w'), ensure_ascii=False, indent=1)
     state.update(lambda s: s['published'].__setitem__(KEY, {'at': dt.datetime.now(dt.timezone.utc).isoformat(), 'site': res.get('id'), 'yt': media.get('youtube_id', ''), 'ia': media.get('video_url', '')}), f'published {KEY}')
     return 0
+
+R2_BASE = os.environ.get('R2_PUBLIC', 'https://badr-media.nariqbadr.workers.dev').rstrip('/')
+def r2_put(path, key):
+    """Puts a file in the badr-videos bucket (wrangler, with CLOUDFLARE_API_TOKEN) and checks it is served whole; its URL."""
+    for k in range(3):
+        try:
+            sh('npx', '--yes', 'wrangler@4', 'r2', 'object', 'put', 'badr-videos/' + key, '--file', path, '--content-type', 'video/mp4',
+               '--cache-control', 'public, max-age=31536000, immutable', '--remote')
+            break
+        except Exception:
+            if k == 2: raise
+            time.sleep(10 * (k + 1))
+    url = R2_BASE + '/' + key
+    st, _, hd = http(url, method='HEAD', timeout=60)
+    if st != 200 or int(hd.get('Content-Length') or 0) != os.path.getsize(path): raise RuntimeError(f'R2 check: {st} {hd.get("Content-Length")}')
+    return url
 
 def yt_token():
     return json.loads(http('https://oauth2.googleapis.com/token', urllib.parse.urlencode({'client_id': os.environ['YT_CLIENT_ID'], 'client_secret': os.environ['YT_CLIENT_SECRET'],
