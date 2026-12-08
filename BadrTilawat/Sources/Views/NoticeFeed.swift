@@ -78,15 +78,24 @@ enum NoticeFeed {
     }
 
     // MARK: read / not read
+    // 9 Dec: «قراءة الكل» also remembers when it was pressed: whatever is dated before it counts as read, even when it
+    // reaches the list only later (a notification gathered from the notification centre afterwards, a prayer published
+    // before but loaded after) — it came back unread after «قراءة الكل». And the ids kept are the newest 400 (a Set has no
+    // order: its «last 400» were any 400)
     static var seen: Set<String> { Set((d.string(forKey: "feedSeen") ?? "").split(separator: ",").map(String.init)) }
+    static var readAt: Double { d.double(forKey: "feedReadAt") }
+    static func isRead(_ n: Item, _ s: Set<String>, _ at: Double) -> Bool { s.contains(n.id) || n.at.timeIntervalSince1970 <= at }
     static func markRead(_ ids: [String]) {
-        let s = seen.union(ids)
-        d.set(Array(s.suffix(400)).joined(separator: ","), forKey: "feedSeen")
+        var order = (d.string(forKey: "feedSeen") ?? "").split(separator: ",").map(String.init)
+        let have = Set(order)
+        order += ids.filter { !have.contains($0) }
+        d.set(order.suffix(400).joined(separator: ","), forKey: "feedSeen")
     }
+    static func markAll(_ ids: [String]) { markRead(ids); d.set(Date().timeIntervalSince1970, forKey: "feedReadAt") }
     @MainActor static func unread(_ repo: Repo) -> Int {
         // the first time: what is there already counts as read (no wall of dots)
-        if d.object(forKey: "feedSeen") == nil { markRead(items(repo).map(\.id)); return 0 }
-        let s = seen; return items(repo).filter { !s.contains($0.id) }.count
+        if d.object(forKey: "feedSeen") == nil { markAll(items(repo).map(\.id)); return 0 }
+        let s = seen, at = readAt; return items(repo).filter { !isRead($0, s, at) }.count
     }
 }
 
@@ -96,10 +105,11 @@ struct NoticesSheet: View {
     @Environment(\.pal) private var c
     @Environment(\.dismiss) private var dismiss
     @State private var seen = NoticeFeed.seen
+    @State private var readAt = NoticeFeed.readAt
     @ObservedObject private var autoTr = AutoTr.shared
     var body: some View {
         let list = NoticeFeed.items(repo)
-        let unread = list.filter { !seen.contains($0.id) }
+        let unread = list.filter { !NoticeFeed.isRead($0, seen, readAt) }
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 SheetHead(title: tr("التنبيهات"))
@@ -107,7 +117,7 @@ struct NoticesSheet: View {
                     Text(unread.isEmpty ? tr("لا جديد") : tr("{0} جديدة", unread.count.ar)).font(F.plex(13)).foregroundStyle(c.muted)
                     Spacer()
                     if !unread.isEmpty {
-                        Button { NoticeFeed.markRead(list.map(\.id)); withAnimation { seen = NoticeFeed.seen }; repo.objectWillChange.send() } label: {
+                        Button { NoticeFeed.markAll(list.map(\.id)); withAnimation { seen = NoticeFeed.seen; readAt = NoticeFeed.readAt }; repo.objectWillChange.send() } label: {
                             Text(tr("قراءة الكل")).font(F.plex(13.5, .semibold)).foregroundStyle(c.gold).padding(.horizontal, 14).padding(.vertical, 7)
                                 .background(Capsule().stroke(c.gold.opacity(0.6)))
                         }.buttonStyle(Press())
@@ -115,7 +125,7 @@ struct NoticesSheet: View {
                 }.padding(.horizontal, 20).padding(.bottom, 8)
                 if list.isEmpty { Empty(text: tr("لا توجد تنبيهات جديدة."), icon: "bell") }
                 ForEach(list) { n in
-                    let new = !seen.contains(n.id)
+                    let new = !NoticeFeed.isRead(n, seen, readAt)
                     Button { tap(n) } label: {
                         HStack(alignment: .top, spacing: 12) {
                             SiteIcon(name: n.icon == "headphones" ? "play" : n.icon, size: 19, color: c.gold).frame(width: 38, height: 38).background(Circle().fill(c.gold.opacity(new ? 0.18 : 0.08)))
