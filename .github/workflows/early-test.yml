@@ -1,0 +1,47 @@
+name: early-test
+# 9 Dec: rec/early.py checked on the prayers of 8 Dec (their videos kept as artifacts), and the recording's stop on the live stream
+on:
+  push:
+    branches: [haram-rec-early]
+permissions: { contents: read, actions: read }
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        item:
+          - { key: mk-2026-12-08-isha, run: '48098804347', mosque: mk, prayer: isha }
+          - { key: md-2026-12-08-isha, run: '48098804347', mosque: md, prayer: isha }
+          - { key: mk-2026-12-08-maghrib, run: '48080550582', mosque: mk, prayer: maghrib }
+          - { key: md-2026-12-08-maghrib, run: '48080550582', mosque: md, prayer: maghrib }
+          - { key: mk-2026-12-08-fajr, run: '47968982777', mosque: mk, prayer: fajr }
+          - { key: md-2026-12-08-fajr, run: '47968982777', mosque: md, prayer: fajr }
+    env: { MOSQUE: '${{ matrix.item.mosque }}', PRAYER: '${{ matrix.item.prayer }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: 'video-${{ matrix.item.key }}', run-id: '${{ matrix.item.run }}', github-token: '${{ github.token }}', path: v }
+      - name: tools
+        run: |
+          (curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz | tar -xJ -C /tmp && sudo cp /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffmpeg /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffprobe /usr/local/bin/) || (sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null)
+          pip install -q faster-whisper rapidfuzz matplotlib numpy
+      - name: replay
+        run: |
+          git fetch -q origin rec-log && git show origin/rec-log:${{ matrix.item.key }}/report.json > /tmp/full.json
+          ls -la v; python3 rec/early_test.py v/prayer-720-from-iqama.mp4 "$(cat v/prayer-720-offset.txt)" /tmp/full.json
+  stop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { OUT: out }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          (curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz | tar -xJ -C /tmp && sudo cp /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffmpeg /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffprobe /usr/local/bin/) || (sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null)
+      - name: record 4 min, asked to stop after 90 s
+        run: |
+          mkdir -p out; (sleep 90; touch out/stop) &
+          t=$(date +%s); python3 rec/rec.py record --mosque mk --prayer isha --minutes 4 --now; echo "took $(( $(date +%s) - t )) s"
+          cat out/rec.done; echo; cat out/rec.json; echo; ls -la out
+          ffprobe -v error -show_entries format=duration -of csv=p=0 out/part00.ts
