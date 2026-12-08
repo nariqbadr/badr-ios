@@ -28,7 +28,7 @@ struct HomeView: View {
                     let prayers = all.filter { $0.isHaramPrayer && $0.isVideo }
                     let recs = all.filter { !$0.isHaramPrayer }
                     if !prayers.isEmpty {
-                        SectionHead(title: tr("أحدث صلوات الحرمين"), action: tr("عرض الكل"), kicker: tr("{0} صلاة", prayers.count.ar)) { RecKind.value = "video"; ui.go(.recitations) }
+                        SectionHead(title: tr("أحدث صلوات الحرمين"), action: tr("عرض الكل"), kicker: tr("{0} صلاة", prayers.count.ar)) { if Repo.shared.collection("haramain") != nil { ui.go(.collection("haramain")) } else { RecKind.value = "video"; ui.go(.recitations) } }
                         ScrollView(.horizontal, showsIndicators: false) { HStack(alignment: .top, spacing: 12) { ForEach(prayers.prefix(10)) { t in VideoCard(t: t).frame(width: 250) } }.padding(.horizontal, 16) }
                     }
                     let vids = recs.filter(\.isVideo)
