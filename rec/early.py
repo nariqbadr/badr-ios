@@ -40,6 +40,12 @@ def accept(d):
     if len(rep.get('fatiha_at') or []) < exp: why.append('Fatihas missing')
     if not os.path.exists(f'{d}/prayer.mp4'): why.append('no video')
     why += S.guard(rep, segl, words)
+    # (9 Dec, Madinah Isha replayed: the first «سمع الله لمن حمده» unheard, the cut ran on through the ruku' and sujud to the
+    # next one) no takbir inside a rak'ah's recitation: one there is a ruku' or a sujud
+    from rec import is_takbir
+    for r in rk:
+        inner = [x for x in segl if r['start'] + 15 <= x['s'] <= r['end'] - 45 and is_takbir(x['t'])]   # (the ruku' takbir and its echo end a rak'ah: up to 30 s before its end on 3–8 Dec)
+        if inner: why.append(f"a takbir inside rak'ah {r.get('rakah')} at {inner[0]['s']:.0f} s")
     if rk and not why:
         last = rk[-1]
         if last.get('end_by') not in ('sami', 'words'): why.append(f"the last rak'ah ends by {last.get('end_by')}")
@@ -54,7 +60,7 @@ def main():
         if os.path.exists(f'{OUT}/rec.done') or time.time() - t_start > 3 * 3600: return
         time.sleep(10)
     first = FIRST.get(PRAYER, 20) * 60
-    n = 0
+    n = 0; prev = None
     while not os.path.exists(f'{OUT}/rec.done'):
         try: meta = json.load(open(f'{OUT}/rec.json'))
         except Exception: time.sleep(5); continue
@@ -73,10 +79,14 @@ def main():
         t0 = time.time()
         r = subprocess.run(['nice', '-n', '5', sys.executable, f'{HERE}/rec.py', 'analyze', '--mosque', MOSQUE, '--prayer', PRAYER],
                            env={**os.environ, 'OUT': d}, capture_output=True, text=True, timeout=1800)
-        if r.returncode != 0: log('analysis failed:', (r.stderr or '')[-300:]); time.sleep(30); continue
+        if r.returncode != 0: log('analysis failed:', (r.stderr or '')[-300:]); prev = None; time.sleep(30); continue
         try: why = accept(d)
         except Exception as e: why = [f'check failed: {str(e)[:150]}']
         log(f'look {n} took {time.time() - t0:.0f} s:', 'whole — the recording stops' if not why else ' | '.join(why))
+        cut = [(r['start'], r['end'], r.get('surah'), r.get('from'), r.get('to')) for r in json.load(open(f'{d}/report.json')).get('rakahs', [])]
+        if not why and not (prev and len(prev) == len(cut) and all(abs(a[0] - b[0]) <= 1.5 and abs(a[1] - b[1]) <= 1.5 and a[2:] == b[2:] for a, b in zip(prev, cut))):
+            why = ['whole — looked once more to be sure (the same cut twice in a row)']
+        prev = cut if r.returncode == 0 else None
         if why: continue
         if os.path.exists(f'{OUT}/rec.done'): log('the recording ended meanwhile — the usual analysis goes on'); return
         shutil.rmtree(f'{OUT}/early', ignore_errors=True)
