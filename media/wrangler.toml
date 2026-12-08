@@ -7,3 +7,6 @@ workers_dev = true
 [[r2_buckets]]
 binding = "MEDIA"
 bucket_name = "badr-videos"
+
+[vars]
+SITE_MEDIA = "https://bawazirquran.com/wp-content/uploads/bawazir-library-v2/media"

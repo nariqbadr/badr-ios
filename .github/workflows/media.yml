@@ -40,6 +40,7 @@ jobs:
           echo "== suffix"; curl -sS -D - -o /tmp/suf -H 'Range: bytes=-500' "$U" | tr -d '\r' | grep -iE '^HTTP|content-range'; test "$(stat -c %s /tmp/suf)" = 500
           echo "== CORS"; curl -sS -D - -o /dev/null -X OPTIONS -H 'Origin: https://bawazirquran.com' -H 'Access-Control-Request-Headers: range' "$U" | tr -d '\r' | grep -i 'access-control-allow-origin'
           echo "== missing"; test "$(curl -s -o /dev/null -w '%{http_code}' https://badr-media.nariqbadr.workers.dev/nothing.mp4)" = 404
+          echo "== a dashboard upload not moved yet: to the hosting"; curl -sS -D - -o /dev/null https://badr-media.nariqbadr.workers.dev/site/not-yet.mp4 | tr -d '\r' | tee /tmp/s.txt | grep -iE '^HTTP|^location'; grep -q '^HTTP/[0-9.]* 302' /tmp/s.txt; grep -qi '^location: https://bawazirquran.com/wp-content/uploads/bawazir-library-v2/media/not-yet.mp4' /tmp/s.txt
           npx --yes wrangler@4 r2 object delete "badr-videos/$K" --remote
           echo ALL OK
       - name: speed — the latest prayer's video from the hosting, then the same file from R2 (3 tries each)

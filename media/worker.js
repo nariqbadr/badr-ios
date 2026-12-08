@@ -24,7 +24,14 @@ export default {
       const h = await env.MEDIA.head(key);
       return new Response('Range not satisfiable', { status: 416, headers: { ...CORS, 'Content-Range': `bytes */${h ? h.size : 0}` } });
     }
-    if (!obj) return new Response('Not found', { status: 404, headers: CORS });
+    if (!obj) {
+      // a video uploaded from the dashboard is given its R2 address at once and moved here a few minutes later:
+      // until then the hosting's copy plays (never cached, so the R2 copy is used as soon as it is here)
+      if (key.startsWith('site/') && env.SITE_MEDIA) {
+        return new Response(null, { status: 302, headers: { ...CORS, location: env.SITE_MEDIA + '/' + encodeURIComponent(key.slice(5)), 'cache-control': 'no-store' } });
+      }
+      return new Response('Not found', { status: 404, headers: CORS });
+    }
 
     const h = new Headers(CORS);
     obj.writeHttpMetadata(h);
