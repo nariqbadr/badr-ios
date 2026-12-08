@@ -78,7 +78,7 @@ struct PrayerBar: View {
                 Spacer()
                 VStack(alignment: .trailing, spacing: 1) {
                     Text(Hj.weekday(at)).font(plex(10.5, .semibold)).foregroundStyle(p.text)
-                    Text("\(Hj.day(at)) \(Hj.month(at))").font(plex(10.5)).foregroundStyle(p.muted)
+                    Text(rtl("\(Hj.day(at)) \(Hj.month(at))")).font(plex(10.5)).foregroundStyle(p.muted)
                 }
             }
             Spacer(minLength: 4)
@@ -114,7 +114,7 @@ struct PrayerSun: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 0) {
                     if !d.place.isEmpty { Text(d.place).font(plex(10.5)).foregroundStyle(p.muted) }
-                    Text("\(Hj.weekday(at)) \(Hj.day(at)) \(Hj.month(at))").font(amiriB(19)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(rtl("\(Hj.weekday(at)) \(Hj.day(at)) \(Hj.month(at))")).font(amiriB(19)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 0) { Text(Hj.greg(at)).font(plex(10.5)).foregroundStyle(p.muted); Text(Hj.ah(Hj.year(at))).font(plex(10.5)).foregroundStyle(p.muted) }
@@ -399,10 +399,17 @@ struct WirdSized: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 10), spacing: 5) {
                     ForEach(1...30, id: \.self) { j in
                         let done = j < juz, on = j == juz
-                        Text(j.ar).font(plex(10.5, .semibold)).foregroundStyle(done ? p.bg : on ? p.text : p.muted).frame(maxWidth: .infinity).frame(height: 28)
+                        Text(j.ar).font(plex(10.5, .semibold)).foregroundStyle(done ? p.bg : on ? p.text : p.muted).frame(maxWidth: .infinity).frame(height: 34)
                             .background(RoundedRectangle(cornerRadius: 8).fill(done ? p.text.opacity(0.85) : p.text.opacity(on ? 0.14 : 0.05)))
                             .overlay { if on { RoundedRectangle(cornerRadius: 8).stroke(p.text, lineWidth: 1.4) } }
                     }
+                }
+                if let w, w.on {
+                    HStack {
+                        Text(w.from == w.to ? T("صفحة {0}", w.from.ar) : T("صفحة {0} – {1}", w.from.ar, w.to.ar)).font(plex(12, .semibold)).foregroundStyle(p.text)
+                        Spacer()
+                        Text(T("الجزء {0}", juz.ar)).font(plex(11)).foregroundStyle(p.muted)
+                    }.padding(.horizontal, 12).padding(.vertical, 9).background(RoundedRectangle(cornerRadius: 12).fill(p.text.opacity(0.06)))
                 }
                 Spacer(minLength: 0)
                 HStack {
@@ -500,7 +507,12 @@ struct RamadanLarge: View {
                 Text(n.ar).font(amiriB(64)).foregroundStyle(p.text)
                 Text(rtl(T("اليوم {0} من رمضان", n))).font(plex(13, .semibold)).foregroundStyle(p.muted)
                 Spacer(minLength: 0)
-                ProgressView(value: Double(n), total: 30).tint(p.gold).padding(.horizontal, 20)
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(p.text.opacity(0.12))
+                        Capsule().fill(p.gold).frame(width: g.size.width * CGFloat(n) / 30)
+                    }.environment(\.layoutDirection, WL.dir)
+                }.frame(height: 5).padding(.horizontal, 20)
                 Text(T("رمضان كريم")).font(plex(10.5)).foregroundStyle(p.muted)
             case .eid:
                 Text(T("عيد الفطر")).font(WL.ar ? ruqaaF(40) : amiriB(32)).foregroundStyle(p.gold)

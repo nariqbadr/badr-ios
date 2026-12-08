@@ -24,7 +24,7 @@ private struct Bare<V: View, B: View>: View {
 }
 private func photoBg(_ n: String, small: Bool = true) -> some View {
     ZStack {
-        if let p = Bundle.main.path(forResource: n, ofType: "jpg"), let im = UIImage(contentsOfFile: p) { Image(uiImage: im).resizable().scaledToFill() }
+        Color.clear.overlay { if let p = Bundle.main.path(forResource: n, ofType: "jpg"), let im = UIImage(contentsOfFile: p) { Image(uiImage: im).resizable().scaledToFill() } }.clipped()
         LinearGradient(colors: [.black.opacity(0.15), .clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
     }
 }
