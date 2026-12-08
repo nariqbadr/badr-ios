@@ -135,7 +135,7 @@ struct RootView: View {
             // the widgets of the Two Holy Mosques (7 Dec): the live stream of a mosque, a prayer to watch, their row of prayers
             case "live": ui.go(.liveAt(p.count >= 2 && p[1] == "md" ? "md" : "mk"))
             case "watchid": if p.count >= 2 { ui.openWatch(p[1].removingPercentEncoding ?? p[1]) }
-            case "haram": RecKind.value = "video"; ui.go(.recitations)
+            case "haram": RecKind.haram()
             default: ui.go(.home)
             }
         }
