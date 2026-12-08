@@ -121,7 +121,10 @@ struct SkyPhotoView: View {
             let w = g.size.width, h = g.size.height
             ZStack(alignment: .topLeading) {
                 if let img = SkyImages.image(key, small: small) {
-                    Image(uiImage: img).resizable().scaledToFill().frame(width: w, height: h, alignment: .bottom).clipped()
+                    // 8 Dec: on the widgets the sky only — the photos end in a dark line of sea that read as a black band under the times
+                    let cut: CGFloat = small ? 0.22 : 0
+                    Image(uiImage: img).resizable().scaledToFill().frame(width: w, height: h / (1 - cut), alignment: .bottom)
+                        .frame(width: w, height: h, alignment: .top).clipped()
                 } else { SkyPick.ground(key) }
                 if SkyPick.moonOn(key) && SkyPick.litFraction(moonDay) >= 0.04, let moon = SkyImages.image("moon", small: small, ext: "png") {
                     let r = max(9, w * moonR), c = CGPoint(x: w * moonAt.x, y: h * moonAt.y)
