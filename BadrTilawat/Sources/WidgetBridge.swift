@@ -10,7 +10,7 @@ enum WidgetBridge {
     private static var d: UserDefaults? { UserDefaults(suiteName: group) }
     private struct Prayer: Codable { let key: String; let name: String; let at: Double; var iq: Double? = nil }
     private struct WirdW: Codable { let on: Bool; let from: Int; let to: Int; let surah: String; let percent: Int; let khatmas: Int; let done: Bool }
-    private struct Ayah: Codable { let day: String; let s: Int; let a: Int; let surah: String; let text: String }
+    private struct Ayah: Codable { let day: String; let s: Int; let a: Int; let surah: String; let text: String; var tf: String? = nil }
     private struct Now: Codable { let title: String; let sub: String; let playing: Bool; let art: String }
     private struct Pal: Codable { let bg: String, surface: String, text: String, muted: String, gold: String, onGold: String; let dark: Bool }
     private struct PalOpt: Codable { let key: String; let name: String; let pal: Pal }
@@ -181,6 +181,19 @@ enum WidgetBridge {
             return Ayah(day: f.string(from: day), s: s, a: a, surah: tr("سورة {0}", Quran.surahs[s - 1]), text: MushafData.text(MushafData.gid(s, a)))
         }
         put("w_ayahs", out)
+        // the large widget shows the muyassar tafsir under the ayah (Arabic only), fetched once a day and kept
+        if L.code == "ar" {
+            Task { @MainActor in
+                var withTf = out, got = false
+                for i in withTf.indices {
+                    let k = "w_tf_\(withTf[i].s):\(withTf[i].a)"
+                    if let c = d?.string(forKey: k) { withTf[i].tf = c; got = true; continue }
+                    if i > 1 { continue }
+                    if let t = await Repo.shared.tafsir(withTf[i].s)[withTf[i].a], !t.isEmpty { d?.set(t, forKey: k); withTf[i].tf = t; got = true }
+                }
+                if got { put("w_ayahs", withTf); WidgetCenter.shared.reloadTimelines(ofKind: "ayah") }
+            }
+        }
         // short ones for the lock screen (a few words between the ornate brackets)
         let short: [Ayah] = (0..<7).compactMap { k in
             guard let day = cal.date(byAdding: .day, value: k, to: Date()) else { return nil }
@@ -249,16 +262,16 @@ enum WidgetBridge {
                 let key = "hp\(i)|" + t.cover
                 guard !sentPics.contains(key), let u = Repo.media(t.cover) else { continue }
                 sentPics.insert(key)
-                Task { if let im = await ImageCache.shared.load(u), let sm = im.preparingThumbnail(of: CGSize(width: 320, height: 180)), let j = sm.jpegData(compressionQuality: 0.75) { d?.set(j, forKey: "w_hpimg_\(i)"); WidgetCenter.shared.reloadTimelines(ofKind: "hpray") } }
+                Task { if let im = await ImageCache.shared.load(u), let sm = im.preparingThumbnail(of: i == 0 ? CGSize(width: 720, height: 405) : CGSize(width: 320, height: 180)), let j = sm.jpegData(compressionQuality: 0.75) { d?.set(j, forKey: "w_hpimg_\(i)"); WidgetCenter.shared.reloadTimelines(ofKind: "hpray") } }
             }
         }
         for (id, ph) in Dictionary(faces, uniquingKeysWith: { a, _ in a }) {
             let key = "imam|" + id + "|" + ph
             guard !sentPics.contains(key), let u = Repo.media(ph) else { continue }
             sentPics.insert(key)
-            Task { if let im = await ImageCache.shared.load(u), let sm = im.preparingThumbnail(of: CGSize(width: 150, height: 150 * im.size.height / max(1, im.size.width))), let j = sm.jpegData(compressionQuality: 0.8) { d?.set(j, forKey: "w_imam_" + id); WidgetCenter.shared.reloadTimelines(ofKind: "imam") } }
+            Task { if let im = await ImageCache.shared.load(u), let sm = im.preparingThumbnail(of: CGSize(width: 420, height: 420 * im.size.height / max(1, im.size.width))), let j = sm.jpegData(compressionQuality: 0.8) { d?.set(j, forKey: "w_imam_" + id); WidgetCenter.shared.reloadTimelines(ofKind: "imam") } }
         }
-        WidgetCenter.shared.reloadTimelines(ofKind: "imam"); WidgetCenter.shared.reloadTimelines(ofKind: "hpray")
+        WidgetCenter.shared.reloadTimelines(ofKind: "imam"); WidgetCenter.shared.reloadTimelines(ofKind: "hpray"); WidgetCenter.shared.reloadTimelines(ofKind: "live")
     }
     private static var lastNow = ""
     private static var lastArt = ""

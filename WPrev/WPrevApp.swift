@@ -15,6 +15,20 @@ private struct Frame<V: View>: View {
     }
 }
 
+/// a widget drawn edge to edge (photos), with what WidgetKit would put behind it
+private struct Bare<V: View, B: View>: View {
+    let w: CGFloat, h: CGFloat; let bg: B; let v: V
+    var body: some View {
+        ZStack { bg; v }.frame(width: w, height: h).clipShape(RoundedRectangle(cornerRadius: 22)).environment(\.layoutDirection, WL.dir)
+    }
+}
+private func photoBg(_ n: String, small: Bool = true) -> some View {
+    ZStack {
+        if let p = Bundle.main.path(forResource: n, ofType: "jpg"), let im = UIImage(contentsOfFile: p) { Image(uiImage: im).resizable().scaledToFill() }
+        LinearGradient(colors: [.black.opacity(0.15), .clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
+    }
+}
+
 struct Shots: View {
     @State private var done = false
     var body: some View {
@@ -128,6 +142,40 @@ struct Shots: View {
                 save("N-\(tk)-hp-large", Frame(w: 364, h: 382, bg: pp.bg, radius: 22, v: HPView(forced: .systemLarge, e: HPEntry(date: now, pal: pp))))
                 save("N-\(tk)-tasbih-medium", Frame(w: 364, h: 170, bg: pp.bg, radius: 22, v: TasbihView(e: TasbihEntry(date: now, pal: pp), forced: .systemMedium)))
                 save("N-\(tk)-dhikr-large", Frame(w: 364, h: 382, bg: pp.bg, radius: 22, v: DhikrWidgetView(e: DhikrEntry(date: now, label: T("أذكار الصباح"), text: "أصبحنا وأصبح الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير", count: 1, pal: pp), forced: .systemLarge)))
+                // 8 Dec: each widget's three sizes
+                let d = PDay(now), sp = WSky.pal(WSky.key(now))
+                func sky<V: View>(_ v: V, _ w: CGFloat, _ h: CGFloat) -> some View {
+                    ZStack { SkyPhotoView(key: WSky.key(now), moonDay: 22, small: true, moonAt: CGPoint(x: 0.5, y: 0.45), moonR: 0.035); LinearGradient(colors: [.black.opacity(0.28), .black.opacity(0.08), .black.opacity(0.32)], startPoint: .top, endPoint: .bottom); v.padding(16) }
+                        .frame(width: w, height: h).clipShape(RoundedRectangle(cornerRadius: 22)).environment(\.layoutDirection, WL.dir)
+                }
+                save("Z-\(tk)-prayer-small", sky(PrayerRing(d: d, p: sp), 170, 170))
+                save("Z-\(tk)-prayer-medium", sky(PrayerBar(d: d, p: sp, at: now), 364, 170))
+                save("Z-\(tk)-prayer-large", Frame(w: 364, h: 382, bg: pp.bg, radius: 22, v: PrayerSun(d: d, p: pp, at: now)))
+                save("Z-\(tk)-imam-small", Bare(w: 170, h: 170, bg: pp.bg, v: ImamSmall(at: now, p: pp)))
+                save("Z-\(tk)-imam-medium", Bare(w: 364, h: 170, bg: pp.bg, v: ImamWide(at: now, p: pp).padding(14)))
+                save("Z-\(tk)-imam-large", Bare(w: 364, h: 382, bg: pp.bg, v: ImamDay(at: now, p: pp).padding(16)))
+                save("Z-\(tk)-hp-small", Bare(w: 170, h: 170, bg: pp.bg, v: HPSizes(fam: .systemSmall, p: pp)))
+                save("Z-\(tk)-hp-medium", Bare(w: 364, h: 170, bg: pp.bg, v: HPSizes(fam: .systemMedium, p: pp).padding(10)))
+                save("Z-\(tk)-hp-large", Bare(w: 364, h: 382, bg: pp.bg, v: HPSizes(fam: .systemLarge, p: pp).padding(12)))
+                var ayt = Shared.Ayah(day: "", s: 2, a: 286, surah: "سورة البقرة", text: "لَا يُكَلِّفُ ٱللَّهُ نَفۡسًا إِلَّا وُسۡعَهَاۚ لَهَا مَا كَسَبَتۡ وَعَلَيۡهَا مَا ٱكۡتَسَبَتۡۗ")
+                ayt.tf = "لا يكلف الله نفسًا إلا ما تطيقه، لها ثواب ما عملت من خير، وعليها وزر ما اكتسبت من شر."
+                let aye = AyahEntry(date: now, ayah: ayt, pal: pp, short: Shared.Ayah(day: "", s: 94, a: 5, surah: "الشرح", text: "فَإِنَّ مَعَ ٱلۡعُسۡرِ يُسۡرًا"))
+                save("Z-\(tk)-ayah-small", Frame(w: 170, h: 170, bg: pp.bg, radius: 22, v: AyahSized(e: aye, large: false)))
+                save("Z-\(tk)-ayah-large", Frame(w: 364, h: 382, bg: pp.bg, radius: 22, v: AyahSized(e: aye, large: true)))
+                save("Z-\(tk)-wird-small", Frame(w: 170, h: 170, bg: pp.bg, radius: 22, v: WirdSized(p: pp, large: false)))
+                save("Z-\(tk)-wird-large", Frame(w: 364, h: 382, bg: pp.bg, radius: 22, v: WirdSized(p: pp, large: true)))
+                save("Z-\(tk)-hijri-small", Frame(w: 170, h: 170, bg: pp.bg, radius: 22, v: HijriSmall(at: now, p: pp)))
+                save("Z-\(tk)-hijri-medium", Frame(w: 364, h: 170, bg: pp.bg, radius: 22, v: HijriWide(at: now, p: pp)))
+                save("Z-\(tk)-tasbih-small", Frame(w: 170, h: 170, bg: pp.bg, radius: 22, v: TasbihBeads(p: pp, word: "سبحان الله", n: 21, of: 33)))
+                save("Z-\(tk)-ram-large", Frame(w: 364, h: 382, bg: pp.bg, radius: 22, v: RamadanLarge(at: now, p: pp)))
+                save("Z-\(tk)-ram-large-in", Frame(w: 364, h: 382, bg: pp.bg, radius: 22, v: RamadanLarge(at: inRam, p: pp)))
+                let se = SimpleEntry(date: now, pal: pp)
+                save("Z-\(tk)-asma-small", Frame(w: 170, h: 170, bg: pp.bg, radius: 22, v: AsmaView(e: se, forced: .systemSmall)))
+                save("Z-\(tk)-asma-medium", Frame(w: 364, h: 170, bg: pp.bg, radius: 22, v: AsmaView(e: se, forced: .systemMedium)))
+                save("Z-\(tk)-friday-small", Bare(w: 170, h: 170, bg: photoBg("wp-dome"), v: FridayView(e: se, forced: .systemSmall)))
+                save("Z-\(tk)-friday-medium", Bare(w: 364, h: 170, bg: pp.bg, v: FridayView(e: se, forced: .systemMedium)))
+                save("Z-\(tk)-live-small", Bare(w: 170, h: 170, bg: photoBg("wp-mataf"), v: LiveView(e: se, forced: .systemSmall)))
+                save("Z-\(tk)-live-medium", Bare(w: 364, h: 170, bg: photoBg("wp-mataf"), v: LiveView(e: se, forced: .systemMedium)))
                 save("N-\(tk)-dhikr-medium", Frame(w: 364, h: 170, bg: pp.bg, radius: 22, v: DhikrWidgetView(e: DhikrEntry(date: now, label: T("أذكار الصباح"), text: "سبحان الله وبحمده، سبحان الله العظيم", count: 100, pal: pp), forced: .systemMedium)))
             }
         }

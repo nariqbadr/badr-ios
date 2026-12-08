@@ -8,7 +8,7 @@ enum Shared {
     static var d: UserDefaults { UserDefaults(suiteName: group) ?? .standard }
     struct Prayer: Codable { let key: String; let name: String; let at: Double; var iq: Double? = nil }
     struct Wird: Codable { let on: Bool; let from: Int; let to: Int; let surah: String; let percent: Int; let khatmas: Int; let done: Bool }
-    struct Ayah: Codable { let day: String; let s: Int; let a: Int; let surah: String; let text: String }
+    struct Ayah: Codable { let day: String; let s: Int; let a: Int; let surah: String; let text: String; var tf: String? = nil }
     struct Now: Codable { let title: String; let sub: String; let playing: Bool; let art: String }
     struct Pal: Codable { let bg: String, surface: String, text: String, muted: String, gold: String, onGold: String; let dark: Bool }
     /// every palette of the app, by name, so each widget can have its own
@@ -158,6 +158,15 @@ struct AyahWidgetView: View {
     }
     private var home: some View {
         let p = e.pal
+        return Group {
+            if fam == .systemMedium { wide } else { AyahSized(e: e, large: fam == .systemLarge) }
+        }
+        .modifier(WCard(p: p))
+        .environment(\.layoutDirection, WL.dir)
+        .widgetURL(URL(string: e.ayah.map { "badr://ayah/\($0.s)/\($0.a)" } ?? "badr://home"))
+    }
+    private var wide: some View {
+        let p = e.pal
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(T("آية اليوم")).font(plex(11.5, .semibold)).foregroundStyle(p.gold)
@@ -169,9 +178,6 @@ struct AyahWidgetView: View {
                 .multilineTextAlignment(.center).lineSpacing(6).minimumScaleFactor(0.45).frame(maxWidth: .infinity)
             Spacer(minLength: 0)
         }
-        .modifier(WCard(p: p))
-        .environment(\.layoutDirection, WL.dir)
-        .widgetURL(URL(string: e.ayah.map { "badr://ayah/\($0.s)/\($0.a)" } ?? "badr://home"))
     }
 }
 struct AyahWidget: Widget {

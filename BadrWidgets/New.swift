@@ -150,6 +150,14 @@ struct HijriView: View {
         return (0..<7).map { String(f.string(from: Date(timeIntervalSince1970: 1_700_352_000 + Double($0) * 86400)).prefix(2)) }
     }
     var body: some View {
+        if fam == .systemLarge { month } else {
+            Group { if fam == .systemSmall { HijriSmall(at: e.date, p: e.pal) } else { HijriWide(at: e.date, p: e.pal) } }
+            .modifier(WInkCard(p: e.pal))
+            .environment(\.layoutDirection, WL.dir)
+            .widgetURL(URL(string: "badr://prayer"))
+        }
+    }
+    @ViewBuilder private var month: some View {
         let cal = Hj.cal, p = e.pal, d = Hj.day(e.date)
         let len = cal.range(of: .day, in: .month, for: e.date)?.count ?? 30
         let day1 = Calendar.current.date(byAdding: .day, value: -(d - 1), to: e.date) ?? e.date
@@ -212,7 +220,7 @@ struct HijriWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "hijri", intent: ColorIntent.self, provider: HijriProvider()) { HijriView(e: $0) }
             .configurationDisplayName(T("التقويم الهجري")).description(T("الشهر الهجري كاملًا واليوم فيه، مع الأيام البيض وما يقترب من المناسبات"))
-            .supportedFamilies([.systemMedium, .systemLarge])
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
@@ -273,25 +281,23 @@ struct ImamView: View {
     var body: some View {
         let mine = (Shared.d.string(forKey: "w_liveMosque") ?? "mk") == "md" ? "md" : "mk"
         Group {
-            if fam == .systemSmall { ImamCol(m: mine, at: e.date, p: e.pal, small: true) }
-            else {
-                HStack(spacing: 10) {
-                    ImamCol(m: "mk", at: e.date, p: e.pal, small: false)
-                    Rectangle().fill(e.pal.gold.opacity(0.3)).frame(width: 0.5)
-                    ImamCol(m: "md", at: e.date, p: e.pal, small: false)
-                }
+            switch fam {
+            case .systemSmall: ImamSmall(at: e.date, p: e.pal)
+            case .systemLarge: ImamDay(at: e.date, p: e.pal).padding(16)
+            default: ImamWide(at: e.date, p: e.pal).padding(14)
             }
         }
         .modifier(WInkCard(p: e.pal))
         .environment(\.layoutDirection, WL.dir)
-        .widgetURL(URL(string: "badr://live/" + (fam == .systemSmall ? mine : "mk")))
+        .widgetURL(URL(string: "badr://live/" + mine))
     }
 }
 struct ImamWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "imam", intent: ColorIntent.self, provider: ImamProvider()) { ImamView(e: $0) }
             .configurationDisplayName(T("من يؤم الآن")).description(T("إمام الصلاة الحالية أو القادمة في المسجد الحرام والمسجد النبوي، بصورته"))
-            .supportedFamilies([.systemSmall, .systemMedium])
+            .contentMarginsDisabled()
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
@@ -312,8 +318,18 @@ struct HPView: View {
     @Environment(\.widgetFamily) private var famEnv
     private var fam: WidgetFamily { forced ?? famEnv }
     var body: some View {
+        let p = e.pal
+        Group {
+            if fam == .systemSmall { HPSizes(fam: fam, p: p) }
+            else { HPSizes(fam: fam, p: p).padding(fam == .systemLarge ? 12 : 10) }
+        }
+        .modifier(WInkCard(p: p))
+        .environment(\.layoutDirection, WL.dir)
+        .widgetURL(URL(string: "badr://haram"))
+    }
+    private var old: some View {
         let l = Shared.read("w_hp", [HPItem].self) ?? [], p = e.pal, n = Shared.d.integer(forKey: "w_hpCount")
-        VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(T("أحدث صلوات الحرمين")).font(plex(12.5, .semibold)).foregroundStyle(p.text)
                 Spacer()
@@ -349,9 +365,6 @@ struct HPView: View {
                 }
             }
         }
-        .modifier(WInkCard(p: p))
-        .environment(\.layoutDirection, WL.dir)
-        .widgetURL(URL(string: "badr://haram"))
     }
     private func pic(_ i: Int) -> UIImage? { Shared.d.data(forKey: "w_hpimg_\(i)").flatMap { UIImage(data: $0) } }
     private func thumb(_ i: UIImage?, _ p: WPal) -> some View {
@@ -364,7 +377,8 @@ struct HPWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "hpray", intent: ColorIntent.self, provider: HPProvider()) { HPView(e: $0) }
             .configurationDisplayName(T("أحدث صلوات الحرمين")).description(T("آخر ما سُجّل من صلوات المسجد الحرام والمسجد النبوي — المس لتشاهد"))
-            .supportedFamilies([.systemMedium, .systemLarge])
+            .contentMarginsDisabled()
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 

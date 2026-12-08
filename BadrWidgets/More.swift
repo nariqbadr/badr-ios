@@ -457,7 +457,7 @@ struct PrayerWidgetView: View {
         let p = onSky ? sky : e.pal
         Group {
             switch fam {
-            case .systemSmall: NextSmall(d: d, p: p).overlay(alignment: .topTrailing) { WxCorner(at: e.date).offset(x: 4, y: -4) }.shadow(color: .black.opacity(0.4), radius: 3)
+            case .systemSmall: PrayerRing(d: d, p: p).shadow(color: .black.opacity(0.35), radius: 3)
             case .accessoryRectangular:
                 // like the lock screen's own: «العصر ٢:٣٧ م» and the time left under it
                 VStack(alignment: .leading, spacing: 0) {
@@ -474,8 +474,8 @@ struct PrayerWidgetView: View {
                 } else { Image(systemName: "moon.stars") }
             case .accessoryInline:
                 if let n = d.next { Text(rtl("\(n.name) \(PDay.hm(n.at)) \(PDay.ampm(n.at))")) } else { Text(T("مواقيت الصلاة")) }
-            case .systemLarge: DayLarge(e: DayEntry(date: e.date, pal: e.pal))
-            default: PrayerRow(at: e.date, p: p, hijri: true).overlay(alignment: .top) { WxCorner(at: e.date).offset(y: 2) }.shadow(color: .black.opacity(0.4), radius: 3)
+            case .systemLarge: PrayerSun(d: d, p: p, at: e.date)
+            default: PrayerBar(d: d, p: p, at: e.date).shadow(color: .black.opacity(0.35), radius: 3)
             }
         }
         .modifier(PrayerBg(at: e.date, p: e.pal, sky: onSky, acc: [.accessoryRectangular, .accessoryInline, .accessoryCircular].contains(fam)))
@@ -559,6 +559,7 @@ struct RamadanView: View {
                 case .eid: Text(T("عيد مبارك"))
                 }
             case .systemMedium: RamadanMedium(s: s, p: p, maghrib: maghrib, at: e.date)
+            case .systemLarge: RamadanLarge(at: e.date, p: p)
             default: RamadanSmall(s: s, p: p, maghrib: maghrib, at: e.date)
             }
         }
@@ -685,7 +686,7 @@ struct RamadanWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "ramadan", intent: ColorIntent.self, provider: RamadanProvider()) { RamadanView(e: $0) }
             .configurationDisplayName(T("رمضان")).description(T("كم يومًا بقي على رمضان، وفي رمضان: اليوم والوقت المتبقي للإفطار"))
-            .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
 
@@ -744,6 +745,8 @@ struct TasbihView: View {
                         }.padding(4)
                     }
                 } else {
+                TasbihBeads(p: p, word: word, n: n, of: of)
+                if false {
                 VStack(spacing: 2) {
                     Text(word).font(amiri(19)).foregroundStyle(p.gold).lineLimit(1).minimumScaleFactor(0.7)
                     ZStack {
@@ -753,6 +756,7 @@ struct TasbihView: View {
                     }.padding(.horizontal, 22)
                     Text(T("من {0} · اليوم {1}", of, Tasbih.total)).font(plex(10.5)).foregroundStyle(p.muted)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
                 }
             }.buttonStyle(.plain)
             Button(intent: TasbihReset()) { Image(systemName: "arrow.counterclockwise").font(.system(size: 12, weight: .semibold)).foregroundStyle(p.muted).frame(width: 26, height: 26).background(Circle().fill(p.surface)) }.buttonStyle(.plain)
@@ -879,8 +883,15 @@ struct WirdView: View {
     let e: IbadaEntry
     @Environment(\.widgetFamily) private var fam
     var body: some View {
+        let p = e.pal
+        Group { if fam == .systemMedium { wide } else { WirdSized(p: p, large: fam == .systemLarge) } }
+        .containerBackground(for: .widget) { WInk(p: p) }
+        .environment(\.layoutDirection, WL.dir)
+        .widgetURL(URL(string: "badr://wird"))
+    }
+    private var wide: some View {
         let p = e.pal, w = Shared.read("w_wird", Shared.Wird.self)
-        VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(T("وردك اليوم")).font(plex(12, .bold)).foregroundStyle(p.gold)
                 Spacer()
@@ -904,20 +915,17 @@ struct WirdView: View {
                 Spacer(minLength: 0)
             }
         }
-        .containerBackground(for: .widget) { WInk(p: p) }
-        .environment(\.layoutDirection, WL.dir)
-        .widgetURL(URL(string: "badr://wird"))
     }
 }
 struct WirdWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "wird", intent: ColorIntent.self, provider: WuduProvider()) { WirdView(e: $0) }
             .configurationDisplayName(T("الورد اليومي")).description(T("ورد اليوم من المصحف ونسبة الختمة"))
-            .supportedFamilies([.systemSmall, .systemMedium])
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
 /// a bundle holds ten at most: the rest in this one
 struct MoreWidgets: WidgetBundle {
-    var body: some Widget { TasbihWidget(); IbadaWidget(); WuduWidget(); WirdWidget() }
+    var body: some Widget { TasbihWidget(); IbadaWidget(); WuduWidget(); WirdWidget(); SizesWidgets().body }
 }
