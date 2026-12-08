@@ -81,6 +81,9 @@ jobs:
       - name: publish
         run: python3 rec/publish.py
         env:
+          # 8 Dec: the video on Cloudflare R2 (rec/publish.py r2_put); without the token it goes to the site as before
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 9ea6c7f07001cc6db5a4b833ba437704
           BZ_REC_KEY: ${{ secrets.BZ_REC_KEY }}
           VOICE_APPLY: '1'   # 5 Dec: the check on our 10 prayers passed (the right imam every time, no wrong name)
           IA_ACCESS_KEY: ${{ secrets.IA_ACCESS_KEY }}
