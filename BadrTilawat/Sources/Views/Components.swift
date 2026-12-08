@@ -397,6 +397,7 @@ struct NowMark: View {
 }
 
 struct TrackRow: View {
+    @ObservedObject private var newSeen = NewSeen.shared   // «جديد» goes once played or opened
     /// redraws when a translated title arrives
     @ObservedObject private var autoTr = AutoTr.shared
     let t: Track; let list: [Track]
@@ -454,6 +455,7 @@ struct TrackRow: View {
 
 /// «أحدث التلاوات» on the home page: the reciter's picture with the surah on it, swiped sideways.
 struct TrackCard: View {
+    @ObservedObject private var newSeen = NewSeen.shared   // «جديد» goes once played or opened
     let t: Track; let list: [Track]
     @EnvironmentObject var player: AudioPlayer
     /* UI actions only: reading it does not redraw this view on every tab or sheet change */ private var ui: UIState { UIState.shared! }

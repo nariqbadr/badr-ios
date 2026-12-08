@@ -514,6 +514,7 @@ struct WatchView: View {
             ui.videoFull = false; v.layer.videoGravity = .resizeAspect; if full { full = false; rotate(false) }
         }
         .onAppear {
+            NewSeen.shared.mark(id)
             // the simulator's tests (BZ_WATCHPLAY=quality:second): the copy and the saved place, then «play» 2 seconds on
             if RootView.shot != nil, let w = ProcessInfo.processInfo.environment["BZ_WATCHPLAY"], let t {
                 let p = w.split(separator: ":").compactMap { Double($0) }

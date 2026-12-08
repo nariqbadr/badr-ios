@@ -138,7 +138,14 @@ func relAgo(_ t: Track) -> String {
 /// «هذا الأسبوع» / «هذا الشهر» / «قبل ذلك»
 func ageGroup(_ t: Track) -> String { let d = Date().timeIntervalSince(t.stamp) / 86400; return d < 7 ? tr("هذا الأسبوع") : d < 31 ? tr("هذا الشهر") : tr("قبل ذلك") }
 /// «جديد» for the number of days the dashboard sets (14 by default).
+/// «جديد» goes once the recitation was played or opened here (kept on the phone; the newest 300)
+@MainActor final class NewSeen: ObservableObject {
+    static let shared = NewSeen()
+    @Published private(set) var ids: [String] = UserDefaults.standard.stringArray(forKey: "newSeen") ?? []
+    func mark(_ id: String) { guard !id.isEmpty, !ids.contains(id) else { return }; ids = Array((ids + [id]).suffix(300)); UserDefaults.standard.set(ids, forKey: "newSeen") }
+}
 @MainActor func isNewTrack(_ t: Track) -> Bool {
+    if NewSeen.shared.ids.contains(t.id) { return false }
     let days = Repo.shared.data?.site.j["newBadgeDays"].isNull == false ? Repo.shared.data!.site.j["newBadgeDays"].int : 14
     guard days > 0, let d = Fmt.parse(t.createdAt.isEmpty ? t.publishAt : t.createdAt) else { return false }
     return Date().timeIntervalSince(d) < Double(days) * 86400

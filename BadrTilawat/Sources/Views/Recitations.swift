@@ -169,6 +169,7 @@ struct KindTabs: View {
 
 /// The first video, large.
 struct VideoHero: View {
+    @ObservedObject private var newSeen = NewSeen.shared   // «جديد» goes once played or opened
     let t: Track
     /* UI actions only: reading it does not redraw this view on every tab or sheet change */ private var ui: UIState { UIState.shared! }
     @Environment(\.pal) private var c
@@ -418,6 +419,7 @@ private func colHours(_ s: Int) -> String { let h = s / 3600, m = Int((Double(s 
 
 /// The collections as a row of cards (the featured one first; 8 Dec: framed like the others), each opening its page.
 struct CollectionsRow: View {
+    @ObservedObject private var newSeen = NewSeen.shared   // «جديد» goes once played or opened
     let cols: [TrackCollection]; let showReciter: Bool
     @EnvironmentObject var repo: Repo
     /* UI actions only */ private var ui: UIState { UIState.shared! }
