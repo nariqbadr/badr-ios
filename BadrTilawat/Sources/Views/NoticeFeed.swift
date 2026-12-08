@@ -45,7 +45,7 @@ enum NoticeFeed {
 
     @MainActor static func items(_ repo: Repo) -> [Item] {
         let log = d.array(forKey: "pushLog") as? [[String: Any]] ?? []
-        let key = "\(ObjectIdentifier(repo).hashValue):\(repo.data?.recitations.count ?? -1):\(repo.data?.notices.count ?? -1):\(repo.data?.recitations.first?.id ?? ""):\(log.count):\((log.first?["id"] as? String) ?? ""):\(Int(Date().timeIntervalSince1970 / 600))"
+        let key = "\(L.code):\(ObjectIdentifier(repo).hashValue):\(repo.data?.recitations.count ?? -1):\(repo.data?.notices.count ?? -1):\(repo.data?.recitations.first?.id ?? ""):\(log.count):\((log.first?["id"] as? String) ?? ""):\(Int(Date().timeIntervalSince1970 / 600))"
         if let c = cache, c.key == key { return c.items }
         var out: [Item] = []
         for n in repo.data?.notices ?? [] {
@@ -96,6 +96,7 @@ struct NoticesSheet: View {
     @Environment(\.pal) private var c
     @Environment(\.dismiss) private var dismiss
     @State private var seen = NoticeFeed.seen
+    @ObservedObject private var autoTr = AutoTr.shared
     var body: some View {
         let list = NoticeFeed.items(repo)
         let unread = list.filter { !seen.contains($0.id) }
@@ -120,11 +121,11 @@ struct NoticesSheet: View {
                             SiteIcon(name: n.icon == "headphones" ? "play" : n.icon, size: 19, color: c.gold).frame(width: 38, height: 38).background(Circle().fill(c.gold.opacity(new ? 0.18 : 0.08)))
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack(alignment: .firstTextBaseline) {
-                                    Text(n.title).font(F.plex(15, new ? .bold : .semibold)).foregroundStyle(c.text).lineLimit(2)
+                                    Text(AutoTr.shared.t(n.title)).font(F.plex(15, new ? .bold : .semibold)).foregroundStyle(c.text).lineLimit(2)
                                     Spacer(minLength: 6)
                                     if n.at > .distantPast { Text(Self.ago(n.at)).font(F.plex(11.5)).foregroundStyle(c.faint) }
                                 }
-                                if !n.text.isEmpty { Text(n.text).font(F.plex(13.5)).foregroundStyle(c.muted).multilineTextAlignment(.leading).lineLimit(3) }
+                                if !n.text.isEmpty { Text(AutoTr.shared.t(n.text)).font(F.plex(13.5)).foregroundStyle(c.muted).multilineTextAlignment(.leading).lineLimit(3) }
                             }
                             if new { Circle().fill(c.gold).frame(width: 8, height: 8).padding(.top, 8) }
                         }
