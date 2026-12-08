@@ -4,6 +4,7 @@ jobs:
   t:
     runs-on: ubuntu-latest
     steps:
+      - run: curl -fsSL "https://bawazirquran.com/?nocache=$RANDOM" | grep -oE '(site|maker|ayah-split)\.(js|css)\?ver=[0-9.]+' | sort -u
       - run: |
           curl -fsSL "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data" | python3 -c "
           import json,sys; d=json.load(sys.stdin); d=d.get('data',d); s=d.get('site',{})
