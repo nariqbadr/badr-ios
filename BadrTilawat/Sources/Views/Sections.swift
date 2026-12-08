@@ -542,27 +542,32 @@ struct NameSheet: View {
 struct WidgetsHelpView: View {
     struct Item { let icon: String; let title: String; let sub: String; let pics: [String] }
     /// the order: the day and its prayers, the Two Holy Mosques, the Quran, remembrance, the rest
-    static let items: [Item] = [
-        Item(icon: "clock", title: "الصلاة القادمة", sub: "الصلاة القادمة والعدّ التنازلي على سماء وقتك وطقسك — وعلى شاشة القفل", pics: ["Z-app-prayer-small", "Z-app-prayer-medium", "Z-app-prayer-large"]),
-        Item(icon: "calendar", title: "مواقيت الصلاة بألوان المظهر", sub: "المواقيت مكتوبة بخط واضح والصلاة القادمة والعدّ التنازلي، بألوان المظهر الذي تختاره", pics: ["N-app-times-small", "N-app-times-medium", "N-app-times-large"]),
-        Item(icon: "calendar", title: "التاريخ ومواقيت الصلاة", sub: "التاريخ الهجري والمواقيت والعدّ التنازلي — صغير ومتوسط وكبير، وعلى شاشة القفل", pics: ["L-ar-day-small", "L-ar-day-row", "L-ar-day-large"]),
-        Item(icon: "calendar", title: "اليوم بالخط ومواقيت الصلاة", sub: "اسم اليوم بالخط مع التاريخ الهجري والمواقيت", pics: ["L-ar-day-callig"]),
-        Item(icon: "calendar", title: "إطار المصحف", sub: "التاريخ الهجري في إطار مزدوج مع المواقيت والعدّ التنازلي", pics: ["L-ar-day-frame"]),
-        Item(icon: "calendar", title: "التقويم الهجري", sub: "الشهر الهجري كاملًا واليوم فيه، مع الأيام البيض وما يقترب من المناسبات", pics: ["Z-app-hijri-small", "Z-app-hijri-medium", "N-app-hijri-large"]),
-        Item(icon: "user", title: "من يؤم الآن", sub: "إمام الصلاة الحالية أو القادمة في المسجد الحرام والمسجد النبوي، بصورته", pics: ["Z-app-imam-small", "Z-app-imam-medium", "Z-app-imam-large"]),
-        Item(icon: "play", title: "أحدث صلوات الحرمين", sub: "آخر ما سُجّل من صلوات المسجد الحرام والمسجد النبوي — المس لتشاهد", pics: ["Z-app-hp-small", "Z-app-hp-medium", "Z-app-hp-large"]),
-        Item(icon: "book", title: "آية اليوم", sub: "آية تتغير كل يوم؛ وعلى شاشة القفل آية قصيرة بين القوسين المزخرفين", pics: ["Z-app-ayah-small", "L-ar-ayah", "Z-app-ayah-large"]),
-        Item(icon: "scroll", title: "الورد اليومي", sub: "ورد اليوم ونسبة الختمة", pics: ["Z-app-wird-small", "Z-app-wird-large"]),
-        Item(icon: "beads", title: "الأذكار", sub: "أذكار الصباح والمساء والنوم حسب الوقت", pics: ["L-ar-dhikr", "N-app-dhikr-medium", "N-app-dhikr-large"]),
-        Item(icon: "beads", title: "عدّاد التسبيح", sub: "المس الأداة نفسها لتسبّح", pics: ["Z-app-tasbih-small", "N-app-tasbih-medium"]),
-        Item(icon: "check", title: "عبادات اليوم", sub: "علّم على صلواتك وأذكارك ووردك من الأداة", pics: ["L-ar-ibada"]),
-        Item(icon: "refresh", title: "متابعة الوضوء", sub: "المسها عند الوضوء، ومرة أخرى إذا انتقض", pics: ["L-ar-wudu"]),
-        Item(icon: "play", title: "المشغّل", sub: "التلاوة الحالية — المسه لفتح المشغّل", pics: ["L-ar-player"]),
-        Item(icon: "moon", title: "رمضان", sub: "كم يومًا بقي على رمضان، وفي رمضان: اليوم والوقت المتبقي للإفطار", pics: ["L-ar-ram-small-in", "L-ar-ram-medium", "Z-app-ram-large"]),
-        // 8 Dec: three more
-        Item(icon: "star", title: "اسم اليوم", sub: "اسم من أسماء الله الحسنى كل يوم ومعناه", pics: ["Z-app-asma-small", "Z-app-asma-medium"]),
-        Item(icon: "book", title: "يوم الجمعة", sub: "سورة الكهف وساعة الاستجابة يوم الجمعة، وكم بقي عليها", pics: ["Z-app-friday-small", "Z-app-friday-medium"]),
-        Item(icon: "play", title: "البث المباشر", sub: "البث المباشر من المسجد الحرام أو المسجد النبوي — المس لتشاهد", pics: ["Z-app-live-small", "Z-app-live-medium"])]
+    /// 8 Dec: in groups, each under its heading: the prayers, the Two Holy Mosques, the Quran, remembrance, the calendar
+    static let groups: [(String, [Item])] = [
+        ("الصلاة", [
+            Item(icon: "clock", title: "الصلاة القادمة", sub: "الصلاة القادمة والعدّ التنازلي على سماء وقتك وطقسك — وعلى شاشة القفل", pics: ["Z-app-prayer-small", "Z-app-prayer-medium", "Z-app-prayer-large"]),
+            Item(icon: "calendar", title: "مواقيت الصلاة بألوان المظهر", sub: "المواقيت مكتوبة بخط واضح والصلاة القادمة والعدّ التنازلي، بألوان المظهر الذي تختاره", pics: ["N-app-times-small", "N-app-times-medium", "N-app-times-large"]),
+            Item(icon: "calendar", title: "التاريخ ومواقيت الصلاة", sub: "التاريخ الهجري والمواقيت والعدّ التنازلي — صغير ومتوسط وكبير، وعلى شاشة القفل", pics: ["L-ar-day-small", "L-ar-day-row", "L-ar-day-large"]),
+            Item(icon: "calendar", title: "اليوم بالخط ومواقيت الصلاة", sub: "اسم اليوم بالخط مع التاريخ الهجري والمواقيت", pics: ["L-ar-day-callig"]),
+            Item(icon: "calendar", title: "إطار المصحف", sub: "التاريخ الهجري في إطار مزدوج مع المواقيت والعدّ التنازلي", pics: ["L-ar-day-frame"])]),
+        ("الحرمان الشريفان", [
+            Item(icon: "user", title: "من يؤم الآن", sub: "إمام الصلاة الحالية أو القادمة في المسجد الحرام والمسجد النبوي، بصورته", pics: ["Z-app-imam-small", "Z-app-imam-medium", "Z-app-imam-large"]),
+            Item(icon: "play", title: "أحدث صلوات الحرمين", sub: "آخر ما سُجّل من صلوات المسجد الحرام والمسجد النبوي — المس لتشاهد", pics: ["Z-app-hp-small", "Z-app-hp-medium", "Z-app-hp-large"]),
+            Item(icon: "play", title: "البث المباشر", sub: "البث المباشر من المسجد الحرام أو المسجد النبوي — المس لتشاهد", pics: ["Z-app-live-small", "Z-app-live-medium"])]),
+        ("القرآن الكريم", [
+            Item(icon: "book", title: "آية اليوم", sub: "آية تتغير كل يوم؛ وعلى شاشة القفل آية قصيرة بين القوسين المزخرفين", pics: ["Z-app-ayah-small", "L-ar-ayah", "Z-app-ayah-large"]),
+            Item(icon: "scroll", title: "الورد اليومي", sub: "ورد اليوم ونسبة الختمة", pics: ["Z-app-wird-small", "Z-app-wird-large"]),
+            Item(icon: "book", title: "يوم الجمعة", sub: "سورة الكهف وساعة الاستجابة يوم الجمعة، وكم بقي عليها", pics: ["Z-app-friday-small", "Z-app-friday-medium"]),
+            Item(icon: "play", title: "المشغّل", sub: "التلاوة الحالية — المسه لفتح المشغّل", pics: ["L-ar-player"])]),
+        ("الذكر والعبادة", [
+            Item(icon: "beads", title: "الأذكار", sub: "أذكار الصباح والمساء والنوم حسب الوقت", pics: ["L-ar-dhikr", "N-app-dhikr-medium", "N-app-dhikr-large"]),
+            Item(icon: "beads", title: "عدّاد التسبيح", sub: "المس الأداة نفسها لتسبّح", pics: ["Z-app-tasbih-small", "N-app-tasbih-medium"]),
+            Item(icon: "star", title: "اسم اليوم", sub: "اسم من أسماء الله الحسنى كل يوم ومعناه", pics: ["Z-app-asma-small", "Z-app-asma-medium"]),
+            Item(icon: "check", title: "عبادات اليوم", sub: "علّم على صلواتك وأذكارك ووردك من الأداة", pics: ["L-ar-ibada"]),
+            Item(icon: "refresh", title: "متابعة الوضوء", sub: "المسها عند الوضوء، ومرة أخرى إذا انتقض", pics: ["L-ar-wudu"])]),
+        ("التقويم", [
+            Item(icon: "calendar", title: "التقويم الهجري", sub: "الشهر الهجري كاملًا واليوم فيه، مع الأيام البيض وما يقترب من المناسبات", pics: ["Z-app-hijri-small", "Z-app-hijri-medium", "N-app-hijri-large"]),
+            Item(icon: "moon", title: "رمضان", sub: "كم يومًا بقي على رمضان، وفي رمضان: اليوم والوقت المتبقي للإفطار", pics: ["L-ar-ram-small-in", "L-ar-ram-medium", "Z-app-ram-large"])])]
     @Environment(\.pal) private var c
     private var ui: UIState { UIState.shared! }
     var body: some View {
@@ -577,9 +582,15 @@ struct WidgetsHelpView: View {
                             .padding(.horizontal, 18).padding(.vertical, 9).background(Capsule().fill(c.gold))
                     }.buttonStyle(Press())
                 }
-                ForEach(WidgetsHelpView.items, id: \.title) { it in
-                    Rectangle().fill(c.line).frame(height: 0.5).padding(.vertical, 18)
-                    WidgetShow(title: tr(it.title), sub: tr(it.sub), shapes: it.pics.map { WShape.pic($0) }) { EmptyView() }
+                ForEach(WidgetsHelpView.groups, id: \.0) { g in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(tr(g.0)).font(F.amiri(24)).foregroundStyle(c.gold)
+                        Rectangle().fill(c.gold.opacity(0.25)).frame(height: 1)
+                    }.padding(.top, 30).padding(.bottom, 4)
+                    ForEach(Array(g.1.enumerated()), id: \.element.title) { i, it in
+                        if i > 0 { Rectangle().fill(c.line).frame(height: 0.5).padding(.vertical, 18) } else { Spacer().frame(height: 14) }
+                        WidgetShow(title: tr(it.title), sub: tr(it.sub), shapes: it.pics.map { WShape.pic($0) }) { EmptyView() }
+                    }
                 }
                 Text(tr("تأخذ الويدجت ألوان المظهر الذي تختاره في التطبيق، ويمكنك تغيير لون كل ويدجت من «تعديل الأداة».")).font(F.plex(12.5)).foregroundStyle(c.faint).padding(.top, 22)
             }.padding(16)
