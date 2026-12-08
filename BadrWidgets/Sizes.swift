@@ -504,7 +504,7 @@ struct RamadanLarge: View {
             }
             Spacer(minLength: 0)
             GeometryReader { g in
-                ZStack(alignment: .trailing) {
+                ZStack(alignment: .leading) {
                     Rectangle().fill(p.text.opacity(0.12))
                     if case .ramadan(let n) = s { Rectangle().fill(p.text.opacity(0.55)).frame(width: g.size.width * CGFloat(n) / 30, height: 1.4) }
                 }

@@ -672,19 +672,21 @@ struct RamadanMedium: View {
                 Spacer(minLength: 0)
                 Text(k.tickWord).font(plexL(10.5)).foregroundStyle(p.muted)
             } else {
-                HStack(spacing: 0) {
-                    VStack(spacing: 2) {
-                        Text(k.num).font(plexL(42)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.6)
-                        Text(k.word).font(plexL(10.5)).foregroundStyle(p.muted).lineLimit(1)
-                    }.frame(maxWidth: .infinity)
-                    Rectangle().fill(p.text.opacity(0.12)).frame(width: 1, height: 64)
-                    VStack(spacing: 2) {
-                        if let t = k.tick { Countdown(to: t, font: plexL(30), color: p.text).lineLimit(1).minimumScaleFactor(0.6) }
-                        Text(k.tickWord).font(plexL(k.tick == nil ? 12 : 10.5)).foregroundStyle(p.muted).lineLimit(1).minimumScaleFactor(0.7)
-                    }.frame(maxWidth: .infinity).frame(maxWidth: .infinity)
-                    .layoutPriority(1)
+                // two equal halves: a ticking text takes all the width it is given, so each side gets its own
+                GeometryReader { g in
+                    HStack(spacing: 0) {
+                        VStack(spacing: 2) {
+                            Text(k.num).font(plexL(42)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.6)
+                            Text(k.word).font(plexL(10.5)).foregroundStyle(p.muted).lineLimit(1)
+                        }.frame(width: g.size.width * 0.4)
+                        Rectangle().fill(p.text.opacity(0.12)).frame(width: 1, height: 64)
+                        VStack(spacing: 2) {
+                            if let t = k.tick { Countdown(to: t, font: plexL(30), color: p.text).multilineTextAlignment(.center).lineLimit(1).minimumScaleFactor(0.6) }
+                            Text(k.tickWord).font(plexL(k.tick == nil ? 12 : 10.5)).foregroundStyle(p.muted).lineLimit(1).minimumScaleFactor(0.7)
+                        }.frame(width: g.size.width * 0.6 - 1)
+                    }.frame(maxHeight: .infinity, alignment: .bottom)
                 }.environment(\.layoutDirection, .rightToLeft)
-                .padding(.bottom, 2)
+                .frame(height: 84).padding(.bottom, 2)
             }
         }
     }
