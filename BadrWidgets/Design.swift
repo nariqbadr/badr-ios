@@ -58,12 +58,11 @@ enum WDStore {
     static let group = "group.com.bawazirquran.app"
     static var d: UserDefaults? { UserDefaults(suiteName: group) }
     static let ready: [WDesign] = [
-        WDesign(id: "r-clock", name: "برج الساعة", bg: "clockn", show: "times", accent: "7CE3A4", dim: 0.9),
+        // 9 Dec: only the four that look their best at every size; a widget that wore one taken away wears the first
+        WDesign(id: "r-haramn", name: "الحرم ليلًا", bg: "haramn", show: "next", accent: "BFE3FF", dim: 0.85),
         WDesign(id: "r-dome", name: "القبة الخضراء", bg: "dome", show: "next", accent: "FFFFFF", dim: 0.8),
-        WDesign(id: "r-madnight", name: "ليل المدينة", bg: "madnight", show: "times", accent: "F1DDA2", dim: 0.9),
-        WDesign(id: "r-columns", name: "أروقة النبوي", bg: "columns", show: "date", accent: "F3D08A", dim: 0.9),
-        WDesign(id: "r-mataf", name: "المطاف", bg: "mataf", show: "ayah", accent: "E8E1CF", dim: 0.95),
-        WDesign(id: "r-haramn", name: "الحرم ليلًا", bg: "haramn", show: "next", accent: "BFE3FF", dim: 0.85)]
+        WDesign(id: "r-madnight", name: "ليل المدينة", bg: "madnight", show: "next", accent: "F1DDA2", dim: 0.85),
+        WDesign(id: "r-mataf", name: "المطاف", bg: "mataf", show: "ayah", accent: "E8E1CF", dim: 0.95)]
     static var mine: [WDesign] { d?.data(forKey: "w_designs").flatMap { try? JSONDecoder().decode([WDesign].self, from: $0) } ?? [] }
     static var all: [WDesign] { mine + ready }
     static func find(_ id: String?) -> WDesign { all.first { $0.id == id } ?? ready[0] }
@@ -200,7 +199,7 @@ struct WDesignView {
     private var anchor: CGPoint {
         switch size {
         case .small: return CGPoint(x: 0.5, y: 0.34)
-        case .medium: return x.show == "times" || x.show == "date" ? CGPoint(x: textOnRight ? 0.26 : 0.74, y: 0.5) : CGPoint(x: 0.5, y: 0.42)
+        case .medium: return x.show == "times" || x.show == "date" ? CGPoint(x: textOnRight ? 0.3 : 0.7, y: 0.5) : CGPoint(x: 0.5, y: 0.42)
         case .large: return CGPoint(x: 0.5, y: x.show == "ayah" ? 0.36 : 0.28)
         }
     }
@@ -209,17 +208,8 @@ struct WDesignView {
         let k = x.dim
         return ZStack {
             if photo {
-                if side {
-                    // the writing on one side, the photo's subject on the other: the photo fills two thirds of the width
-                    GeometryReader { g in
-                        ZStack(alignment: textOnRight ? .leading : .trailing) {
-                            Color.black
-                            WDPhoto(img: WDStore.picture(x, size), focus: focus, ink: Color(wdHex: x.ink)).frame(width: g.size.width * 0.52)
-                        }
-                    }
-                } else {
-                    WDPhoto(img: WDStore.picture(x, size), focus: focus, ink: Color(wdHex: x.ink), anchor: anchor)
-                }
+                // 9 Dec: the photo always fills the whole widget (no black half beside it)
+                WDPhoto(img: WDStore.picture(x, size), focus: focus, ink: Color(wdHex: x.ink), anchor: anchor)
                 scrim(k)
             } else {
                 Color(wdHex: x.ink)
@@ -232,8 +222,11 @@ struct WDesignView {
         let b = Color.black
         switch (size, x.show) {
         case (.medium, "times"), (.medium, "date"):
-            LinearGradient(stops: [.init(color: b.opacity(0.92 * k), location: 0), .init(color: b.opacity(0.8 * k), location: 0.4), .init(color: b.opacity(0.0), location: 0.72)],
-                           startPoint: textOnRight ? .trailing : .leading, endPoint: textOnRight ? .leading : .trailing)
+            ZStack {
+                LinearGradient(stops: [.init(color: b.opacity(0.86 * k), location: 0), .init(color: b.opacity(0.62 * k), location: 0.38), .init(color: b.opacity(0.18 * k), location: 0.66), .init(color: b.opacity(0.0), location: 0.9)],
+                               startPoint: textOnRight ? .trailing : .leading, endPoint: textOnRight ? .leading : .trailing)
+                LinearGradient(colors: [b.opacity(0.35 * k), .clear], startPoint: .bottom, endPoint: UnitPoint(x: 0.5, y: 0.45))
+            }
         case (.large, _):
             LinearGradient(stops: [.init(color: b.opacity(0.95 * k), location: 0), .init(color: b.opacity(0.82 * k), location: 0.4), .init(color: b.opacity(0.25 * k), location: 0.62), .init(color: b.opacity(0.02), location: 0.85)], startPoint: .bottom, endPoint: .top)
         default:
@@ -243,7 +236,7 @@ struct WDesignView {
     /// the hairline inside the edge
     var frameLine: some View {
         RoundedRectangle(cornerRadius: size == .small ? 17 : 18, style: .continuous).inset(by: 5)
-            .stroke(accent.opacity(x.frame ? 0.38 : 0), lineWidth: 0.7)
+            .stroke(Color.white.opacity(x.frame ? 0.22 : 0), lineWidth: 0.7)
     }
 
     private func countdown(_ s: CGFloat) -> some View {
