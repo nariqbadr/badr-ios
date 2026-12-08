@@ -433,7 +433,7 @@ struct CollectionsRow: View {
                 HStack(spacing: 10) {
                     ForEach(cols) { col in
                         let l = repo.collectionTracks(col.id)
-                        let who = showReciter ? (repo.reciter(col.reciterId).map { nm(noSheikh($0.name)) } ?? col.desc) : col.desc
+                        let who = showReciter ? (repo.reciter(col.reciterId).map { nm(noSheikh($0.name)) } ?? AutoTr.shared.t(col.desc)) : AutoTr.shared.t(col.desc)
                         let sub = [who, tr("{0} تلاوة", l.count.ar)].filter { !$0.isEmpty }.joined(separator: " · ")
                         Button {
                             if let m = l.map(\.stamp.timeIntervalSince1970).max() { UserDefaults.standard.set(max(m, UserDefaults.standard.double(forKey: "colSeen_\(col.id)")), forKey: "colSeen_\(col.id)") }
@@ -497,7 +497,7 @@ struct CollectionView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(tr("مجموعة")).font(F.plex(12.5, .semibold)).foregroundStyle(c.gold)
                         ATText(col.name).font(F.amiri(32)).foregroundStyle(c.text)
-                        Text([r.map { nm($0.name) } ?? col.desc, tr("{0} تلاوة", all.count.ar), colHours(all.reduce(0) { $0 + $1.durationSec })].filter { !$0.isEmpty }.joined(separator: " · "))
+                        Text([r.map { nm($0.name) } ?? AutoTr.shared.t(col.desc), tr("{0} تلاوة", all.count.ar), colHours(all.reduce(0) { $0 + $1.durationSec })].filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(F.plex(14)).foregroundStyle(c.muted).padding(.bottom, 14)
                         HStack(spacing: 8) {
                             GoldButton(title: tr("تشغيل الكل"), icon: "play") { if let t = audio.first { player.play(t, in: audio) } }

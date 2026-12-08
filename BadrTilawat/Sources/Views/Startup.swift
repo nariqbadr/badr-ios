@@ -43,6 +43,7 @@ struct Onboarding: View {
 
 /// What the dashboard («التحكم في التطبيق») asks the app to show: a required update, a new version, a message.
 struct AppMessages: View {
+    @ObservedObject private var autoTr = AutoTr.shared
     let site: Site
     @Environment(\.pal) private var c
     @State private var seenUpd = UserDefaults.standard.integer(forKey: "updSeenIos")
@@ -52,11 +53,11 @@ struct AppMessages: View {
         let build = Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
         // the iPhone app's own versions (separate from Android's); the message is shared
         if u.latestCode > 0 || u.minCode > 0, u.required(build) {
-            card(image: "", title: tr("تحديث مطلوب"), text: u.message.isEmpty ? tr("يتوفر إصدار أحدث من التطبيق، حدّثه لتتابع الاستخدام.") : u.message, action: u.url.isEmpty ? nil : tr("تحديث الآن"), link: u.url, closable: false) {}
+            card(image: "", title: tr("تحديث مطلوب"), text: u.message.isEmpty ? tr("يتوفر إصدار أحدث من التطبيق، حدّثه لتتابع الاستخدام.") : AutoTr.shared.t(u.message), action: u.url.isEmpty ? nil : tr("تحديث الآن"), link: u.url, closable: false) {}
         } else if u.latestCode > build && seenUpd != u.latestCode {
             card(image: "", title: tr("يتوفر تحديث جديد"), text: u.message.isEmpty ? tr("الإصدار {0} متاح الآن.", u.latestVersion) : u.message, action: u.url.isEmpty ? nil : tr("تحديث"), link: u.url, later: true) { UserDefaults.standard.set(u.latestCode, forKey: "updSeenIos"); seenUpd = u.latestCode }
         } else if n.enabled && n.style == "popup" && (!n.title.isEmpty || !n.text.isEmpty) && seenNotice != n.id {
-            card(image: n.image, title: n.title, text: n.text, action: n.link.isEmpty ? nil : (n.linkLabel.isEmpty ? tr("التفاصيل") : n.linkLabel), link: n.link) { UserDefaults.standard.set(n.id, forKey: "noticeSeen"); seenNotice = n.id }
+            card(image: n.image, title: AutoTr.shared.t(n.title), text: AutoTr.shared.t(n.text), action: n.link.isEmpty ? nil : (n.linkLabel.isEmpty ? tr("التفاصيل") : AutoTr.shared.t(n.linkLabel)), link: n.link) { UserDefaults.standard.set(n.id, forKey: "noticeSeen"); seenNotice = n.id }
         }
     }
     /// [closable] false: a required update (no way past it); [later]: «لاحقًا» in place of «حسنًا»

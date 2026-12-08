@@ -401,7 +401,7 @@ enum MakerEngine {
             fits.sort { $0.1 > $1.1 }
             let pin = await MainActor.run { MakerEngine.pin }
             let tid: String? = fits.first { $0.0 == pin }?.0 ?? fits.first?.0
-            guard let tid else { throw MakerError(msg: "\(await repo.reciter(rid)?.name ?? "") غير متاح لهذه الآيات — اختر آيات من تلاواته") }
+            guard let tid else { let rn = await repo.reciter(rid)?.name ?? ""; let who = await MainActor.run { nm(rn) }; throw MakerError(msg: tr("{0} غير متاح لهذه الآيات — اختر آيات من تلاواته", who)) }
             await status("جارٍ تحميل التلاوة من الآية \(first.ar) إلى \(last.ar)…")
             guard let tm = await repo.trackTimes(tid) else { throw MakerError(msg: "تعذّر تحميل توقيت التلاوة") }
             guard let A = tm.ayahs.first(where: { $0[0] == first }), let B = tm.ayahs.first(where: { $0[0] == last }) else { throw MakerError(msg: "هذه التلاوة لا تحتوي على الآيات المختارة") }

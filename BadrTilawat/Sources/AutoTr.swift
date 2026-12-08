@@ -25,7 +25,9 @@ final class AutoTr: ObservableObject {
     }
     /// the translation, or the text itself until it arrives (and it is asked for)
     func t(_ s: String) -> String {
-        if L.ar || s.isEmpty || !AutoTr.hasArabic(s) { return s }
+        if L.ar || s.isEmpty { return s }
+        if let v = L.table[s] { return v }   // our own translation first («صلوات الحرمين»: the machine said «Credit prayers»)
+        if !AutoTr.hasArabic(s) { return s }
         load()
         if let v = cache[s] { return v }
         if !asked.contains(s) {
