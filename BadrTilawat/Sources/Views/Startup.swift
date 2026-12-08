@@ -9,6 +9,8 @@ struct Onboarding: View {
     var body: some View {
         ZStack {
             Backdrop()
+            // scrolls when the screen is short (an iPad or a Mac on its side): «سماح ومتابعة» stays reachable
+            GeometryReader { g in ScrollView(showsIndicators: false) {
             VStack(spacing: 14) {
                 Image("Logo").resizable().scaledToFit().logoTint().frame(width: 80)
                 Text(tr("أهلًا بك")).font(F.amiri(32)).foregroundStyle(c.goldGradient)
@@ -25,7 +27,8 @@ struct Onboarding: View {
                     }
                 }.padding(.top, 10)
                 Button(tr("لاحقًا")) { Task { if !prayers.hasPlace { _ = await prayers.locateByIp() }; finish() } }.font(F.plex(14)).foregroundStyle(c.muted)
-            }.padding(26).frame(maxWidth: 460)
+            }.padding(26).frame(maxWidth: 460).frame(maxWidth: .infinity, minHeight: g.size.height)
+            } }
         }
     }
     private func finish() { UserDefaults.standard.set(true, forKey: "onboarded"); done() }
