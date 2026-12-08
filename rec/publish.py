@@ -259,7 +259,8 @@ def r2_put(path, key):
             if k == 2: raise
             time.sleep(10 * (k + 1))
     url = R2_BASE + '/' + key
-    st, _, hd = http(url, method='HEAD', timeout=60)
+    # a User-Agent of our own: Cloudflare answers Python's default one with 403 (8 Dec, the first try)
+    st, _, hd = http(url, headers={'User-Agent': 'badr-rec/1.0 (+https://bawazirquran.com)'}, method='HEAD', timeout=60)
     if st != 200 or int(hd.get('Content-Length') or 0) != os.path.getsize(path): raise RuntimeError(f'R2 check: {st} {hd.get("Content-Length")}')
     return url
 
