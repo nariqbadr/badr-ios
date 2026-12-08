@@ -469,7 +469,8 @@ struct CollectionView: View {
     @ObservedObject private var dl = DownloadProgress.shared
     /* UI actions only */ private var ui: UIState { UIState.shared! }
     @Environment(\.pal) private var c
-    @State private var f = "mushaf"
+    /// «صلوات الحرمين» opens on the newest prayer; the others in the mushaf's order
+    @State private var f = ""
     @State private var savedTick = 0
     var body: some View {
         if let col = repo.collection(id) {
@@ -479,9 +480,10 @@ struct CollectionView: View {
             // opened: what is in it now is seen («جديد» on its card goes)
             let _ = { if let m = all.map(\.stamp.timeIntervalSince1970).max(), m > UserDefaults.standard.double(forKey: "colSeen_\(id)") { UserDefaults.standard.set(m, forKey: "colSeen_\(id)") } }()
             let saved = Set(all.filter { OfflineFiles.local($0.id) != nil }.map(\.id))
-            let prayer = all.contains { $0.tags.contains("في الصلاة") }
-            let base = f == "prayer" ? all.filter { $0.tags.contains("في الصلاة") } : f == "saved" ? all.filter { saved.contains($0.id) } : all
-            let list = f == "new" ? base.sorted { $0.stamp > $1.stamp } : base.sorted { ($0.surahNumber > 0 ? $0.surahNumber : 999, $0.stamp) < ($1.surahNumber > 0 ? $1.surahNumber : 999, $1.stamp) }
+            // 8 Dec: «الأحدث · الأقدم · بترتيب المصحف» («في الصلاة» taken away — in «صلوات الحرمين» it was every one)
+            let f = self.f.isEmpty ? (id == "haramain" ? "new" : "mushaf") : self.f
+            let base = f == "saved" ? all.filter { saved.contains($0.id) } : all
+            let list = f == "new" ? base.sorted { $0.stamp > $1.stamp } : f == "old" ? base.sorted { $0.stamp < $1.stamp } : base.sorted { ($0.surahNumber > 0 ? $0.surahNumber : 999, $0.stamp) < ($1.surahNumber > 0 ? $1.surahNumber : 999, $1.stamp) }
             let audio = list.filter { !$0.isVideo }
             let todo = all.filter { !$0.isVideo && $0.downloadable && !saved.contains($0.id) }
             let busy = all.contains { dl.of($0.id) != nil }
@@ -512,10 +514,10 @@ struct CollectionView: View {
                     .padding(16)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            Pill(title: tr("بترتيب المصحف"), on: f == "mushaf") { f = "mushaf" }
-                            Pill(title: tr("الأحدث"), on: f == "new") { f = "new" }
-                            if prayer { Pill(title: tr("في الصلاة"), on: f == "prayer") { f = "prayer" } }
-                            if !saved.isEmpty { Pill(title: tr("المحفوظة"), on: f == "saved") { f = "saved" } }
+                            Pill(title: tr("الأحدث"), on: f == "new") { self.f = "new" }
+                            Pill(title: tr("الأقدم"), on: f == "old") { self.f = "old" }
+                            Pill(title: tr("بترتيب المصحف"), on: f == "mushaf") { self.f = "mushaf" }
+                            if !saved.isEmpty { Pill(title: tr("المحفوظة"), on: f == "saved") { self.f = "saved" } }
                         }.padding(.horizontal, 16)
                     }.padding(.bottom, 6)
                     if list.isEmpty { Empty(text: tr("لا توجد تلاوات هنا.")) }
