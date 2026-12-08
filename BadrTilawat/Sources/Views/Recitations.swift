@@ -99,7 +99,7 @@ struct RecitationsView: View {
         .noSideBounce()
         .refreshable { await repo.refresh() }
         .animation(.easeOut(duration: 0.28), value: kind + rec)
-        .onReceive(NotificationCenter.default.publisher(for: RecKind.jump)) { n in kind = (n.object as? String) ?? "all"; rec = ""; q = ""; sort = "new" }
+        .onReceive(NotificationCenter.default.publisher(for: RecKind.jump)) { n in self.kind = (n.object as? String) ?? "all"; self.rec = ""; self.q = ""; self.sort = "new" }
         .task(id: q) { if q.trimmingCharacters(in: .whitespaces).count >= 2 { try? await Task.sleep(nanoseconds: 1_200_000_000); if !Task.isCancelled { Repo.shared.event("search", ["q": q.trimmingCharacters(in: .whitespaces)]) } } }
     }
 }
