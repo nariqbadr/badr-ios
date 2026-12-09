@@ -32,7 +32,7 @@ function bz_api_live_player(): void {
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: no-store');
     $js = wp_json_encode($src);
-    echo '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
+    echo '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">'
         . '<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}video{width:100%;height:100%;object-fit:contain;background:#000;display:block}</style></head><body>'
         . '<video id="v" playsinline webkit-playsinline autoplay' . ($mute ? ' muted' : '') . ($controls ? ' controls' : '') . '></video>'
         . '<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>'
