@@ -76,11 +76,11 @@ struct TimesView: View {
                 case .systemLarge:
                     VStack(spacing: 8) {
                         HStack(alignment: .top) {
-                            Text(Hj.weekday(e.date)).font(amiriB(26)).foregroundStyle(p.text)
+                            Text(Hj.weekday(d.day)).font(amiriB(26)).foregroundStyle(p.text)
                             Spacer()
                             VStack(alignment: .trailing, spacing: 1) {
-                                Text(rtl(Hj.full(e.date))).font(plex(11)).foregroundStyle(p.muted)
-                                Text(rtl(Hj.greg(e.date) + (d.place.isEmpty ? "" : " · \(d.place)"))).font(plex(11)).foregroundStyle(p.muted)
+                                Text(rtl(Hj.full(d.day))).font(plex(11)).foregroundStyle(p.muted)
+                                Text(rtl(Hj.greg(d.day) + (d.place.isEmpty ? "" : " · \(d.place)"))).font(plex(11)).foregroundStyle(p.muted)
                             }
                         }
                         VStack(spacing: 2) {
@@ -106,7 +106,7 @@ struct TimesView: View {
                             Text(d.next?.name ?? "—").font(amiriB(28)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.7)
                             if let n = d.next { Countdown(to: n.at, font: plex(20, .bold), color: p.gold) }
                             Spacer(minLength: 0)
-                            Text(rtl(Hj.full(e.date))).font(plex(10.5)).foregroundStyle(p.muted).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(rtl(Hj.full(d.day))).font(plex(10.5)).foregroundStyle(p.muted).lineLimit(1).minimumScaleFactor(0.7)
                         }.frame(maxWidth: .infinity, alignment: .leading)
                         Rectangle().fill(p.gold.opacity(0.3)).frame(width: 0.5)
                         VStack(spacing: 0) { ForEach(d.five, id: \.key) { TimeLine(x: $0, next: d.next, at: e.date, p: p, size: 12.5) } }.frame(maxWidth: .infinity)

@@ -58,14 +58,23 @@ func rtl(_ s: String) -> String { WL.rtl ? "\u{202B}\(s)\u{202C}" : "\u{202A}\(s
 struct PDay {
     let all: [Shared.Prayer]; let at: Date
     init(_ at: Date) { self.at = at; all = (Shared.read("w_prayers", [Shared.Prayer].self) ?? []).sorted { $0.at < $1.at } }
-    var today: [Shared.Prayer] { all.filter { Calendar.current.isDate(Date(timeIntervalSince1970: $0.at), inSameDayAs: at) } }
+    /// the day whose prayers are shown: today — and once today's isha is in, the next day (9 Dec: the line starts again
+    /// from its fajr, the date is its date; it stood at the end of today's line with today's date till midnight)
+    var day: Date {
+        let t = at.timeIntervalSince1970
+        if let last = actual.last(where: { $0.key != "sunrise" }), t >= last.at, let n = next { return Date(timeIntervalSince1970: n.at) }
+        return at
+    }
+    /// the calendar day's own prayers (the sky, the night, iftar)
+    var actual: [Shared.Prayer] { all.filter { Calendar.current.isDate(Date(timeIntervalSince1970: $0.at), inSameDayAs: at) } }
+    var today: [Shared.Prayer] { let dd = day; return all.filter { Calendar.current.isDate(Date(timeIntervalSince1970: $0.at), inSameDayAs: dd) } }
     var five: [Shared.Prayer] { today.filter { $0.key != "sunrise" } }
     var next: Shared.Prayer? { all.first { $0.key != "sunrise" && $0.at > at.timeIntervalSince1970 } }
     var prev: Shared.Prayer? { all.last { $0.key != "sunrise" && $0.at <= at.timeIntervalSince1970 } }
     var place: String { (Shared.d.string(forKey: "w_place") ?? "").components(separatedBy: "،").first?.trimmingCharacters(in: .whitespaces) ?? "" }
     /// midnight and the last third of the night (between maghrib and the next fajr)
     var night: (mid: Double, third: Double)? {
-        guard let m = today.first(where: { $0.key == "maghrib" }), let f = all.first(where: { $0.key == "fajr" && $0.at > m.at }) else { return nil }
+        guard let m = actual.first(where: { $0.key == "maghrib" }), let f = all.first(where: { $0.key == "fajr" && $0.at > m.at }) else { return nil }
         let len = f.at - m.at
         return (m.at + len / 2, m.at + len * 2 / 3)
     }
@@ -172,7 +181,7 @@ struct PrayerRow: View {
                 }
                 Spacer(minLength: 6)
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(hijri ? Hj.full(at) : T("متبقٍ")).font(plex(11, .semibold)).foregroundStyle(p.gold).lineLimit(1)
+                    Text(hijri ? Hj.full(d.day) : T("متبقٍ")).font(plex(11, .semibold)).foregroundStyle(p.gold).lineLimit(1)
                     if let n = d.next { Countdown(to: n.at, font: plex(24, .bold), color: p.text).multilineTextAlignment(.trailing) }
                 }
             }
@@ -197,12 +206,12 @@ struct PrayerRow: View {
 struct DayCallig: View {
     let e: DayEntry
     var body: some View {
-        let p = e.pal, d = PDay(e.date)
+        let p = e.pal, d = PDay(e.date), day = d.day
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(Hj.long(e.date)).font(amiri(30)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.6)
-                Text("\(Hj.day(e.date)) \(Hj.month(e.date))").font(plex(13, .semibold)).foregroundStyle(p.gold)
-                Text(Hj.ah(Hj.year(e.date)) + " · " + Hj.greg(e.date)).font(plex(10.5)).foregroundStyle(p.muted)
+                Text(Hj.long(day)).font(amiri(30)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.6)
+                Text("\(Hj.day(day)) \(Hj.month(day))").font(plex(13, .semibold)).foregroundStyle(p.gold)
+                Text(Hj.ah(Hj.year(day)) + " · " + Hj.greg(day)).font(plex(10.5)).foregroundStyle(p.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Rectangle().fill(p.muted.opacity(0.3)).frame(width: 0.5)
@@ -236,12 +245,12 @@ struct FiveList: View {
 struct DayFrame: View {
     let e: DayEntry
     var body: some View {
-        let p = e.pal, d = PDay(e.date)
+        let p = e.pal, d = PDay(e.date), day = d.day
         HStack(spacing: 10) {
             VStack(spacing: 0) {
-                Text(Hj.long(e.date)).font(amiri(21)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.6)
-                Text("\(Hj.day(e.date))").font(plex(30, .bold)).foregroundStyle(p.gold)
-                Text("\(Hj.month(e.date)) \(Hj.year(e.date))").font(plex(11.5, .semibold)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.7)
+                Text(Hj.long(day)).font(amiri(21)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.6)
+                Text("\(Hj.day(day))").font(plex(30, .bold)).foregroundStyle(p.gold)
+                Text("\(Hj.month(day)) \(Hj.year(day))").font(plex(11.5, .semibold)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity)
             VStack(spacing: 3) {
@@ -293,14 +302,14 @@ struct DaySmall: View {
 struct DayLarge: View {
     let e: DayEntry
     var body: some View {
-        let p = e.pal, d = PDay(e.date)
+        let p = e.pal, d = PDay(e.date), day = d.day
         VStack(spacing: 12) {
             HStack(alignment: .bottom) {
-                Text(Hj.long(e.date)).font(amiri(36)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.6)
+                Text(Hj.long(day)).font(amiri(36)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.6)
                 Spacer(minLength: 6)
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(Hj.day(e.date)) \(Hj.month(e.date)) \(Hj.year(e.date))").font(plex(11.5, .semibold)).foregroundStyle(p.gold)
-                    Text(Hj.greg(e.date)).font(plex(11)).foregroundStyle(p.muted)
+                    Text("\(Hj.day(day)) \(Hj.month(day)) \(Hj.year(day))").font(plex(11.5, .semibold)).foregroundStyle(p.gold)
+                    Text(Hj.greg(day)).font(plex(11)).foregroundStyle(p.muted)
                 }
             }
             if let n = d.next {
@@ -404,7 +413,7 @@ struct PrayerProvider: AppIntentTimelineProvider {
 /// saw), with the moon at its phase; white words over it.
 enum WSky {
     static func times(_ at: Date) -> [String: Date] {
-        Dictionary(PDay(at).today.map { ($0.key, Date(timeIntervalSince1970: $0.at)) }, uniquingKeysWith: { a, _ in a })
+        Dictionary(PDay(at).actual.map { ($0.key, Date(timeIntervalSince1970: $0.at)) }, uniquingKeysWith: { a, _ in a })
     }
     /// the weather the app saw last (not older than 6 hours)
     static var wx: SkyPick.Wx? {
@@ -530,7 +539,7 @@ struct RamadanView: View {
     @Environment(\.widgetFamily) private var fam
     var body: some View {
         let p = e.pal, s = Hj.season(e.date), d = PDay(e.date)
-        let maghrib = d.today.first { $0.key == "maghrib" && $0.at > e.date.timeIntervalSince1970 }
+        let maghrib = d.actual.first { $0.key == "maghrib" && $0.at > e.date.timeIntervalSince1970 }
         Group {
             switch fam {
             case .accessoryCircular:

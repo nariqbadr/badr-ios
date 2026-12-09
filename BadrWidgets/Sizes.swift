@@ -77,8 +77,8 @@ struct PrayerBar: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text(Hj.weekday(at)).font(plex(10.5, .semibold)).foregroundStyle(p.text)
-                    Text(rtl("\(Hj.day(at)) \(Hj.month(at))")).font(plex(10.5)).foregroundStyle(p.muted)
+                    Text(Hj.weekday(d.day)).font(plex(10.5, .semibold)).foregroundStyle(p.text)
+                    Text(rtl("\(Hj.day(d.day)) \(Hj.month(d.day))")).font(plex(10.5)).foregroundStyle(p.muted)
                 }
             }
             Spacer(minLength: 4)
@@ -114,10 +114,10 @@ struct PrayerSun: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 0) {
                     if !d.place.isEmpty { Text(d.place).font(plex(10.5)).foregroundStyle(p.muted) }
-                    Text(rtl("\(Hj.weekday(at)) \(Hj.day(at)) \(Hj.month(at))")).font(amiriB(19)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(rtl("\(Hj.weekday(d.day)) \(Hj.day(d.day)) \(Hj.month(d.day))")).font(amiriB(19)).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 Spacer()
-                VStack(alignment: .trailing, spacing: 0) { Text(Hj.greg(at)).font(plex(10.5)).foregroundStyle(p.muted); Text(Hj.ah(Hj.year(at))).font(plex(10.5)).foregroundStyle(p.muted) }
+                VStack(alignment: .trailing, spacing: 0) { Text(Hj.greg(d.day)).font(plex(10.5)).foregroundStyle(p.muted); Text(Hj.ah(Hj.year(d.day))).font(plex(10.5)).foregroundStyle(p.muted) }
             }
             SunArc(d: d, p: p, at: at).frame(height: 96)
             VStack(spacing: 0) {
@@ -579,7 +579,7 @@ struct FridayView: View {
     private var fam: WidgetFamily { forced ?? famEnv }
     var body: some View {
         let p = e.pal, cal = Calendar.current, wd = cal.component(.weekday, from: e.date)
-        let mg = PDay(e.date).today.first { $0.key == "maghrib" }
+        let mg = PDay(e.date).actual.first { $0.key == "maghrib" }
         let fri = wd == 6, thuNight = wd == 5 && (mg.map { $0.at <= e.date.timeIntervalSince1970 } ?? false)
         let days = (6 - wd + 7) % 7
         let small = fam == .systemSmall
