@@ -29,6 +29,10 @@ def ensure(ident, name):
     if not any(c["attributes"]["capabilityType"] == "APP_GROUPS" for c in caps.get("data", [])):
         call("POST", "/v1/bundleIdCapabilities", {"data": {"type": "bundleIdCapabilities", "attributes": {"capabilityType": "APP_GROUPS"},
               "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bid}}}}}); print("app groups on:", ident)
+    # 10 Dec: the site's links (bawazirquran.com/track/…) open in the app — Universal Links need «Associated Domains»
+    if ident == "com.bawazirquran.app" and not any(c["attributes"]["capabilityType"] == "ASSOCIATED_DOMAINS" for c in caps.get("data", [])):
+        call("POST", "/v1/bundleIdCapabilities", {"data": {"type": "bundleIdCapabilities", "attributes": {"capabilityType": "ASSOCIATED_DOMAINS"},
+              "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bid}}}}}); print("associated domains on:", ident)
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["bundles"]:
@@ -73,6 +77,12 @@ if __name__ == "__main__":
             skip = re.compile(r"^(Incident Identifier|CrashReporter Key|Beta Identifier|Device Identifier|Hardware Model|Sleep/Wake UUID|Anonymous UUID)", re.I)
             lines = [l for l in txt.splitlines() if not skip.match(l) and "@" not in l]
             print("\n".join(lines[:260]))
+    elif sys.argv[1:] == ["ids"]:
+        # the public ids the site needs: the team prefix (apple-app-site-association) and the App Store id (its link)
+        got = call("GET", "/v1/bundleIds?filter[identifier]=com.bawazirquran.app&limit=5") or {}
+        seed = next((d["attributes"].get("seedId") for d in got.get("data", []) if d["attributes"]["identifier"] == "com.bawazirquran.app"), "")
+        app = (call("GET", "/v1/apps?filter[bundleId]=com.bawazirquran.app") or {}).get("data") or [{}]
+        json.dump({"seedId": seed, "appStoreId": app[0].get("id", "")}, open("ids.json", "w"))
     elif sys.argv[1:] == ["status"]:
         # the account answers? (read-only): the app, its App Store version state, the latest builds
         got = call("GET", "/v1/apps?filter[bundleId]=com.bawazirquran.app")
