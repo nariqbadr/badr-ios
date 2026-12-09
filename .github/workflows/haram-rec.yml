@@ -67,13 +67,27 @@ jobs:
           mkdir -p out
           # in the background and at a lower priority: a failure there never touches the recording
           if [ "$LIVE_IMAM" = "1" ] && [ "${{ matrix.item.now }}" != "true" ]; then (nice -n 10 python3 rec/live.py > out/live.log 2>&1 &); fi
+          # 9 Dec: the prayer cut while it is recorded (rec/early.py); once the cut is whole and right the recording stops —
+          # the prayer is out minutes after the imam's last ruku', not half an hour later. Its failures never touch the recording.
+          if [ -f rec/early.py ] && [ "${EARLY:-1}" = "1" ]; then (python3 rec/early.py > out/early.log 2>&1 &); fi
           python3 rec/rec.py record --mosque "$MOSQUE" --prayer "$PRAYER" --minutes "${{ matrix.item.minutes }}" ${{ matrix.item.now && '--now' || '' }}
       - name: voice tools (who led, by his voice — after the recording, never before it)
         continue-on-error: true
         timeout-minutes: 8
         run: pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install -q speechbrain
       - name: analyze
-        run: python3 rec/rec.py analyze --mosque "$MOSQUE" --prayer "$PRAYER"
+        run: |
+          if [ -f out/early/report.json ]; then
+            echo "cut while recording (rec/early.py):"; cat out/early.log
+            pkill -f rec/early.py || true
+            cp -a out/early/. out/ && rm -rf out/early
+            python3 rec/rec.py voiceprint --mosque "$MOSQUE" --prayer "$PRAYER" || true
+          else
+            # the recording ran its full time: the look under way (if any) is stopped, and the whole recording analysed as always
+            cat out/early.log 2>/dev/null || true
+            pkill -f rec/early.py || true; pkill -f "rec.py analyze" || true; sleep 2
+            python3 rec/rec.py analyze --mosque "$MOSQUE" --prayer "$PRAYER"
+          fi
       - name: the imams' voiceprints (branch rec-log)
         continue-on-error: true
         run: |
@@ -109,7 +123,7 @@ jobs:
       - name: keep the log (branch rec-log)
         if: always()
         run: |
-          K="$MOSQUE-$PDATE-$PRAYER"; mkdir -p /tmp/stage && cp out/report.json out/transcript.json out/words.json out/publish.json out/voice.json out/live.log out/*.png /tmp/stage/ 2>/dev/null || true
+          K="$MOSQUE-$PDATE-$PRAYER"; mkdir -p /tmp/stage && cp out/report.json out/transcript.json out/words.json out/publish.json out/voice.json out/live.log out/early.log out/*.png /tmp/stage/ 2>/dev/null || true
           mkdir -p /tmp/l && cd /tmp/l && git init -q && git config user.email rec@users.noreply.github.com && git config user.name haram-rec
           R="https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY.git"
           for i in 1 2 3 4 5; do
