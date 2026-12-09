@@ -5,11 +5,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          for v in 10aUPlTW8wQ IsJTAdC3-Jw; do
+          for v in yq-zVNR3muo xzQjx0TSI70 rG0fGM2-VJ0 deS3FkGCVH8 y114xjSrfJU; do
             echo "== $v"; curl -s -A "Mozilla/5.0" -H "Accept-Language: en" "https://www.youtube.com/watch?v=$v" -o p.html
-            grep -o '"isLiveNow":[a-z]*' p.html | head -1; grep -o '"isLive":[a-z]*' p.html | head -1; grep -o '"playabilityStatus":{"status":"[A-Z_]*"' p.html | head -1; grep -o '"reason":"[^"]*"' p.html | head -2
+            grep -o '"isLiveNow":[a-z]*' p.html | head -1; grep -o '"isLive":[a-z]*' p.html | head -1; grep -o '<title>[^<]*' p.html | head -1; grep -o '"ownerChannelName":"[^"]*"' p.html | head -1; grep -o '"channelId":"[^"]*"' p.html | head -1
           done
-          for c in UCROKYPep-UuODNwyipe6JMw UCos52azQNBgW63_9uDJoPDA; do
-            echo "== channel $c live"; curl -s -A "Mozilla/5.0" -H "Accept-Language: en" "https://www.youtube.com/channel/$c/live" -o c.html
-            grep -o '"canonical" href="[^"]*"' c.html | head -1; grep -o 'watch?v=[A-Za-z0-9_-]\{11\}' c.html | sort | uniq -c | sort -rn | head -3; grep -o '"isLiveNow":[a-z]*' c.html | head -1
+          for q in "%D8%A8%D8%AB+%D9%85%D8%A8%D8%A7%D8%B4%D8%B1+%D8%A7%D9%84%D9%85%D8%B3%D8%AC%D8%AF+%D8%A7%D9%84%D9%86%D8%A8%D9%88%D9%8A"; do
+            curl -s -A "Mozilla/5.0" -H "Accept-Language: en" "https://www.youtube.com/results?search_query=$q&sp=EgJAAQ%253D%253D" -o s.html
+            grep -o '"videoId":"[A-Za-z0-9_-]\{11\}"' s.html | sort | uniq -c | sort -rn | head -8
           done
