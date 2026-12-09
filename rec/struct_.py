@@ -44,7 +44,13 @@ def salam(segl, after):
         if s['s'] <= after: continue
         ws = norm(s['t'])
         # its own words, closely (a lone «الله» matched the whole phrase before)
-        if len(' '.join(ws)) <= 45 and any(fuzz.ratio(x, 'عليكم') >= 80 for x in ws) and any(fuzz.ratio(x, 'السلام') >= 75 or fuzz.ratio(x, 'سلام') >= 80 for x in ws): return s['s']
+        if len(' '.join(ws)) <= 45 and any(fuzz.ratio(x, 'عليكم') >= 80 for x in ws) and any(fuzz.ratio(x, 'السلام') >= 75 or fuzz.ratio(x, 'سلام') >= 80 for x in ws):
+            # 9 Dec Fajr, Makkah: «سَلَٰمٌ عَلَيۡكُم بِمَا صَبَرۡتُمۡ» (ar-Ra'd 24) in the 1st rak'ah was taken for the salam — the
+            # 2nd rak'ah was then «after the prayer» and nothing was published. The salam goes on «ورحمة الله», never «بما»
+            near = ws + [x for t in segl if s['s'] < t['s'] <= s['e'] + 3 for x in norm(t['t'])][:4]
+            if any(x in ('بما', 'بماء') for x in ws): continue
+            if not any(fuzz.ratio(x, 'ورحمه') >= 70 or fuzz.ratio(x, 'رحمه') >= 75 or fuzz.ratio(x, 'ورحمت') >= 70 for x in near) and fuzz.ratio(ws[0], 'السلام') < 80: continue
+            return s['s']
     return None
 
 def fatihas(words, segl, iq, sal, loud, dur):
