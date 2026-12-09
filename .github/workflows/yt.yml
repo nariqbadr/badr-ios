@@ -6,14 +6,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          cd t; M=$(php run.php mk | sed -n 's/^URL //p'); echo "${M:0:60}"
-          t() { echo "== $1: $(curl -s -o /dev/null -w '%{http_code}' "${@:2}" "$M")"; }
-          t plain
-          t origin-bz -H "Origin: https://bawazirquran.com"
-          t origin-local -H "Origin: http://127.0.0.1:8000"
-          t origin-aloula -H "Origin: https://aloula.sba.sa"
-          t headless -H 'sec-ch-ua: "HeadlessChrome";v="129"'
-          t ua-chrome -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36"
-          t ua+origin-bz -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36" -H "Origin: https://bawazirquran.com"
-          t referer-bz -H "Referer: https://bawazirquran.com/"
-          t sec-fetch -H "Sec-Fetch-Mode: cors" -H "Sec-Fetch-Site: cross-site" -H "Sec-Fetch-Dest: empty"
+          cd t; M=$(php run.php mk | sed -n 's/^URL //p')
+          (python3 -m http.server 8000 >/dev/null 2>&1 &)
+          npm i -s playwright@1.47.2 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
+          node probe.js "$M"
+          curl -s -o /dev/null -w 'curl again %{http_code}\n' "$M"
