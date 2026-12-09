@@ -1,0 +1,15 @@
+name: ytcheck
+on: { push: { branches: [ytcheck] } }
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for v in 10aUPlTW8wQ IsJTAdC3-Jw; do
+            echo "== $v"; curl -s -A "Mozilla/5.0" -H "Accept-Language: en" "https://www.youtube.com/watch?v=$v" -o p.html
+            grep -o '"isLiveNow":[a-z]*' p.html | head -1; grep -o '"isLive":[a-z]*' p.html | head -1; grep -o '"playabilityStatus":{"status":"[A-Z_]*"' p.html | head -1; grep -o '"reason":"[^"]*"' p.html | head -2
+          done
+          for c in UCROKYPep-UuODNwyipe6JMw UCos52azQNBgW63_9uDJoPDA; do
+            echo "== channel $c live"; curl -s -A "Mozilla/5.0" -H "Accept-Language: en" "https://www.youtube.com/channel/$c/live" -o c.html
+            grep -o '"canonical" href="[^"]*"' c.html | head -1; grep -o 'watch?v=[A-Za-z0-9_-]\{11\}' c.html | sort | uniq -c | sort -rn | head -3; grep -o '"isLiveNow":[a-z]*' c.html | head -1
+          done
