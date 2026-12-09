@@ -1,6 +1,6 @@
 const { chromium } = require('playwright');
 (async () => {
-  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 960, height: 540 }, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36' });
+  const b = await chromium.launch({ channel: 'chrome', headless: false }); const p = await b.newPage({ viewport: { width: 960, height: 540 } });
   p.on('response', r => { if (r.status() >= 400) console.log('HTTP', r.status(), r.url().slice(0, 160)); });
   p.on('request', r => { if (r.url().includes('kwikmotion') || r.url().includes('globecast')) console.log('REQ', r.url().slice(0, 120), JSON.stringify(r.headers()).slice(0, 300)); });
   p.on('console', m => console.log('console', m.text()));

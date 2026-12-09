@@ -6,8 +6,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          cd t; (python3 -m http.server 8000 >/dev/null 2>&1 &)
-          curl -s -D - -o /dev/null -H "Origin: https://bawazirquran.com" https://cdn-globecast.akamaized.net/live/eds/saudi_sunnah/hls_roku/index.m3u8 | grep -i "^HTTP\|access-control"
-          npm i -s playwright@1.47.2 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
-          node probe2.js
-          M=$(php run.php md | sed -n 's/^URL //p'); for i in 1 2 3; do curl -s -o /dev/null -w "aloula md %{http_code}\n" "$M"; done
+          cd t; php run.php mk; php run.php md
+          (python3 -m http.server 8000 >/dev/null 2>&1 &)
+          npm i -s playwright@1.47.2 >/dev/null 2>&1
+          google-chrome --version
+          xvfb-run -a node shot.js
+      - uses: actions/upload-artifact@v4
+        with: { name: shots, path: t/shot-*.png }
