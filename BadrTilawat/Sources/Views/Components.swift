@@ -565,6 +565,13 @@ private struct Reveal: ViewModifier {
     }
 }
 
+/// «شارك التطبيق»: the dashboard's text, then bawazirquran.com/app — the App Store on an iPhone, Google Play on Android
+/// (the app itself when it is already there)
+@MainActor func shareApp() {
+    let t = Repo.shared.data?.site.shareText ?? ""
+    share((t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? tr("حمّل تطبيق «بدر التلاوات» — تلاوات الشيخ خالد بن سالم باوزير والمصحف والأذكار في مكان واحد.") : t) + "\n" + Repo.site + "app")
+}
+
 func share(_ text: String) {
     let av = UIActivityViewController(activityItems: [text], applicationActivities: nil)
     UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController?.topMost.present(av, animated: true)

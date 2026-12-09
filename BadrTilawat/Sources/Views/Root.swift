@@ -51,6 +51,25 @@ struct RootView: View {
         return Array(chosen.isEmpty ? [TAB_DEFS[0]] : Array(chosen))
     }
 
+    /// a link to the site, opened in the app (Universal Link): a recitation plays and its player opens, a video opens
+    /// its page, every other link its own screen. Waits for the site's data on a cold start (≤ 20 s).
+    private func openSite(_ u: URL) {
+        guard (u.host ?? "").hasSuffix("bawazirquran.com") else { return }
+        Task { @MainActor in
+            var n = 0
+            while repo.data == nil && n < 40 { try? await Task.sleep(nanoseconds: 500_000_000); n += 1 }
+            ui.drawer = false; ui.sheet = nil
+            let p = u.path.split(separator: "/").map { String($0).removingPercentEncoding ?? String($0) }
+            if p.first == "app" { ui.go(.home); return }
+            if p.first == "track", p.count > 1, let t = repo.track(p[1]) {
+                if t.isVideo { ui.openWatch(t.id) } else { player.play(t); ui.playerOpen = true }
+                return
+            }
+            if p.first == "watch", p.count > 1 { ui.openWatch(p[1]); return }
+            if let r = Route.fromSite(u.absoluteString) { ui.go(r) }
+        }
+    }
+
     var body: some View {
         ZStack {
             Backdrop()
@@ -119,7 +138,10 @@ struct RootView: View {
         .fullScreenCover(isPresented: $ui.playerOpen) { PlayerView() }
         .fullScreenCover(item: $ui.adhan) { a in if a.iqama { IqamaScreen(key: a.key) } else { AdhanScreen(key: a.key) } }
         .fullScreenCover(item: $ui.voice) { v in ReminderScreen(k: v.k) }
+        // 10 Dec: a shared link (bawazirquran.com/track/…, /reciter/…, /community/p/…) opens its own screen in the app
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { openSite(u) } }
         .onOpenURL { u in
+            if u.scheme == "https" || u.scheme == "http" { openSite(u); return }
             // from the home-screen widgets: badr://prayer · badr://ayah/s/a · badr://player · badr://adhkar
             guard u.scheme == "badr" else { return }
             let p = [u.host ?? ""] + u.pathComponents.filter { $0 != "/" }
@@ -425,7 +447,9 @@ struct DrawerView: View {
                              Item(id: "fiqh", label: Lessons.title, icon: "scroll", sec: "fiqh") { ui.go(.fiqh) }, Item(id: "community", label: tr("المجتمع"), icon: "chat", sec: "community") { ui.go(.community) }]),
             (tr("عن الشيخ"), [Item(id: "about", label: tr("عن الشيخ"), icon: "user", sec: "about") { ui.go(.about) }, Item(id: "timeline", label: tr("الخط الزمني"), icon: "clock", sec: "timeline") { ui.go(.timeline) }]),
             (tr("الإعدادات"), [Item(id: "lang", label: tr("اللغة") + " · " + Lang.shared.name, icon: "globe", sec: nil) { sheet(.lang) }, Item(id: "theme", label: tr("المظهر"), icon: "palette", sec: nil) { sheet(.theme) }, Item(id: "name", label: tr("اسمك في التطبيق"), icon: "user", sec: nil, feat: "greeting") { sheet(.name) },
-                           Item(id: "widgets", label: tr("الويدجت على الشاشة الرئيسية"), icon: "image", sec: nil) { push(.widgets) }]),
+                           Item(id: "widgets", label: tr("الويدجت على الشاشة الرئيسية"), icon: "image", sec: nil) { push(.widgets) },
+                           // 10 Dec (as on Android): share the app — one link that opens the right store for the phone
+                           Item(id: "@share", label: tr("شارك التطبيق"), icon: "share", sec: nil) { ui.drawer = false; shareApp() }]),
         ].map { ($0.0, $0.1.filter(ok)) }.filter { !$0.1.isEmpty }
         func sel(_ id: String) -> Bool { ui.path.isEmpty && (ui.tab == id || (id == "prayer2" && ui.tab == "prayer")) }
         return ZStack(alignment: .leading) {

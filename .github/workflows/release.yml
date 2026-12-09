@@ -58,6 +58,9 @@ jobs:
           # the adhan, the iqama and the reminders come through a Focus only with this (else the time-sensitive level is ignored)
           codesign -d --entitlements - build/Badr.xcarchive/Products/Applications/BadrTilawat.app 2>/dev/null | grep -q usernotifications.time-sensitive || { echo "::error::time-sensitive missing"; exit 1; }
           echo "time-sensitive: ok"
+          # 10 Dec: the site's links open in the app (Universal Links)
+          codesign -d --entitlements - build/Badr.xcarchive/Products/Applications/BadrTilawat.app 2>/dev/null | grep -q "applinks:bawazirquran.com" || { echo "::error::associated domains missing"; exit 1; }
+          echo "associated domains: ok"
       - name: Upload to App Store Connect (TestFlight)
         run: |
           cat > ExportOptions.plist <<PL
