@@ -24,7 +24,7 @@ while T <= total + 1:
     why = ['analysis failed'] if r.returncode else early.accept(d)
     rep = json.load(open(f'{d}/report.json')) if os.path.exists(f'{d}/report.json') else {}
     cut = [(x['start'], x['end'], x.get('surah'), x.get('from'), x.get('to')) for x in rep.get('rakahs', [])]
-    if not why and not (prev and len(prev) == len(cut) and all(abs(a[0] - b[0]) <= 1.5 and abs(a[1] - b[1]) <= 1.5 and a[2:] == b[2:] for a, b in zip(prev, cut))): why = ['whole once — looked again']
+    if not why and not (prev and len(prev) == len(cut) and all(abs(a[0] - b[0]) <= 3 and abs(a[1] - b[1]) <= 3 and a[2:] == b[2:] for a, b in zip(prev, cut))): why = ['whole once — looked again']
     prev = cut
     print(f'{T:6.0f} s ({T - end_full:+5.0f} after the end) {time.time() - t0:4.0f} s:', 'TAKEN' if not why else ' | '.join(why),
           [(round(x['start'] + off, 1), round(x['end'] + off, 1), x.get('surah'), x.get('from'), x.get('to')) for x in rep.get('rakahs', [])], flush=True)

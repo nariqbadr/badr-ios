@@ -84,7 +84,7 @@ def main():
         except Exception as e: why = [f'check failed: {str(e)[:150]}']
         log(f'look {n} took {time.time() - t0:.0f} s:', 'whole — the recording stops' if not why else ' | '.join(why))
         cut = [(r['start'], r['end'], r.get('surah'), r.get('from'), r.get('to')) for r in json.load(open(f'{d}/report.json')).get('rakahs', [])]
-        if not why and not (prev and len(prev) == len(cut) and all(abs(a[0] - b[0]) <= 1.5 and abs(a[1] - b[1]) <= 1.5 and a[2:] == b[2:] for a, b in zip(prev, cut))):
+        if not why and not (prev and len(prev) == len(cut) and all(abs(a[0] - b[0]) <= 3 and abs(a[1] - b[1]) <= 3 and a[2:] == b[2:] for a, b in zip(prev, cut))):
             why = ['whole — looked once more to be sure (the same cut twice in a row)']
         prev = cut if r.returncode == 0 else None
         if why: continue
