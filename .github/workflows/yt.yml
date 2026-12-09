@@ -6,8 +6,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          cd t; (python3 -m http.server 8000 >/dev/null 2>&1 &)
+          cd t; php run.php mk; php run.php md
+          (python3 -m http.server 8000 >/dev/null 2>&1 &)
           npm i -s playwright@1.47.2 >/dev/null 2>&1
-          xvfb-run -a node probe2.js
+          xvfb-run -a node shot.js
       - uses: actions/upload-artifact@v4
         with: { name: shots, path: t/shot-*.png }
