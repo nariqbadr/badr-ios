@@ -130,6 +130,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
     /// a tap on a notification: its screen (10 Dec: also run by the simulator checks, BZ_NOTICE)
     @MainActor static func noticeTap(_ info: [AnyHashable: Any]) {
+            // a page opened by the notice shows over nothing: the full-screen player closes (a recitation opens it again)
+            if info["adhan"] == nil && info["iqama"] == nil { UIState.shared?.playerOpen = false }
             // a tap on the adhan notification: the whole adhan plays at once — the 30 s the notification sounded are not
             // the whole adhan (it opened the adhan screen only, and play had to be pressed)
             if let k = info["adhan"] as? String {

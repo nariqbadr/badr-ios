@@ -66,7 +66,7 @@ enum NoticeFeed {
         // the notifications received: the imams («يتقدم الآن»), and what the list above does not have already
         let have = Set(out.map(\.track).filter { !$0.isEmpty })
         for p in log {
-            let tid = p["track"] as? String ?? ""
+            let tid = (p["track"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? ((p["open"] as? String).flatMap { $0.hasPrefix("track/") ? String($0.dropFirst(6)) : nil } ?? "")
             if !tid.isEmpty && have.contains(tid) { continue }
             let open = p["open"] as? String ?? ""
             out.append(Item(id: "p:" + (p["id"] as? String ?? ""), icon: open.hasPrefix("live") ? "mosque" : "bell", title: p["title"] as? String ?? "", text: p["body"] as? String ?? "",

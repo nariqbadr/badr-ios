@@ -44,6 +44,8 @@ final class Lang: ObservableObject {
         code = c
         // the widgets follow (their words, their direction, the names of the prayers and the surahs)
         Task { @MainActor in WidgetBridge.refreshAll() }
+        // 10 Dec: the site learns the new language, so its notifications come in it
+        Push.followsChanged()
     }
     var rtl: Bool { L.rtl }
     var direction: LayoutDirection { rtl ? .rightToLeft : .leftToRight }

@@ -135,6 +135,7 @@ struct RootView: View {
             guard u.scheme == "badr" else { return }
             let p = [u.host ?? ""] + u.pathComponents.filter { $0 != "/" }
             ui.drawer = false; ui.sheet = nil
+            if p[0] != "player" && p[0] != "play" { ui.playerOpen = false }
             switch p[0] {
             case "prayer": ui.go(.prayer)
             case "adhkar", "adhkarEve": ui.go(.adhkar)
@@ -544,7 +545,8 @@ private struct DownloadPill: View {
         var n = 0
         while (UIState.shared == nil || Repo.shared.data == nil) && n < 40 { try? await Task.sleep(nanoseconds: 500_000_000); n += 1 }
         guard let ui = UIState.shared else { return }
-        ui.drawer = false; ui.sheet = nil
+        // the full-screen player would stay over the page the link opens: closed first (it reopens for a recitation)
+        ui.drawer = false; ui.sheet = nil; ui.playerOpen = false
         let p = u.path.split(separator: "/").map { String($0).removingPercentEncoding ?? String($0) }
         if p.first == "app" { ui.go(.home); return }
         if p.first == "track" || p.first == "watch", p.count > 1, let t = Repo.shared.track(p[1]) {
