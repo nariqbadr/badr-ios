@@ -61,20 +61,36 @@ def record(a):
     wait = (start - dt.datetime.now(AST)).total_seconds()
     if wait > 0: log(f'waiting {wait/60:.1f} min'); time.sleep(wait)
     parts = []; fails = 0
-    while dt.datetime.now(AST) < end - dt.timedelta(seconds=5):
+    # 9 Dec: the parts written down as each begins (rec/early.py looks at the recording while it goes on); and a stop asked
+    # for by it (out/stop: the loud rak'ahs found whole and cut right) ends the recording early
+    def save(ps):
+        json.dump({'mosque': a.mosque, 'prayer': a.prayer, 'adhan': adhan.isoformat(), 'parts': ps}, open(f'{OUT}/rec.json.tmp', 'w')); os.replace(f'{OUT}/rec.json.tmp', f'{OUT}/rec.json')
+    stopped = False
+    while dt.datetime.now(AST) < end - dt.timedelta(seconds=5) and not stopped:
         left = int((end - dt.datetime.now(AST)).total_seconds())
         fn = f'{OUT}/part{len(parts):02d}.ts'
         t0 = time.time()
         # two quick failures of the official stream in a row: the 480p fallback for this part
         url, src = stream_url(a.mosque) if fails < 2 else (STREAMS[a.mosque], 'globecast')
         log('source', src)
-        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-user_agent', UA, '-rw_timeout', '15000000', '-i', url, '-map', '0:v:0', '-map', '0:a:0?', '-t', str(left), '-c', 'copy', fn])
+        save(parts + [{'file': fn, 'wall': t0, 'src': src, 'open': True}])
+        pr = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-user_agent', UA, '-rw_timeout', '15000000', '-i', url, '-map', '0:v:0', '-map', '0:a:0?', '-t', str(left), '-c', 'copy', fn], stdin=subprocess.DEVNULL)
+        while pr.poll() is None:
+            if os.path.exists(f'{OUT}/stop'):
+                log('stop asked (rec/early.py: the prayer\'s loud part is in) — the recording ends now'); stopped = True
+                pr.terminate()
+                try: pr.wait(20)
+                except subprocess.TimeoutExpired: pr.kill(); pr.wait()
+                break
+            time.sleep(2)
         if os.path.exists(fn) and os.path.getsize(fn) > 100000:
             parts.append({'file': fn, 'wall': t0, 'src': src}); fails = 0
         else:
-            fails += 1; time.sleep(3)
+            fails += 1
+            if not stopped: time.sleep(3)
         log('part', fn, 'ended after', int(time.time() - t0), 's')
-    json.dump({'mosque': a.mosque, 'prayer': a.prayer, 'adhan': adhan.isoformat(), 'parts': parts}, open(f'{OUT}/rec.json', 'w'))
+        save(parts)
+    save(parts); open(f'{OUT}/rec.done', 'w').write('stopped' if stopped else 'full')
 
 # ------------------------------------------------------------------ analysis
 AR_DIAC = re.compile('[ؐ-ًؚ-ٰٟۖ-ۭـ]')
@@ -405,8 +421,20 @@ def analyze(a):
         if v: json.dump({'v': [round(x, 5) for x in v]}, open(f'{OUT}/voice_v.json', 'w')); log('voiceprint made')
     except Exception as e: log('no voiceprint:', str(e)[:160])
 
+def voiceprint(a):
+    """(9 Dec) the imam's voiceprint over the rak'ahs of a cut made already (rec/early.py cut it while the voice tools were
+    not there yet)"""
+    import numpy as np, voice
+    if os.path.exists(f'{OUT}/voice_v.json'): return
+    rep = json.load(open(f'{OUT}/report.json'))
+    pcm = np.frombuffer(open(f'{OUT}/a.raw', 'rb').read(), dtype=np.int16).astype(np.float32) / 32768
+    try:
+        v = voice.embed(pcm, [(r['start'], r['end']) for r in rep.get('rakahs', []) if r.get('end', 0) > r.get('start', 0)])
+        if v: json.dump({'v': [round(x, 5) for x in v]}, open(f'{OUT}/voice_v.json', 'w')); log('voiceprint made')
+    except Exception as e: log('no voiceprint:', str(e)[:160])
+
 if __name__ == '__main__':
     p = argparse.ArgumentParser(); p.add_argument('cmd'); p.add_argument('--mosque', default='mk'); p.add_argument('--prayer', default='fajr')
     p.add_argument('--minutes', type=int, default=65); p.add_argument('--now', action='store_true')
     a = p.parse_args()
-    {'record': record, 'analyze': analyze}[a.cmd](a)
+    {'record': record, 'analyze': analyze, 'voiceprint': voiceprint}[a.cmd](a)

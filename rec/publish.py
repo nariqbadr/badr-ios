@@ -120,7 +120,19 @@ def main():
         except Exception as e: log('the recording\'s voice check not read:', str(e)[:120])
     dur = round(sum(r['end'] - max(0, r['start']) for r in rep['rakahs'])) if rep.get('rakahs') else 0
     # copies
-    sh('ffmpeg', '-loglevel', 'error', '-y', '-i', f'{OUT}/prayer.mp4', '-vf', 'scale=-2:480', '-c:v', 'libx264', '-crf', '27', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', f'{OUT}/prayer-480.mp4')
+    # 9 Dec: the 480p copy and the 720p one (R2 / the site) from one reading of the video, side by side — faster than two
+    if os.environ.get('CLOUDFLARE_API_TOKEN', '').strip() or os.environ.get('SITE_VIDEO', '1') == '1':
+        try:
+            sh('ffmpeg', '-loglevel', 'error', '-y', '-i', f'{OUT}/prayer.mp4', '-filter_complex', '[0:v]split=2[a][b];[a]scale=-2:480[v4];[b]scale=-2:min(720\\,ih)[v7]',
+               '-map', '[v4]', '-map', '0:a?', '-c:v', 'libx264', '-crf', '27', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', f'{OUT}/prayer-480.mp4',
+               '-map', '[v7]', '-map', '0:a?', '-c:v', 'libx264', '-crf', '24', '-maxrate', '3M', '-bufsize', '6M', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', f'{OUT}/prayer-site.mp4')
+        except Exception as e:
+            log('the two copies in one go failed — one by one:', str(e)[:150])
+            for f in ('prayer-480.mp4', 'prayer-site.mp4'):
+                try: os.remove(f'{OUT}/{f}')
+                except OSError: pass
+    if not os.path.exists(f'{OUT}/prayer-480.mp4'):
+        sh('ffmpeg', '-loglevel', 'error', '-y', '-i', f'{OUT}/prayer.mp4', '-vf', 'scale=-2:480', '-c:v', 'libx264', '-crf', '27', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', f'{OUT}/prayer-480.mp4')
     sh('ffmpeg', '-loglevel', 'error', '-y', '-i', f'{OUT}/prayer.mp4', '-vn', '-ac', '1', '-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', f'{OUT}/prayer.m4a')
     sh('ffmpeg', '-loglevel', 'error', '-y', '-ss', '20', '-i', f'{OUT}/prayer.mp4', '-frames:v', '1', '-vf', 'scale=1280:-2', '-q:v', '3', f'{OUT}/poster.jpg')
     # the day and the Hijri date, as on the site: «صلاة المغرب من المسجد الحرام من سورتي الكافرون والإخلاص | الخميس 23 جمادى الآخرة 1448 هـ»
@@ -217,7 +229,11 @@ def main():
                    '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', f'{OUT}/prayer-site.mp4')
             h = int(subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=height', '-of', 'csv=p=0', f'{OUT}/prayer-site.mp4'], capture_output=True, text=True).stdout.strip() or 720)
             name = f'{MOSQUE}/{DATE}-{PRAYER}-{stamp}'
-            u720, u480 = r2_put(f'{OUT}/prayer-site.mp4', name + '.mp4'), r2_put(f'{OUT}/prayer-480.mp4', name + '-480.mp4')
+            # the two uploads side by side (9 Dec)
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(2) as ex:
+                f720, f480 = ex.submit(r2_put, f'{OUT}/prayer-site.mp4', name + '.mp4'), ex.submit(r2_put, f'{OUT}/prayer-480.mp4', name + '-480.mp4')
+                u720, u480 = f720.result(), f480.result()
             body.update(video_url=u720, video_480_url=u480, video_h=h, video_size=os.path.getsize(f'{OUT}/prayer-site.mp4'))
             media.update(video_url=u720)
             log('video on R2:', h, 'p,', body['video_size'] // 1048576, 'MB —', u720)
