@@ -19,6 +19,9 @@ struct Palette: Equatable {
         case "sky": return [Color(hex: 0xFFC4E1F7), Color(hex: 0xFFE2F0FB), Color(hex: 0xFFF1F8FD)]
         case "turquoise": return [Color(hex: 0xFF0F3E44), Color(hex: 0xFF0B2E33), Color(hex: 0xFF072126)]
         case "copper": return [Color(hex: 0xFF3E2614), Color(hex: 0xFF2B1A0E), Color(hex: 0xFF1C1008)]
+        case "rose": return [Color(hex: 0xFF3A2032), Color(hex: 0xFF221520), Color(hex: 0xFF160C14)]
+        case "violet": return [Color(hex: 0xFF2C2846), Color(hex: 0xFF1B1A2A), Color(hex: 0xFF121120)]
+        case "azure": return [Color(hex: 0xFF1B3D52), Color(hex: 0xFF10212C), Color(hex: 0xFF0A1720)]
         default: return [bg2, bg]
         }
     }
@@ -58,6 +61,9 @@ enum Themes {
         p("light", "نهاري", [0xFFF3EEE3, 0xFFEBE4D5, 0xFFFBF8F1, 0xFFF2ECDF, 0xFFE8E0CD, 0xFF1C2B27, 0xFF5B6863, 0xFF8A948F, 0xFF94712F, 0xFF7A5B22, 0xFFFFFAF0, 0x387A5B22, 0x171C2B27, 0xFFC0533A, 0xFF2F8A5D], false),
         p("turquoise", "فيروز مكّي", [0xFF0B2E33, 0xFF0E363C, 0xFF124047, 0xFF174B53, 0xFF1E5961, 0xFFEEF6F2, 0xFFA2C0BE, 0xFF6F8F8E, 0xFFF3DFA8, 0xFFFFF0C8, 0xFF0B2E33, 0x3DF3DFA8, 0x14EEF6F2, 0xFFE07A5F, 0xFF7CC4A0], true),
         p("copper", "نحاس الصحراء", [0xFF2B1A0E, 0xFF342012, 0xFF3F2817, 0xFF4B301C, 0xFF5A3A23, 0xFFF7ECDF, 0xFFCDB39A, 0xFF977E66, 0xFFE8B77A, 0xFFF7D3A4, 0xFF2B1A0E, 0x40E8B77A, 0x14F7ECDF, 0xFFE07A5F, 0xFF7CC4A0], true),
+        p("rose", "وردي غامض", [0xFF221520, 0xFF2A1A27, 0xFF2F1C29, 0xFF3A2433, 0xFF47303F, 0xFFF5E7EE, 0xFFBB9CAC, 0xFF86697A, 0xFFE8A6BF, 0xFFF6CADA, 0xFF2A1622, 0x3DE8A6BF, 0x14F5E7EE, 0xFFE07A5F, 0xFF7CC4A0], true),
+        p("violet", "بنفسجي هادئ", [0xFF1B1A2A, 0xFF211F33, 0xFF262438, 0xFF302D45, 0xFF3B3854, 0xFFECE9F8, 0xFFA6A0C4, 0xFF726D92, 0xFFBDB2EE, 0xFFDCD5FA, 0xFF1E1B33, 0x3DBDB2EE, 0x14ECE9F8, 0xFFE07A5F, 0xFF7CC4A0], true),
+        p("azure", "سماوي", [0xFF10212C, 0xFF142836, 0xFF172F3E, 0xFF1E3A4C, 0xFF28485C, 0xFFE5F3FA, 0xFF93B6C8, 0xFF62869A, 0xFF8ED3F2, 0xFFBCE6F8, 0xFF0D2230, 0x388ED3F2, 0x14E5F3FA, 0xFFE07A5F, 0xFF7CC4A0], true),
     ]
     static func get(_ k: String) -> Palette { all.first { $0.key == k } ?? all[0] }
 }
