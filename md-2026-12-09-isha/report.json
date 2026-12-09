@@ -1,0 +1,52 @@
+{
+ "mosque": "md",
+ "prayer": "isha",
+ "adhan": "2026-12-09T19:04:00+03:00",
+ "record_start": "2026-12-09T19:13:40.410141+03:00",
+ "iqama_at_s": 89.94,
+ "rakahs": [
+  {
+   "rakah": 1,
+   "start": 126.25,
+   "end": 313.41,
+   "start_by": "whisper",
+   "end_by": "words",
+   "len": 187.2,
+   "surah": 53,
+   "from": 1,
+   "to": 25,
+   "matched": 25,
+   "head": "الله أكبر الله",
+   "tail": "الله أكبر",
+   "at_in_video": 0.0
+  },
+  {
+   "rakah": 2,
+   "start": 373.03,
+   "end": 526.17,
+   "start_by": "energy",
+   "end_by": "words",
+   "len": 153.1,
+   "surah": 53,
+   "from": 26,
+   "to": 32,
+   "matched": 15,
+   "head": "الله أكبر الله",
+   "tail": "الله وكبر",
+   "at_in_video": 187.16
+  }
+ ],
+ "fatiha_at": [
+  141.0,
+  379.74
+ ],
+ "audio_min": 18.6,
+ "expected": 2,
+ "iqama_clock": "19:15:10",
+ "iqama_after_adhan_min": 11.2,
+ "video": {
+  "file": "prayer.mp4",
+  "len": 340.3
+ },
+ "guard": "ok"
+}
