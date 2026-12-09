@@ -166,7 +166,7 @@ struct NoticesSheet: View {
     }
     private func open(_ l: String) {
         let u = l.hasPrefix("/") ? Repo.site.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + l : l
-        if u.hasPrefix(Repo.site), let r = Route.fromSite(u) { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if let t = r.tabKey { ui.go(Route.tab(t) ?? .home) } else { ui.path.append(r) } } }
+        if u.hasPrefix(Repo.site), let x = URL(string: u) { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { openSiteLink(x) } }
         else if let x = URL(string: u) { UIApplication.shared.open(x) }
     }
 }

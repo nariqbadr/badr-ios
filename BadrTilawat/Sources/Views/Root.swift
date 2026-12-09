@@ -51,24 +51,7 @@ struct RootView: View {
         return Array(chosen.isEmpty ? [TAB_DEFS[0]] : Array(chosen))
     }
 
-    /// a link to the site, opened in the app (Universal Link): a recitation plays and its player opens, a video opens
-    /// its page, every other link its own screen. Waits for the site's data on a cold start (≤ 20 s).
-    private func openSite(_ u: URL) {
-        guard (u.host ?? "").hasSuffix("bawazirquran.com") else { return }
-        Task { @MainActor in
-            var n = 0
-            while repo.data == nil && n < 40 { try? await Task.sleep(nanoseconds: 500_000_000); n += 1 }
-            ui.drawer = false; ui.sheet = nil
-            let p = u.path.split(separator: "/").map { String($0).removingPercentEncoding ?? String($0) }
-            if p.first == "app" { ui.go(.home); return }
-            if p.first == "track", p.count > 1, let t = repo.track(p[1]) {
-                if t.isVideo { ui.openWatch(t.id) } else { player.play(t); ui.playerOpen = true }
-                return
-            }
-            if p.first == "watch", p.count > 1 { ui.openWatch(p[1]); return }
-            if let r = Route.fromSite(u.absoluteString) { ui.go(r) }
-        }
-    }
+    private func openSite(_ u: URL) { openSiteLink(u) }
 
     var body: some View {
         ZStack {
@@ -544,5 +527,26 @@ private struct DownloadPill: View {
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: dl.items.first?.id)
         .allowsHitTesting(false)
+    }
+}
+
+/// 10 Dec: a link to the site, opened in the app (a shared link, a notification, «الإشعارات»): a recitation plays and its
+/// player opens, a video opens its page, every other link its own screen. Waits for the site's data on a cold start (≤ 20 s).
+@MainActor func openSiteLink(_ u: URL) {
+    guard (u.host ?? "").hasSuffix("bawazirquran.com") else { return }
+    Task { @MainActor in
+        var n = 0
+        while (UIState.shared == nil || Repo.shared.data == nil) && n < 40 { try? await Task.sleep(nanoseconds: 500_000_000); n += 1 }
+        guard let ui = UIState.shared else { return }
+        ui.drawer = false; ui.sheet = nil
+        let p = u.path.split(separator: "/").map { String($0).removingPercentEncoding ?? String($0) }
+        if p.first == "app" { ui.go(.home); return }
+        if p.first == "track" || p.first == "watch", p.count > 1, let t = Repo.shared.track(p[1]) {
+            if t.isVideo { ui.openWatch(t.id) } else { AudioPlayer.shared.play(t); ui.playerOpen = true }
+            return
+        }
+        if p.first == "watch", p.count > 1 { ui.openWatch(p[1]); return }
+        if p.first == "live", p.count > 1 { ui.path = [.liveAt(p[1] == "md" ? "md" : "mk")]; return }
+        if let r = Route.fromSite(u.absoluteString) { ui.go(r) }
     }
 }

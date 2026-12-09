@@ -141,7 +141,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             // «تلاوة جديدة»: a video opens its page, a recitation plays
             else if let id = info["track"] as? String {
                 Task { @MainActor in
-                    for _ in 0..<30 where UIState.shared == nil || Repo.shared.data == nil { try? await Task.sleep(nanoseconds: 100_000_000) }
+                    // 10 Dec: up to 20 s for the site's data on a cold start (3 s was too short: it fell back to «التلاوات»)
+                    for _ in 0..<200 where UIState.shared == nil || Repo.shared.data == nil { try? await Task.sleep(nanoseconds: 100_000_000) }
                     guard let ui = UIState.shared, let t = Repo.shared.track(id) else { UIState.shared?.go(.recitations); return }
                     if t.isVideo { ui.openWatch(t.id) } else { AudioPlayer.shared.play(t); ui.playerOpen = true }
                 }
@@ -149,6 +150,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             else if info["open"] as? String == "wird" { UIState.shared?.sheet = .wird }
             else if info["open"] as? String == "mosques", mosquesOn { UIState.shared?.path = [.mosques] }
             else if let o = info["open"] as? String, o.hasPrefix("live/") { UIState.shared?.path = [.liveAt(String(o.dropFirst(5)))] }
+            // 10 Dec: any other page of the site the notice points to (a reciter, a collection, a post…)
+            else if let l = info["url"] as? String, !l.isEmpty, let x = URL(string: l.hasPrefix("http") ? l : Repo.site + l.trimmingCharacters(in: CharacterSet(charactersIn: "/"))) { Task { @MainActor in openSiteLink(x) } }
             // «صلِّ على محمد ﷺ» / «قيام الليل»: the whole recording, full screen
             else if let v = info["voice"] as? String {
                 Task { @MainActor in
