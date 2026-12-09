@@ -5,7 +5,7 @@ function is_wp_error($r){return $r===null;}
 function wp_remote_get($u,$a){$h=[];foreach($a['headers'] as $k=>$v)$h[]="$k: $v";$c=curl_init($u);curl_setopt_array($c,[CURLOPT_RETURNTRANSFER=>1,CURLOPT_HTTPHEADER=>$h,CURLOPT_TIMEOUT=>8]);$b=curl_exec($c);return $b===false?null:['body'=>$b];}
 function wp_remote_retrieve_body($r){return $r['body'];}
 function wp_json_encode($v){return json_encode($v);}
-function header_remove($h){} 
+
 function bz_official_hls(string $m): string {
     $m = $m === 'md' ? 'md' : 'mk';
     $fallback = $m === 'md' ? 'https://cdn-globecast.akamaized.net/live/eds/saudi_sunnah/hls_roku/index.m3u8' : 'https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku/index.m3u8';
