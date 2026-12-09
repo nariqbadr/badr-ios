@@ -60,7 +60,7 @@ def main():
         if os.path.exists(f'{OUT}/rec.done') or time.time() - t_start > 3 * 3600: return
         time.sleep(10)
     first = FIRST.get(PRAYER, 20) * 60
-    n = 0; prev = None
+    n = 0; prev = None; iq_abs = None
     while not os.path.exists(f'{OUT}/rec.done'):
         try: meta = json.load(open(f'{OUT}/rec.json'))
         except Exception: time.sleep(5); continue
@@ -74,6 +74,15 @@ def main():
             if not os.path.exists(f'{OUT}/{b}'): continue
             shutil.copyfile(f'{OUT}/{b}', f'{d}/{b}')
             parts.append({k: v for k, v in p.items() if k != 'open'})
+        # (9 Dec, Fajr: a look at the whole recording took 6–9 min) once the iqama is known, the looks hear from a minute and a
+        # half before it only — 2–3 min each
+        trim = max(0.0, iq_abs - 90) if iq_abs is not None else 0.0
+        if trim > 0:
+            open(f'{d}/list.in', 'w').write(''.join(f"file '{p_['file'].split('/')[-1]}'\n" for p_ in parts))
+            subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', f'{d}/list.in', '-ss', str(trim), '-c', 'copy', '-f', 'mpegts', f'{d}/cut.ts'], check=True)
+            for p_ in parts: os.remove(f"{d}/{p_['file'].split('/')[-1]}")
+            os.replace(f'{d}/cut.ts', f'{d}/part00.ts')
+            parts = [{'file': f'{OUT}/part00.ts', 'wall': parts[0]['wall'] + trim, 'src': parts[0].get('src', '')}]
         json.dump({**meta, 'parts': parts}, open(f'{d}/rec.json', 'w'))
         log(f'look {n}: {(time.time() - meta["parts"][0]["wall"]) / 60:.1f} min recorded')
         t0 = time.time()
@@ -82,12 +91,15 @@ def main():
         if r.returncode != 0: log('analysis failed:', (r.stderr or '')[-300:]); prev = None; time.sleep(30); continue
         try: why = accept(d)
         except Exception as e: why = [f'check failed: {str(e)[:150]}']
-        log(f'look {n} took {time.time() - t0:.0f} s:', 'whole — the recording stops' if not why else ' | '.join(why))
-        cut = [(r['start'], r['end'], r.get('surah'), r.get('from'), r.get('to')) for r in json.load(open(f'{d}/report.json')).get('rakahs', [])]
+        rep = json.load(open(f'{d}/report.json'))
+        if rep.get('iqama_at_s') is not None and iq_abs is None: iq_abs = rep['iqama_at_s'] + trim
+        cut = [(x['start'] + trim, x['end'] + trim, x.get('surah'), x.get('from'), x.get('to')) for x in rep.get('rakahs', [])]
+        log(f'look {n} took {time.time() - t0:.0f} s{" (from " + str(int(trim)) + " s)" if trim else ""}:', 'the cut is whole' if not why else ' | '.join(why))
         if not why and not (prev and len(prev) == len(cut) and all(abs(a[0] - b[0]) <= 3 and abs(a[1] - b[1]) <= 3 and a[2:] == b[2:] for a, b in zip(prev, cut))):
-            why = ['whole — looked once more to be sure (the same cut twice in a row)']
-        prev = cut if r.returncode == 0 else None
+            why = ['looked once more to be sure (the same cut twice in a row)']
+        prev = cut
         if why: continue
+        log('the same cut twice — the recording stops')
         if os.path.exists(f'{OUT}/rec.done'): log('the recording ended meanwhile — the usual analysis goes on'); return
         shutil.rmtree(f'{OUT}/early', ignore_errors=True)
         shutil.copytree(d, f'{OUT}/early', ignore=shutil.ignore_patterns('part*.ts'))
