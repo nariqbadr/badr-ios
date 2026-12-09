@@ -987,7 +987,7 @@ private final class WeakYT: NSObject, WKScriptMessageHandler {
 func hlsPage(_ src: String, autoplay: Bool, muted: Bool, controls: Bool, handler: Bool) -> String {
     let esc = src.replacingOccurrences(of: "\"", with: "%22")
     return """
-    <html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#000;height:100%;overflow:hidden}video{width:100%;height:100%;object-fit:cover;background:#000}</style></head>
+    <html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#000;height:100%;overflow:hidden}video{width:100%;height:100%;object-fit:contain;background:#000}</style></head>
     <body><video id="v" playsinline webkit-playsinline \(autoplay ? "autoplay" : "") \(muted ? "muted" : "") \(controls ? "controls" : "") src="\(esc)"></video>
     <script>var v=document.getElementById('v');
     function cmd(f,a){if(f=='playVideo')v.play();else if(f=='pauseVideo')v.pause();else if(f=='mute')v.muted=true;else if(f=='unMute')v.muted=false;else if(f=='setVolume'&&a)v.volume=Math.max(0,Math.min(1,a[0]/100))}
