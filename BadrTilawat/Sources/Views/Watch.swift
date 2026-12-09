@@ -556,7 +556,7 @@ struct WatchView: View {
         ZStack {
             Color.black
             VideoSurface(layer: v.layer)
-            if !v.started && !v.playing, let u = t.video?.poster, !u.isEmpty { RemoteImage(raw: u, mode: .fit).allowsHitTesting(false) }
+            if !v.started, let u = t.video?.poster, !u.isEmpty { RemoteImage(raw: u, mode: .fit).allowsHitTesting(false) }   // 9 Dec: until its first moving frame, not only until «play» (it was black ~2 s)
             // double tap: left side goes back 10 seconds, right side forward (like every video player)
             // one tap shows / hides the controls at once; a second tap on the same side within a moment skips 10 s
             // (a separate double-tap gesture made every single tap wait to see whether a second one followed)
