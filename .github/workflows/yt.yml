@@ -4,12 +4,11 @@ jobs:
   c:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - run: |
-          O="https://bawazirquran.com"
-          for ch in 6 7; do
-            echo "== api $ch"; curl -s -D h.txt -H "Origin: $O" -H "Referer: $O/" "https://aloula.faulio.com/api/v1.1/channels/$ch/player" -o j.json; grep -i "access-control\|^HTTP" h.txt; M=$(python3 -c "import json;print(json.load(open('j.json'))['streams']['hls'])"); echo "master ${M:0:80}"
-            echo "-- master"; curl -s -D h2.txt -H "Origin: $O" "$M" -o m.m3u8; grep -i "access-control\|^HTTP" h2.txt; head -c 300 m.m3u8; echo
-            V=$(grep -v '^#' m.m3u8 | head -1); case "$V" in http*) U="$V";; *) U="${M%%\?*}"; U="${U%/*}/$V";; esac
-            echo "-- variant"; curl -s -D h3.txt -H "Origin: $O" "$U" -o v.m3u8; grep -i "access-control\|^HTTP" h3.txt; S=$(grep -v '^#' v.m3u8 | head -1); echo "seg $S" | head -c 200; echo
-          done
-          echo "== globecast"; curl -s -D g.txt -H "Origin: $O" https://cdn-globecast.akamaized.net/live/eds/saudi_sunnah/hls_roku/index.m3u8 -o g.m3u8; grep -i "access-control\|^HTTP" g.txt
+          cd t; php run.php mk; php run.php md; ls -la
+          (python3 -m http.server 8000 >/dev/null 2>&1 &)
+          npm i -s playwright@1.47.2 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
+          node shot.js
+      - uses: actions/upload-artifact@v4
+        with: { name: shots, path: t/shot-*.png }

@@ -1,0 +1,1 @@
+<?php require __DIR__."/stub.php"; $_GET=["m"=>$argv[1],"mute"=>"1","controls"=>"1"]; echo "URL ".bz_official_hls($argv[1])."\n"; ob_start(); bz_api_live_player(); file_put_contents(__DIR__."/p-".$argv[1].".html", ob_get_clean());
