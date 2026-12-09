@@ -5,11 +5,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          for v in yq-zVNR3muo xzQjx0TSI70 rG0fGM2-VJ0 deS3FkGCVH8 y114xjSrfJU; do
-            echo "== $v"; curl -s -A "Mozilla/5.0" -H "Accept-Language: en" "https://www.youtube.com/watch?v=$v" -o p.html
-            grep -o '"isLiveNow":[a-z]*' p.html | head -1; grep -o '"isLive":[a-z]*' p.html | head -1; grep -o '<title>[^<]*' p.html | head -1; grep -o '"ownerChannelName":"[^"]*"' p.html | head -1; grep -o '"channelId":"[^"]*"' p.html | head -1
+          O="https://bawazirquran.com"
+          for ch in 6 7; do
+            echo "== api $ch"; curl -s -D h.txt -H "Origin: $O" -H "Referer: $O/" "https://aloula.faulio.com/api/v1.1/channels/$ch/player" -o j.json; grep -i "access-control\|^HTTP" h.txt; M=$(python3 -c "import json;print(json.load(open('j.json'))['streams']['hls'])"); echo "master ${M:0:80}"
+            echo "-- master"; curl -s -D h2.txt -H "Origin: $O" "$M" -o m.m3u8; grep -i "access-control\|^HTTP" h2.txt; head -c 300 m.m3u8; echo
+            V=$(grep -v '^#' m.m3u8 | head -1); case "$V" in http*) U="$V";; *) U="${M%%\?*}"; U="${U%/*}/$V";; esac
+            echo "-- variant"; curl -s -D h3.txt -H "Origin: $O" "$U" -o v.m3u8; grep -i "access-control\|^HTTP" h3.txt; S=$(grep -v '^#' v.m3u8 | head -1); echo "seg $S" | head -c 200; echo
           done
-          for q in "%D8%A8%D8%AB+%D9%85%D8%A8%D8%A7%D8%B4%D8%B1+%D8%A7%D9%84%D9%85%D8%B3%D8%AC%D8%AF+%D8%A7%D9%84%D9%86%D8%A8%D9%88%D9%8A"; do
-            curl -s -A "Mozilla/5.0" -H "Accept-Language: en" "https://www.youtube.com/results?search_query=$q&sp=EgJAAQ%253D%253D" -o s.html
-            grep -o '"videoId":"[A-Za-z0-9_-]\{11\}"' s.html | sort | uniq -c | sort -rn | head -8
-          done
+          echo "== globecast"; curl -s -D g.txt -H "Origin: $O" https://cdn-globecast.akamaized.net/live/eds/saudi_sunnah/hls_roku/index.m3u8 -o g.m3u8; grep -i "access-control\|^HTTP" g.txt
