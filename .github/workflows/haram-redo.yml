@@ -14,6 +14,7 @@ on:
       again: { description: 'update it if it is published already (its video added, say)', type: boolean, default: false }
       guard: { description: 'the guard (rec/struct_.py) — «off» only for a cut checked by ear', type: choice, options: ['on', 'off'], default: 'on' }
       imam: { description: 'the imam who led (his key, e.g. barhaji), if the recording did not know him', required: false, default: '' }
+      fresh: { description: 'analysed again from the start (the kept video, the current rules) when the first analysis found no rak‘ah', type: boolean, default: false }
 permissions: { contents: write, actions: read }
 jobs:
   redo:
@@ -50,8 +51,18 @@ jobs:
           K="$MOSQUE-$PDATE-$PRAYER"; mkdir -p /tmp/l && cd /tmp/l && git init -q && git config user.email rec@users.noreply.github.com && git config user.name haram-rec
           R="https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY.git"
           for i in 1 2 3 4 5; do git fetch -q "$R" rec-log && git checkout -q -f -B rec-log FETCH_HEAD; mkdir -p "$K" && cp "$GITHUB_WORKSPACE/out/probe.json" "$K/"; git add -A && git commit -qm "probe $K" || true; git push -q "$R" HEAD:rec-log && break; sleep $((i*3)); done
+      - name: analysed again from the start (9 Dec — the kept video, as rec.py would on the recording)
+        if: inputs.probe == '' && inputs.fresh
+        run: |
+          pip install -q faster-whisper matplotlib
+          (pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install -q speechbrain) || true
+          ffmpeg -loglevel error -y -i out/prayer-720-from-iqama.mp4 -c copy -f mpegts out/part00.ts
+          python3 -c "import json,datetime as dt;r=json.load(open('out/report.json'));off=float(open('out/prayer-720-offset.txt').read());w=dt.datetime.fromisoformat(r['record_start']).timestamp()+off;json.dump({'mosque':r['mosque'],'prayer':r['prayer'],'adhan':r['adhan'],'parts':[{'file':'out/part00.ts','wall':w,'src':'kept'}]},open('out/rec.json','w'))"
+          mkdir -p /tmp/rlog && cd /tmp/rlog && git init -q && git fetch -q "https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY.git" rec-log && git checkout -q FETCH_HEAD; cd "$GITHUB_WORKSPACE"
+          rm -f out/report.json out/words.json out/transcript.json
+          python3 rec/rec.py analyze --mosque "$MOSQUE" --prayer "$PRAYER"
       - name: cut again
-        if: inputs.probe == ''
+        if: inputs.probe == '' && !inputs.fresh
         run: python3 rec/redo.py
       - name: publish
         if: inputs.probe == ''
@@ -70,10 +81,12 @@ jobs:
           YT_REPLACE: ${{ inputs.yt_replace }}
           GUARD: ${{ inputs.guard }}
           IMAM: ${{ inputs.imam }}
+          VOICE_APPLY: '1'
+          RECLOG: /tmp/rlog
       - name: keep the log (branch rec-log)
         if: always()
         run: |
-          K="$MOSQUE-$PDATE-$PRAYER"; mkdir -p /tmp/stage && cp out/report.json out/publish.json /tmp/stage/ 2>/dev/null || true
+          K="$MOSQUE-$PDATE-$PRAYER"; mkdir -p /tmp/stage && cp out/report.json out/publish.json out/words.json out/transcript.json /tmp/stage/ 2>/dev/null || true
           mkdir -p /tmp/l && cd /tmp/l && git init -q && git config user.email rec@users.noreply.github.com && git config user.name haram-rec
           R="https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY.git"
           for i in 1 2 3 4 5; do
