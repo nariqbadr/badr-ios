@@ -123,6 +123,12 @@ struct RootView: View {
         .fullScreenCover(item: $ui.voice) { v in ReminderScreen(k: v.k) }
         // 10 Dec: a shared link (bawazirquran.com/track/…, /reciter/…, /community/p/…) opens its own screen in the app
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { openSite(u) } }
+        // the simulator checks only (10 Dec): a shared link (BZ_LINK) or a notification's tap (BZ_NOTICE, its JSON) on launch
+        .task {
+            let e = ProcessInfo.processInfo.environment
+            if let l = e["BZ_LINK"], let u = URL(string: l) { openSite(u) }
+            if let j = e["BZ_NOTICE"], let d = j.data(using: .utf8), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { AppDelegate.noticeTap(o) }
+        }
         .onOpenURL { u in
             if u.scheme == "https" || u.scheme == "http" { openSite(u); return }
             // from the home-screen widgets: badr://prayer · badr://ayah/s/a · badr://player · badr://adhkar

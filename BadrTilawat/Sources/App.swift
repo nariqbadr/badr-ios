@@ -126,7 +126,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
         await MainActor.run { NoticeFeed.log(response.notification.request.content, at: response.notification.date, id: response.notification.request.identifier) }
-        await MainActor.run {
+        await MainActor.run { Self.noticeTap(info) }
+    }
+    /// a tap on a notification: its screen (10 Dec: also run by the simulator checks, BZ_NOTICE)
+    @MainActor static func noticeTap(_ info: [AnyHashable: Any]) {
             // a tap on the adhan notification: the whole adhan plays at once — the 30 s the notification sounded are not
             // the whole adhan (it opened the adhan screen only, and play had to be pressed)
             if let k = info["adhan"] as? String {
@@ -170,7 +173,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                     else { ui.adhkarTab = "friday"; ui.go(.adhkar) }
                 }
             }
-        }
     }
 }
 

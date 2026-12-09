@@ -48,6 +48,7 @@ jobs:
           PLAY: ${{ contains(github.event.head_commit.message, '[play]') }}
           SWEEP: ${{ contains(github.event.head_commit.message, '[sweep]') }}
           CM: ${{ contains(github.event.head_commit.message, '[cm]') }}
+          LINKS: ${{ contains(github.event.head_commit.message, '[links]') }}
           WN: ${{ contains(github.event.head_commit.message, '[wn]') }}
           WS: ${{ contains(github.event.head_commit.message, '[wstudio]') }}
           LOOKS: ${{ contains(github.event.head_commit.message, '[looks]') }}
@@ -92,6 +93,26 @@ jobs:
               SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_WX=3,24 SIMCTL_CHILD_BZ_SET="theme=$th" SIMCTL_CHILD_BZ_ROUTE=$r T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
               sleep 24; T 10 xcrun simctl io "$UDID" screenshot /tmp/w.png >/dev/null 2>&1 && sips -Z 1100 -s format jpeg -s formatOptions 75 /tmp/w.png --out "shots/WN-$th-$r.jpg" >/dev/null 2>&1 || echo "WN $th $r no shot" >> shots/runs.txt
             done; done
+            exit 0
+          fi
+          # [links] (10 Dec): a shared link and a notification's tap open their page — a recitation plays, a video its page,
+          # a reciter, a post, the live stream; then a link opened in Safari (the app unsigned here: the site, its app bar); then stop
+          if [ "$LINKS" = true ]; then
+            S=https://bawazirquran.com
+            L() { env "SIMCTL_CHILD_$1=$2" SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_NOWN=1 SIMCTL_CHILD_BZ_ROUTE=home perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true; }
+            SH() { sleep $2; T 10 xcrun simctl io "$UDID" screenshot /tmp/k.png >/dev/null 2>&1 && sips -Z 1100 -s format jpeg -s formatOptions 75 /tmp/k.png --out "shots/LN-$1.jpg" >/dev/null 2>&1 || echo "$1 no shot" >> shots/runs.txt; }
+            L BZ_LINK "$S/track/track-1"; SH 01-track-audio 30
+            L BZ_LINK "$S/track/track-mvx1cimsbi0b"; SH 02-track-video 30
+            L BZ_LINK "$S/reciter/badr"; SH 03-reciter 25
+            L BZ_LINK "$S/community/p/85"; SH 04-post 30
+            L BZ_LINK "$S/live"; SH 05-live 25
+            L BZ_LINK "$S/app"; SH 06-app 20
+            L BZ_NOTICE '{"track":"track-2"}'; SH 07-notice-track 30
+            L BZ_NOTICE '{"track":"track-mw1scxt3dvmz"}'; SH 08-notice-video 30
+            L BZ_NOTICE '{"open":"live/md","url":"live/md"}'; SH 09-notice-live 25
+            L BZ_NOTICE '{"url":"/reciter/bawazir"}'; SH 10-notice-reciter 25
+            xcrun simctl terminate "$UDID" com.bawazirquran.app || true
+            T 30 xcrun simctl openurl "$UDID" "$S/track/track-3" || true; SH 11-safari-track 25
             exit 0
           fi
           # a video sending, a poll, @ suggestions, ALT text, drafts, «حفظ كمسودة؟», a feed with polls / a thread / ALT / an
