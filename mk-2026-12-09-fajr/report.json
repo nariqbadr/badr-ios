@@ -1,0 +1,15 @@
+{
+ "mosque": "mk",
+ "prayer": "fajr",
+ "adhan": "2026-12-09T05:26:00+03:00",
+ "record_start": "2026-12-09T05:23:00.000173+03:00",
+ "iqama_at_s": 1185.66,
+ "rakahs": [],
+ "fatiha_at": [
+  1233.88
+ ],
+ "audio_min": 50.2,
+ "expected": 2,
+ "iqama_clock": "05:42:45",
+ "iqama_after_adhan_min": 16.8
+}
