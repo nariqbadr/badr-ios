@@ -37,7 +37,7 @@ function bz_api_live_player(): void {
         . '<video id="v" playsinline webkit-playsinline autoplay' . ($mute ? ' muted' : '') . ($controls ? ' controls' : '') . '></video>'
         . '<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>'
         . '<script>(function(){var v=document.getElementById("v"),src=' . $js . ',h=null;'
-        . 'function go(){if(v.canPlayType("application/vnd.apple.mpegurl")){v.src=src;}else if(window.Hls&&Hls.isSupported()){h=new Hls({liveSyncDurationCount:3});h.loadSource(src);h.attachMedia(v);'
+        . 'function go(){if(window.Hls&&Hls.isSupported()){h=new Hls({liveSyncDurationCount:3});h.loadSource(src);h.attachMedia(v);'
         . 'h.on(Hls.Events.ERROR,function(e,d){if(d.fatal){setTimeout(function(){location.reload()},5000)}});}else{v.src=src;}'
         . 'var p=v.play();if(p&&p.catch)p.catch(function(){v.muted=true;v.play().catch(function(){})});}'
         . 'window.addEventListener("message",function(e){try{var d=typeof e.data==="string"?JSON.parse(e.data):e.data;if(!d||d.event!=="command")return;var f=d.func,a=d.args||[];'
