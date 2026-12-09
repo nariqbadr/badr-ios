@@ -31,7 +31,8 @@ struct HomeView: View {
                         SectionHead(title: tr("أحدث صلوات الحرمين"), action: tr("عرض الكل"), kicker: tr("{0} صلاة", prayers.count.ar)) { RecKind.haram() }
                         ScrollView(.horizontal, showsIndicators: false) { HStack(alignment: .top, spacing: 12) { ForEach(prayers.prefix(10)) { t in VideoCard(t: t).frame(width: 250) } }.padding(.horizontal, 16) }
                     }
-                    let vids = recs.filter(\.isVideo)
+                    // 10 Dec: every video recitation, the Two Holy Mosques' too (as «مرئي» in «التلاوات»), not the recorded prayers («hp-…»)
+                    let vids = all.filter { $0.isVideo && !$0.id.hasPrefix("hp-") }
                     if !vids.isEmpty {
                         SectionHead(title: tr("تلاوات مرئية"), action: tr("عرض الكل"), kicker: "\(vids.count.ar) \(vids.count == 1 ? "تلاوة" : "تلاوات")") { RecKind.open("video") }
                         ScrollView(.horizontal, showsIndicators: false) { HStack(alignment: .top, spacing: 12) { ForEach(vids.prefix(10)) { t in VideoCard(t: t).frame(width: 250) } }.padding(.horizontal, 16) }
