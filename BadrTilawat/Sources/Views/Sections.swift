@@ -65,6 +65,11 @@ struct LiveEmbedFull: UIViewRepresentable {
         let cfg = WKWebViewConfiguration(); cfg.allowsInlineMediaPlayback = true; cfg.mediaTypesRequiringUserActionForPlayback = []
         let w = WKWebView(frame: .zero, configuration: cfg); w.isOpaque = false; w.backgroundColor = .black; w.scrollView.isScrollEnabled = false
         ctl.web = w
+        if id.hasPrefix("hls:") {
+            let k = String(id.dropFirst(4)), muted = ctl.sound == false
+            Task { @MainActor in let u = await Haram.Official.url(k); w.loadHTMLString(hlsPage(u, autoplay: true, muted: muted, controls: true, handler: false), baseURL: URL(string: Repo.site)) }
+            return w
+        }
         let html = """
         <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%}</style></head>
         <body><iframe id="f" src="https://www.youtube.com/embed/\(id)\(id.contains("?") ? "&" : "?")autoplay=1&mute=\(ctl.sound == false ? 1 : 0)&playsinline=1&rel=0&modestbranding=1&enablejsapi=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>

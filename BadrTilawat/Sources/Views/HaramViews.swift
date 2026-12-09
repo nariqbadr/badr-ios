@@ -140,7 +140,7 @@ struct HaramLiveView: View {
                 HStack(spacing: 8) {
                     Chip(text: sound ? tr("كتم الصوت") : tr("تشغيل الصوت"), icon: sound ? "mute" : "volume") { sound.toggle(); if sound { AdhanPlayer.shared.stop(); if Radio.isCurrent && AudioPlayer.shared.playing { AudioPlayer.shared.pause() } }; ctl.js(sound ? "cmd('unMute');cmd('setVolume',[100]);cmd('playVideo')" : "cmd('mute')") }
                     Chip(text: tr("إعادة تحميل"), icon: "refresh") { key += 1 }
-                    Chip(text: "YouTube", icon: "external") { if let u = URL(string: src.url) { UIApplication.shared.open(u) } }
+                    Chip(text: src.embed.hasPrefix("hls:") ? tr("الأولى") : "YouTube", icon: "external") { if let u = URL(string: src.url) { UIApplication.shared.open(u) } }
                 }
                 if let n = Haram.next(mosque), let p = n.imam {
                     HStack(alignment: .top, spacing: 14) {

@@ -958,6 +958,11 @@ struct LiveEmbed: UIViewRepresentable {
         cfg.userContentController.add(WeakYT(ctl), name: "yt")
         let w = WKWebView(frame: .zero, configuration: cfg); w.isOpaque = false; w.backgroundColor = .black; w.scrollView.isScrollEnabled = false; w.isUserInteractionEnabled = false
         ctl.web = w
+        if id.hasPrefix("hls:") {
+            let k = String(id.dropFirst(4)), play = play
+            Task { @MainActor in let u = await Haram.Official.url(k); w.loadHTMLString(hlsPage(u, autoplay: play, muted: true, controls: false, handler: true), baseURL: URL(string: Repo.site)) }
+            return w
+        }
         let html = """
         <html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#000;height:100%;overflow:hidden}iframe{border:0;width:100%;height:100%;pointer-events:none}</style></head>
         <body><iframe id="p" src="https://www.youtube.com/embed/\(id)\(id.contains("?") ? "&" : "?")playsinline=1&autoplay=\(play ? 1 : 0)&mute=1&controls=0&rel=0&modestbranding=1&enablejsapi=1" allow="autoplay; encrypted-media"></iframe>
@@ -976,6 +981,20 @@ private final class WeakYT: NSObject, WKScriptMessageHandler {
     weak var to: LiveCtl?
     init(_ t: LiveCtl) { to = t }
     func userContentController(_ uc: WKUserContentController, didReceive m: WKScriptMessage) { to?.userContentController(uc, didReceive: m) }
+}
+
+/// (9 Dec) an official stream (HLS) in the same page shape as the YouTube one: the same commands, the same states
+func hlsPage(_ src: String, autoplay: Bool, muted: Bool, controls: Bool, handler: Bool) -> String {
+    let esc = src.replacingOccurrences(of: "\"", with: "%22")
+    return """
+    <html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#000;height:100%;overflow:hidden}video{width:100%;height:100%;object-fit:cover;background:#000}</style></head>
+    <body><video id="v" playsinline webkit-playsinline \(autoplay ? "autoplay" : "") \(muted ? "muted" : "") \(controls ? "controls" : "") src="\(esc)"></video>
+    <script>var v=document.getElementById('v');
+    function cmd(f,a){if(f=='playVideo')v.play();else if(f=='pauseVideo')v.pause();else if(f=='mute')v.muted=true;else if(f=='unMute')v.muted=false;else if(f=='setVolume'&&a)v.volume=Math.max(0,Math.min(1,a[0]/100))}
+    function st(s){\(handler ? "try{window.webkit.messageHandlers.yt.postMessage(s)}catch(x){}" : "")}
+    v.addEventListener('playing',function(){st(1)});v.addEventListener('pause',function(){st(2)});v.addEventListener('waiting',function(){st(3)});
+    v.addEventListener('error',function(){setTimeout(function(){v.load();v.play()},4000)});</script></body></html>
+    """
 }
 
 func ytId(_ url: String) -> String? {

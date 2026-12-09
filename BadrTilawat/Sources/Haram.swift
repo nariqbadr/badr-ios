@@ -28,11 +28,30 @@ enum Haram {
         let l = k == "md" ? live?["madinah"] : live
         let url = l?["url"].str ?? ""
         let vid = (l?["videoId"].str).flatMap { $0.isEmpty ? nil : $0 } ?? ytId(url) ?? (k == "mk" ? "eC4LfEVxvKg" : "")
-        let ch = l?["channel"].str ?? ""
-        let embed = !vid.isEmpty ? vid : !ch.isEmpty ? "live_stream?channel=\(ch)" : ""
+        // 9 Dec: both mosques from the official streams («الأولى»: aloula.sba.sa) — Madinah's YouTube broadcast had ended
+        // («This live stream recording is not available»), and YouTube asks some phones to sign in. The YouTube video still
+        // gives the card its picture
         let t = l?["title"].str ?? ""
-        return Src(title: tr(t.isEmpty ? (k == "md" ? "البث المباشر من المسجد النبوي" : "البث المباشر من المسجد الحرام") : t),
-                   url: url.isEmpty ? "https://www.youtube.com/live/\(vid)" : url, embed: embed, poster: vid.isEmpty ? "" : "https://i.ytimg.com/vi/\(vid)/hqdefault.jpg")
+        return Src(title: tr(t.isEmpty ? (k == "md" ? "البث المباشر من المسجد النبوي" : "البث المباشر من المسجد الحرام") : t), url: Official.page[k] ?? url,
+                   embed: "hls:\(k == "md" ? "md" : "mk")", poster: vid.isEmpty ? "" : "https://i.ytimg.com/vi/\(vid)/hqdefault.jpg")
+    }
+
+    /// The official streams of the Saudi broadcaster («الأولى»): a signed address fetched fresh each time (its 1080p master),
+    /// the Globecast copy if that fails — both plain HLS, played by the phone itself
+    enum Official {
+        static let channel = ["mk": 7, "md": 6]
+        static let page = ["mk": "https://aloula.sba.sa/live", "md": "https://aloula.sba.sa/live/sunna"]
+        static let fallback = ["mk": "https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku/index.m3u8",
+                               "md": "https://cdn-globecast.akamaized.net/live/eds/saudi_sunnah/hls_roku/index.m3u8"]
+        static func url(_ k: String) async -> String {
+            if let ch = channel[k], let u = URL(string: "https://aloula.faulio.com/api/v1.1/channels/\(ch)/player") {
+                var r = URLRequest(url: u, timeoutInterval: 12)
+                r.setValue("application/json", forHTTPHeaderField: "Accept"); r.setValue("https://aloula.sba.sa/", forHTTPHeaderField: "Referer"); r.setValue("https://aloula.sba.sa", forHTTPHeaderField: "Origin")
+                if let (d, _) = try? await URLSession.shared.data(for: r), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+                   let hls = (j["streams"] as? [String: Any])?["hls"] as? String, hls.hasPrefix("http") { return hls }
+            }
+            return fallback[k] ?? ""
+        }
     }
 
     // ------------------------------------------------------------------ times (Makkah time)
