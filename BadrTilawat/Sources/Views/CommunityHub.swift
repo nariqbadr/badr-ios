@@ -1,5 +1,6 @@
 import SwiftUI
 import AVKit
+import Combine
 
 // MARK: - avatar, badges, rich text (like the site and the Android app)
 
@@ -178,6 +179,23 @@ private struct ZoomImage: View {
     @State private var z: CGFloat = 1
     var body: some View { RemoteImage(raw: raw, mode: .fit).scaleEffect(z).gesture(MagnificationGesture().onChanged { z = max(1, min(4, $0)) }.onEnded { _ in if z < 1.1 { withAnimation { z = 1 } } }) }
 }
+/// 10 Dec: one video plays at a time, kept while a post shows it: opening its post from the feed (or going back) goes on
+/// with the same video at the same second, as on X; once no post shows it for a moment, it pauses.
+@MainActor enum PostVideoNow {
+    static var url: String?; static var player: AVPlayer?
+    static var users = 0
+    static func get(_ u: String) -> AVPlayer? {
+        if url == u, let player { return player }
+        player?.pause()
+        guard let m = Repo.media(u) else { return nil }
+        let x = AVPlayer(url: m); url = u; player = x; return x
+    }
+    static func seen() { users += 1 }
+    static func gone(_ p: AVPlayer?) {
+        users = max(0, users - 1)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { if users == 0, let p, p === player { p.pause() } }
+    }
+}
 struct VideoPostPlayer: View {
     let url: String
     @State private var p: AVPlayer?
@@ -185,9 +203,13 @@ struct VideoPostPlayer: View {
     var body: some View {
         ZStack {
             Color.black
-            if let p { VideoPlayer(player: p) }
-            else { Button { AudioPlayer.shared.pause(); if let u = Repo.media(url) { let x = AVPlayer(url: u); p = x; x.play() } } label: { SiteIcon(name: "play", size: 34, color: c.onGold).frame(width: 60, height: 60).background(Circle().fill(c.goldBrush)) }.accessibilityLabel(tr("تشغيل الفيديو")) }
-        }.onDisappear { p?.pause() }
+            if let p { VideoPlayer(player: p).onAppear { PostVideoNow.seen() }.onDisappear { PostVideoNow.gone(p) } }
+            else { Button { AudioPlayer.shared.pause(); if let x = PostVideoNow.get(url) { p = x; x.play() } } label: { SiteIcon(name: "play", size: 34, color: c.onGold).frame(width: 60, height: 60).background(Circle().fill(c.goldBrush)) }.accessibilityLabel(tr("تشغيل الفيديو")) }
+        }
+        // the same video already playing elsewhere (the feed, before its post opened): this one shows it, going on
+        .onAppear { if p == nil, PostVideoNow.url == url, let x = PostVideoNow.player, x.rate > 0 || x.currentTime().seconds > 0 { p = x } }
+        // another video began: this one goes back to its button
+        .onReceive(Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()) { _ in if let x = p, x !== PostVideoNow.player { x.pause(); p = nil } }
     }
 }
 
