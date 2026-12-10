@@ -1,0 +1,34 @@
+01-track-audio no shot
+02-track-video no shot
+03-reciter no shot
+04-post no shot
+05-live no shot
+06-app no shot
+09-notice-live no shot
+10-notice-reciter no shot
+11-safari-track no shot
+ar home launch hung
+ar home no shot
+ar recitations launch hung
+ar recitations no shot
+ar reciter launch hung
+ar reciter no shot
+ar prayer launch hung
+ar prayer no shot
+ar prayerSettings no shot
+ar adhkar launch hung
+ar adhkar no shot
+ar quran launch hung
+ar quran no shot
+ar mushaf@1 launch hung
+ar mushaf@1 no shot
+ar surah launch hung
+ar surah no shot
+ar drawer launch hung
+ar lang no shot
+en home no shot
+en wird no shot
+en player no shot
+ur about launch hung
+ur about no shot
+ur live no shot
