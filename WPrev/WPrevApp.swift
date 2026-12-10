@@ -22,6 +22,9 @@ private struct Bare<V: View, B: View>: View {
         ZStack { bg; v }.frame(width: w, height: h).clipShape(RoundedRectangle(cornerRadius: 22)).environment(\.layoutDirection, WL.dir)
     }
 }
+private func photo(_ n: String) -> some View {
+    Color.clear.overlay { if let p = Bundle.main.path(forResource: n, ofType: "jpg"), let im = UIImage(contentsOfFile: p) { Image(uiImage: im).resizable().scaledToFill() } }.clipped()
+}
 private func photoBg(_ n: String, small: Bool = true) -> some View {
     ZStack {
         Color.clear.overlay { if let p = Bundle.main.path(forResource: n, ofType: "jpg"), let im = UIImage(contentsOfFile: p) { Image(uiImage: im).resizable().scaledToFill() } }.clipped()
@@ -174,8 +177,8 @@ struct Shots: View {
                 let se = SimpleEntry(date: now, pal: pp)
                 save("Z-\(tk)-asma-small", Frame(w: 170, h: 170, bg: pp.bg, radius: 22, v: AsmaView(e: se, forced: .systemSmall)))
                 save("Z-\(tk)-asma-medium", Frame(w: 364, h: 170, bg: pp.bg, radius: 22, v: AsmaView(e: se, forced: .systemMedium)))
-                save("Z-\(tk)-friday-small", Bare(w: 170, h: 170, bg: photoBg("wp-dome"), v: FridayView(e: se, forced: .systemSmall)))
-                save("Z-\(tk)-friday-medium", Bare(w: 364, h: 170, bg: photoBg("wp-dome"), v: FridayView(e: se, forced: .systemMedium)))
+                save("Z-\(tk)-friday-small", Bare(w: 170, h: 170, bg: ZStack { photo("wp-dome"); FridayShade(small: true) }, v: FridayView(e: se, forced: .systemSmall)))
+                save("Z-\(tk)-friday-medium", Bare(w: 364, h: 170, bg: ZStack { photo("wp-dome"); FridayShade(small: false) }, v: FridayView(e: se, forced: .systemMedium)))
                 save("Z-\(tk)-live-small", Bare(w: 170, h: 170, bg: photoBg("wp-mataf"), v: LiveView(e: se, forced: .systemSmall)))
                 save("Z-\(tk)-live-medium", Bare(w: 364, h: 170, bg: photoBg("wp-mataf"), v: LiveView(e: se, forced: .systemMedium)))
                 save("N-\(tk)-dhikr-medium", Frame(w: 364, h: 170, bg: pp.bg, radius: 22, v: DhikrWidgetView(e: DhikrEntry(date: now, label: T("أذكار الصباح"), text: "سبحان الله وبحمده، سبحان الله العظيم", count: 100, pal: pp), forced: .systemMedium)))

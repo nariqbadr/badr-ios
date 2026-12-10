@@ -20,6 +20,9 @@ private struct Bare<V: View, B: View>: View {
         ZStack { bg; v }.frame(width: w, height: h).clipShape(RoundedRectangle(cornerRadius: 22)).environment(\.layoutDirection, WL.dir)
     }
 }
+private func photo(_ n: String) -> some View {
+    Color.clear.overlay { if let p = Bundle.main.path(forResource: n, ofType: "jpg"), let im = UIImage(contentsOfFile: p) { Image(uiImage: im).resizable().scaledToFill() } }.clipped()
+}
 private func photoBg(_ n: String) -> some View {
     ZStack {
         Color.clear.overlay { if let p = Bundle.main.path(forResource: n, ofType: "jpg"), let im = UIImage(contentsOfFile: p) { Image(uiImage: im).resizable().scaledToFill() } }.clipped()
@@ -112,8 +115,8 @@ private func photoBg(_ n: String) -> some View {
             case "ram-large-in": return fr(364, 382, RamadanLarge(at: inRam, p: pp))
             case "asma-small": return fr(170, 170, AsmaView(e: se, forced: .systemSmall))
             case "asma-medium": return fr(364, 170, AsmaView(e: se, forced: .systemMedium))
-            case "friday-small": return AnyView(Bare(w: 170, h: 170, bg: photoBg("wp-dome"), v: FridayView(e: se, forced: .systemSmall)))
-            case "friday-medium": return AnyView(Bare(w: 364, h: 170, bg: photoBg("wp-dome"), v: FridayView(e: se, forced: .systemMedium)))
+            case "friday-small": return AnyView(Bare(w: 170, h: 170, bg: ZStack { photo("wp-dome"); FridayShade(small: true) }, v: FridayView(e: se, forced: .systemSmall)))
+            case "friday-medium": return AnyView(Bare(w: 364, h: 170, bg: ZStack { photo("wp-dome"); FridayShade(small: false) }, v: FridayView(e: se, forced: .systemMedium)))
             case "live-small": return AnyView(Bare(w: 170, h: 170, bg: photoBg("wp-mataf"), v: LiveView(e: se, forced: .systemSmall)))
             case "live-medium": return AnyView(Bare(w: 364, h: 170, bg: photoBg("wp-mataf"), v: LiveView(e: se, forced: .systemMedium)))
             default: return nil

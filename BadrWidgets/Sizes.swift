@@ -604,12 +604,23 @@ struct FridayView: View {
         .containerBackground(for: .widget) {
             ZStack {
                 if let img { Image(uiImage: img).resizable().scaledToFill() } else { Color.black }
-                Color.black.opacity(small ? 0.12 : 0.18)
-                LinearGradient(colors: [.black.opacity(0.15), .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
+                FridayShade(small: small)
             }
         }
         .environment(\.layoutDirection, WL.dir)
         .widgetURL(URL(string: "badr://mushaf/293"))
+    }
+}
+/// the Friday picture's shade: light over the photo, darker where the words are (below, and on the side they start from)
+struct FridayShade: View {
+    let small: Bool
+    var body: some View {
+        let rtl = WL.dir == .rightToLeft
+        ZStack {
+            Color.black.opacity(small ? 0.1 : 0.12)
+            LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
+            if !small { LinearGradient(colors: [.black.opacity(0.45), .clear], startPoint: UnitPoint(x: rtl ? 1 : 0, y: 0.5), endPoint: UnitPoint(x: 0.5, y: 0.5)) }
+        }
     }
 }
 struct FridayWidget: Widget {
