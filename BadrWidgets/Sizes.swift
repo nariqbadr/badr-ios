@@ -584,23 +584,29 @@ struct FridayView: View {
         let days = (6 - wd + 7) % 7
         let small = fam == .systemSmall
         let img = Bundle.main.path(forResource: "wp-dome", ofType: "jpg").flatMap { UIImage(contentsOfFile: $0) }
-        let fg: Color = small ? .white : p.text, mu: Color = small ? .white.opacity(0.85) : p.muted
+        // 10 Dec: the medium one is a whole picture too (the half picture beside the theme's colour never matched):
+        // white words over a darkened picture, in both sizes
+        let fg: Color = .white, mu: Color = .white.opacity(0.85)
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(fri ? T("يوم الجمعة") : thuNight ? T("ليلة الجمعة") : T("الجمعة")).font(plex(11, .semibold)).foregroundStyle(small ? .white : p.gold)
+                Text(fri ? T("يوم الجمعة") : thuNight ? T("ليلة الجمعة") : T("الجمعة")).font(plex(11, .semibold)).foregroundStyle(.white.opacity(0.92))
                 Spacer(minLength: 0)
                 Text(fri || thuNight ? T("سورة الكهف") : days == 1 ? T("غدًا") : rtl(T("بعد {0} {1}", days.ar, days == 2 ? T("يومان") : (3...10).contains(days) ? T("أيام") : T("يومًا")))).font(amiriB(small ? 22 : 25)).foregroundStyle(fg).lineLimit(1).minimumScaleFactor(0.6)
                 Text(fri || thuNight ? T("نور ما بين الجمعتين") : T("سورة الكهف وساعة الاستجابة")).font(plex(10.5)).foregroundStyle(mu).lineLimit(1).minimumScaleFactor(0.7)
                 if !small {
                     Spacer(minLength: 0)
-                    if fri, let mg { WChip(text: T("ساعة الاستجابة قبل المغرب · {0}", PDay.hm(mg.at - 3600)), fg: p.text, bg: p.text.opacity(0.12)) }
-                    Text(T("أكثروا من الصلاة على النبي ﷺ")).font(plex(10.5)).foregroundStyle(p.muted).lineLimit(1).minimumScaleFactor(0.7)
+                    if fri, let mg { WChip(text: T("ساعة الاستجابة قبل المغرب · {0}", PDay.hm(mg.at - 3600)), fg: .white, bg: .white.opacity(0.16)) }
+                    Text(T("أكثروا من الصلاة على النبي ﷺ")).font(plex(10.5)).foregroundStyle(mu).lineLimit(1).minimumScaleFactor(0.7)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(small ? 12 : 16)
-            if !small { Color.clear.overlay { if let img { Image(uiImage: img).resizable().scaledToFill() } }.frame(width: 130).clipped().mask(LinearGradient(colors: [.clear, .black, .black], startPoint: .leading, endPoint: .trailing)) }
         }
+        .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
         .containerBackground(for: .widget) {
-            if small { ZStack { if let img { Image(uiImage: img).resizable().scaledToFill() }; LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.78)], startPoint: .top, endPoint: .bottom) } } else { WInk(p: p) }
+            ZStack {
+                if let img { Image(uiImage: img).resizable().scaledToFill() } else { Color.black }
+                Color.black.opacity(small ? 0.12 : 0.28)
+                LinearGradient(colors: [.black.opacity(0.15), .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
+            }
         }
         .environment(\.layoutDirection, WL.dir)
         .widgetURL(URL(string: "badr://mushaf/293"))

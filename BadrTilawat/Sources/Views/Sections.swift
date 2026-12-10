@@ -635,7 +635,8 @@ private struct WidgetShow<Extra: View>: View {
         switch s {
         case .design(let d, let size): WDPreview(x: d, size: size, data: data)
         case .pic(let n):
-            if let i = UIImage(named: "wpv-" + n) {
+            // 10 Dec: drawn now, in the person's theme, language and times (as on Android); the fixed picture where it can't be
+            if let i = WidgetLive.image(n, theme: c.key) ?? UIImage(named: "wpv-" + n) {
                 // the pictures are drawn at 3× the widget's size in points
                 Image(uiImage: i).resizable().scaledToFit().frame(maxWidth: i.size.width / 3, maxHeight: i.size.height / 3)
             }
@@ -676,5 +677,32 @@ struct AppIconPicker: View {
                 }
             }
         }
+    }
+}
+
+
+/// 10 Dec: the widgets drawn now for the «الويدجت» page, by the widgets' own views (the WidgetLook framework, loaded on
+/// iOS 17 and later). A picture is kept per theme and language for the session; nil (then the fixed one) where it can't.
+@MainActor enum WidgetLive {
+    private static var cache: [String: UIImage] = [:]
+    private static var cls: NSObject.Type?
+    private static var tried = false
+    private static var palFor = ""
+    static func image(_ name: String, theme: String) -> UIImage? {
+        guard #available(iOS 17, *) else { return nil }
+        let key = name + "|" + theme + "|" + L.code
+        if let i = cache[key] { return i }
+        if !tried {
+            tried = true
+            if let c = NSClassFromString("BZWidgetLook") as? NSObject.Type { cls = c }
+            else if let p = Bundle.main.privateFrameworksPath, let b = Bundle(path: p + "/WidgetLook.framework"), b.load() { cls = NSClassFromString("BZWidgetLook") as? NSObject.Type }
+        }
+        guard let cls else { return nil }
+        // the widgets read the theme from their shared data: written now if the theme just changed (it's written a second later otherwise)
+        if palFor != theme { WidgetBridge.writePal(); palFor = theme }
+        let sel = NSSelectorFromString("imageNamed:")
+        guard cls.responds(to: sel), let r = cls.perform(sel, with: name)?.takeUnretainedValue() as? UIImage else { return nil }
+        cache[key] = r
+        return r
     }
 }

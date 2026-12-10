@@ -577,9 +577,17 @@ private struct Reveal: ViewModifier {
 /// shows a link card: its title (the text's first line), the app's icon or the recitation's picture, and the site —
 /// as other apps' links do. What is sent stays the same text with its link.
 func share(_ text: String, image: String? = nil) {
-    func present(_ items: [Any]) {
+    // a sheet closing as the share starts («مشاركة عبر…» in a post's sheet) made the share sheet silently not open:
+    // it now waits (≤ 2 s) until nothing is closing, then opens over whatever is on top
+    func present(_ items: [Any], _ tries: Int = 0) {
+        guard let root = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.rootViewController else { return }
+        let top = root.topMost
+        if (top.isBeingDismissed || top.isBeingPresented || top.presentedViewController?.isBeingDismissed == true) && tries < 20 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { present(items, tries + 1) }; return
+        }
         let av = UIActivityViewController(activityItems: items, applicationActivities: nil)
-        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController?.topMost.present(av, animated: true)
+        if let pop = av.popoverPresentationController { pop.sourceView = top.view; pop.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY - 40, width: 1, height: 1) }
+        top.present(av, animated: true)
     }
     guard let r = text.range(of: #"https?://\S+"#, options: .regularExpression), let url = URL(string: String(text[r])) else { present([text]); return }
     let title = text.replacingCharacters(in: r, with: "").split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? tr("بدر التلاوات")

@@ -212,6 +212,12 @@ enum WidgetBridge {
         put("w_short", short)
         WidgetCenter.shared.reloadTimelines(ofKind: "ayah")
     }
+    /// the theme's colours for the widgets, without reloading them (the «الويدجت» page draws them right after a change)
+    static func writePal() {
+        let p = Themes.get(Store.shared.theme)
+        func hex(_ c: Color) -> String { var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0; UIColor(c).getRed(&r, green: &g, blue: &b, alpha: &a); return String(format: "%02X%02X%02X%02X", Int(a * 255), Int(r * 255), Int(g * 255), Int(b * 255)) }
+        put("w_pal", Pal(bg: hex(p.bg), surface: hex(p.surface), text: hex(p.text), muted: hex(p.muted), gold: hex(p.gold), onGold: hex(p.onGold), dark: p.dark))
+    }
     static func theme() {
         let p = Themes.get(Store.shared.theme)
         func hex(_ c: Color) -> String { var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0; UIColor(c).getRed(&r, green: &g, blue: &b, alpha: &a); return String(format: "%02X%02X%02X%02X", Int(a * 255), Int(r * 255), Int(g * 255), Int(b * 255)) }
