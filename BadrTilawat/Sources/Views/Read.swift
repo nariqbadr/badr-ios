@@ -170,6 +170,16 @@ extension Route {
 struct RItem { let n: Int, st: Int, en: Int; let toks: [String]; let wt: [Int]?; let w0: Int }
 
 /// Start time of each displayed word from the model's word timings (same as the site's wordStarts).
+/// 11 Dec: a pause sign standing alone («ۖ», «ۗ»…) goes with the word before it: alone it has nothing to sit on, and
+/// showed as a wide gap between two words
+func joinMarks(_ toks: [String]) -> [String] {
+    var out: [String] = []
+    for t in toks {
+        let letters = t.unicodeScalars.contains { (0x621...0x64A).contains($0.value) || $0.value == 0x671 || (0x6A9...0x6D3).contains($0.value) }
+        if !letters, let last = out.last { out[out.count - 1] = last + t } else { out.append(t) }
+    }
+    return out
+}
 func readWordStarts(_ toks: [String], _ wt: [[Int]]) -> [Int]? {
     if wt.isEmpty { return nil }
     func nLet(_ t: String) -> Int { t.unicodeScalars.filter { (0x621...0x63A).contains($0.value) || (0x641...0x64A).contains($0.value) || $0.value == 0x671 }.count }
@@ -309,7 +319,7 @@ struct ReadView: View {
         guard !ay.isEmpty, let text = await repo.surahText(sn), track != nil else { failed = true; return }
         let l: [RItem] = ay.enumerated().compactMap { i, v in
             guard v.count >= 3, v[0] >= 1, v[0] <= text.count else { return nil }
-            let toks = ayahClean(sn, v[0], text[v[0] - 1]).split(whereSeparator: { $0.isWhitespace }).map(String.init)
+            let toks = joinMarks(ayahClean(sn, v[0], text[v[0] - 1]).split(whereSeparator: { $0.isWhitespace }).map(String.init))
             let w = ws[safe: i] ?? []
             return RItem(n: v[0], st: v[1], en: v[2], toks: toks, wt: readWordStarts(toks, w), w0: w.first?[safe: 1] ?? 0)
         }
@@ -526,10 +536,14 @@ struct ReadText: UIViewRepresentable {
                 // a hidden word is not seen at all (its place kept, no grey block); the ayah being read
                 // has no boxes: its word in gold, or the whole ayah in gold when the words are not followed
                 let track = on && words && it.wt != nil
-                let col: UIColor = h ? .clear : (track && k == wcur ? gold : (track ? text : (on ? gold2 : text)))
-                let at: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: col, .paragraphStyle: ps, ReadText.key: "\(i):\(k)"]
+                let col: UIColor = h ? .clear : (track ? text : (on ? gold2 : text))
+                // 11 Dec: the ayah being read on a soft band, its word on a brighter one — seen in every theme (in «فضي»
+                // its silver was the words' own colour: nothing seemed to follow the recitation)
+                var at: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: col, .paragraphStyle: ps, ReadText.key: "\(i):\(k)"]
+                if !h && track && k == wcur { at[.backgroundColor] = gold.withAlphaComponent(0.34) } else if !h && on { at[.backgroundColor] = gold.withAlphaComponent(0.11) }
                 out.append(NSAttributedString(string: w, attributes: at))
-                out.append(NSAttributedString(string: " ", attributes: [.font: font, .paragraphStyle: ps]))
+                var sp: [NSAttributedString.Key: Any] = [.font: font, .paragraphStyle: ps]; if on && !h { sp[.backgroundColor] = gold.withAlphaComponent(0.11) }
+                out.append(NSAttributedString(string: " ", attributes: sp))
             }
             out.append(NSAttributedString(string: ReadText.mark(it.n.ar), attributes: [.font: font, .foregroundColor: gold, .paragraphStyle: ps, ReadText.key: "\(i):-1"]))
             out.append(NSAttributedString(string: " ", attributes: [.font: font, .paragraphStyle: ps]))
