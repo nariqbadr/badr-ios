@@ -21,9 +21,10 @@ if rows:
         if r[0]-y1<=12: y1=r[0]
         else: break
     xa,xb=rows[0][1],rows[0][2]; sx=sy=n=0
-    for y in range(y0,y1,2):
+    bw=xb-xa
+    for y in range(y0,min(y1,h-520),2):
         r=px[y*w*4:(y+1)*w*4]
-        for x in range(xa,xb,2):
+        for x in range(xa+int(bw*0.35),xb-int(bw*0.35),2):
             i=x*4
             if r[i]>170 and r[i+1]>170 and r[i+2]>170: sx+=x; sy+=y; n+=1
     if n: print(sx//n, sy//n, y0, y1)
