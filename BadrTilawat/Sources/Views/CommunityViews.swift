@@ -193,6 +193,7 @@ struct ComposeView: View {
             draftCount = Drafts.all().count
             ui.leaveGuard = { guardLeave() }
             if let id = Drafts.pendingLoad { Drafts.pendingLoad = nil; if let d = Drafts.all().first(where: { $0.id == id }) { load(d) } }
+            takeDesign()
         }
         .onDisappear {
             ui.leaveGuard = nil
@@ -212,6 +213,21 @@ struct ComposeView: View {
             }.presentationDetents([.large])
         }
         .onChange(of: pickVideo) { pickedVideo($0) }
+    }
+    /// 10 Dec: a design from «صانع التصاميم» («انشر في المجتمع»): its words, and its video or picture attached and sent at
+    /// once (it was made here, not picked) — they were left out
+    private func takeDesign() {
+        if !PendingAttach.text.isEmpty, text.isEmpty { text = PendingAttach.text }
+        PendingAttach.text = ""
+        guard let u = PendingAttach.url else { return }
+        let isVideo = PendingAttach.video; PendingAttach.url = nil; PendingAttach.video = false
+        if isVideo {
+            guard cm.allowVideo else { return }
+            // a copy of its own: the design maker may clear its file while this is sending
+            let t = FileManager.default.temporaryDirectory.appendingPathComponent("post-\(UUID().uuidString).mp4")
+            let src = (try? FileManager.default.copyItem(at: u, to: t)) != nil ? t : u
+            Task { let a = Att(video: src); await a.loadThumb(); attach([a]) }
+        } else if let img = UIImage(contentsOfFile: u.path) { attach([Att(image: img)]) }
     }
     private var suggestKey: String { "\(focus ?? -1)|" + (token ?? "") }
     private func picked(_ items: [PhotosPickerItem]) {
