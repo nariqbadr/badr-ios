@@ -1,0 +1,34 @@
+15:52:54 [live] adhan 19:04 · listening from 19:09 · the timetable says buayjan
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+15:53:26 [live] voice tools ready — 20 imams
+16:09:01 [live] listening ( aloula )
+16:09:04 [live]  s00000.wav → buayjan unknown [('buayjan', 0.19), ('khayyat', 0.189)]
+16:09:22 [live]  s00001.wav → buayjan unknown [('khayyat', 0.215), ('thubaiti', 0.161)]
+16:09:35 [live]  s00002.wav → buayjan unknown [('khayyat', 0.254), ('buayjan', 0.14)]
+16:09:53 [live]  s00003.wav → buayjan unknown [('khayyat', 0.193), ('thubaiti', 0.175)]
+16:10:05 [live]  s00004.wav → buayjan unknown [('khayyat', 0.232), ('thubaiti', 0.166)]
+16:10:24 [live]  s00005.wav → buayjan unknown [('khayyat', 0.23), ('maghamsi', 0.171)]
+16:10:36 [live]  s00006.wav → buayjan unknown [('khayyat', 0.201), ('thubaiti', 0.17)]
+16:10:54 [live]  s00007.wav → buayjan unknown [('khayyat', 0.189), ('turki', 0.125)]
+16:11:07 [live]  s00008.wav → buayjan unknown [('khayyat', 0.223), ('thubaiti', 0.159)]
+16:11:25 [live]  s00009.wav → buayjan unknown [('khayyat', 0.242), ('turki', 0.134)]
+16:11:37 [live]  s00010.wav → buayjan unknown [('khayyat', 0.218), ('turki', 0.138)]
+16:11:56 [live]  s00011.wav → buayjan unknown [('khayyat', 0.249), ('turki', 0.147)]
+16:12:08 [live]  s00012.wav → buayjan unknown [('khayyat', 0.238), ('buayjan', 0.16)]
+16:12:23 [live]  s00013.wav → buayjan unknown [('khayyat', 0.227), ('maghamsi', 0.17)]
+16:12:36 [live]  s00014.wav → buayjan unknown [('khayyat', 0.245), ('turki', 0.154)]
+16:12:54 [live]  s00015.wav → buayjan unknown [('khayyat', 0.18), ('thubaiti', 0.151)]
+16:13:07 [live]  s00016.wav → buayjan unknown [('khayyat', 0.156), ('thubaiti', 0.155)]
+16:13:25 [live]  s00017.wav → buayjan unknown [('khayyat', 0.238), ('turki', 0.148)]
+16:13:37 [live]  s00018.wav → buayjan unknown [('khayyat', 0.271), ('thubaiti', 0.153)]
+16:13:50 [live]  s00019.wav → buayjan unknown [('khayyat', 0.229), ('buayjan', 0.175)]
+16:14:02 [live]  s00020.wav → buayjan unknown [('khayyat', 0.25), ('maghamsi', 0.156)]
+16:14:17 [live]  s00021.wav → buayjan unknown [('khayyat', 0.212), ('thubaiti', 0.161)]
+16:14:36 [live]  s00022.wav → buayjan unknown [('thubaiti', 0.202), ('khayyat', 0.179)]
+16:14:54 [live]  s00023.wav → buayjan unknown [('thubaiti', 0.241), ('sudais', 0.234)]
+16:15:06 [live]  s00024.wav → buayjan unknown [('thubaiti', 0.207), ('alihudhaifi', 0.158)]
+16:15:25 [live]  s00025.wav → buayjan unknown [('buayjan', 0.234), ('turki', 0.22)]
+16:15:37 [live]  s00026.wav → buayjan schedule-voice [('buayjan', 0.575), ('khayyat', 0.242)]
+16:15:49 [live]  s00027.wav → buayjan schedule-voice [('buayjan', 0.799), ('muhanna', 0.134)]
+16:15:51 [live] told: buayjan schedule-voice → {"ok": true, "sent": 81}
+16:15:54 [live] done
