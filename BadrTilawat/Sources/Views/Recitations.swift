@@ -214,7 +214,7 @@ struct ReciterView: View {
                         HStack(spacing: 10) {
                             GoldButton(title: tr("تشغيل"), icon: "play") { if let t = audio.first { player.play(t, in: audio) } }
                             GhostButton(title: tr("عشوائي"), icon: "shuffle") { if !audio.isEmpty { let sh = audio.shuffled(); player.play(sh[0], in: sh) } }
-                            Chip(text: nil, icon: "share") { share(tr("تلاوات {0}\n{1}reciter/{2}", r.name, Repo.site, Repo.enc(r.id)), image: r.image) }
+                            Chip(text: nil, icon: "share") { share(ShareText.reciter(r), image: r.image) }
                         }.padding(.top, 16)
                     }.frame(maxWidth: .infinity).padding(20)
                     let cols = repo.collections(id)
@@ -507,7 +507,7 @@ struct CollectionView: View {
                                     Task { for t in todo { _ = await OfflineFiles.save(t); savedTick += 1 }; ui.say(tr("حُفظت — يمكنك سماعها بدون إنترنت")) }
                                 }
                             }
-                            Chip(text: nil, icon: "share") { share(tr("{0}\n{1}collection/{2}", col.name, Repo.site, Repo.enc(col.id)), image: col.cover) }
+                            Chip(text: nil, icon: "share") { share(ShareText.collection(col.name, col.id), image: col.cover) }
                         }
                     }
                     .padding(18).frame(maxWidth: .infinity, alignment: .leading)

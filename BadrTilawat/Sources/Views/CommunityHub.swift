@@ -306,7 +306,7 @@ struct PostCard: View {
                         }
                         Spacer(minLength: 2); act("share", 0, false, c.gold) {
                             if cm.has("share") { shareMenu = true }
-                            else { share((p.text.isEmpty ? tr("منشور في المجتمع") : String(p.text.prefix(120))) + "\n\(Repo.site)community/p/\(p.id)") }
+                            else { share(ShareText.post(p.text, "\(Repo.site)community/p/\(p.id)")) }
                         }
                     }.padding(.top, 8)
                 }
@@ -336,7 +336,7 @@ struct PostCard: View {
     private var actPad: CGFloat { cm.has("views") && cm.has("bookmarks") ? 2 : 8 }
     private var postLink: String { p.url.hasPrefix("http") ? p.url : "\(Repo.site)community/p/\(p.id)" }
     private func shareLink() {
-        share((p.text.isEmpty ? tr("منشور في المجتمع") : String(p.text.prefix(120))) + "\n" + postLink)
+        share(ShareText.post(p.text, postLink))
     }
     private func toggleBookmark() {
         if cm.me == nil { ui.go(.community); return }

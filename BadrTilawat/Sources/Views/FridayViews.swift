@@ -194,7 +194,7 @@ struct FadailView: View {
                             HStack(spacing: 0) {
                                 Text(tr(v.src)).font(F.plex(12)).foregroundStyle(c.faint.mix(c.muted, 0.5)).frame(maxWidth: .infinity, alignment: .leading)
                                 Button { UIPasteboard.general.string = txt; ui.say(tr("نُسخ الحديث")) } label: { SiteIcon(name: "copy", size: 17, color: c.faint.mix(c.muted, 0.5)).frame(width: 40, height: 40) }.buttonStyle(.plain)
-                                Button { share(txt) } label: { SiteIcon(name: "share", size: 17, color: c.faint.mix(c.muted, 0.5)).frame(width: 40, height: 40) }.buttonStyle(.plain)
+                                Button { share(ShareText.words(txt)) } label: { SiteIcon(name: "share", size: 17, color: c.faint.mix(c.muted, 0.5)).frame(width: 40, height: 40) }.buttonStyle(.plain)
                             }
                         }
                     }

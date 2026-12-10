@@ -602,7 +602,7 @@ final class ShareCard: NSObject, UIActivityItemSource {
     func activityViewController(_ c: UIActivityViewController, subjectForActivityType t: UIActivity.ActivityType?) -> String { title }
     func activityViewControllerLinkMetadata(_ c: UIActivityViewController) -> LPLinkMetadata? {
         let m = LPLinkMetadata()
-        m.title = title; m.originalURL = url; m.url = url
+        m.title = title
         if let image { m.imageProvider = NSItemProvider(object: image) }
         if let icon { m.iconProvider = NSItemProvider(object: icon) }
         return m
@@ -686,3 +686,24 @@ struct LogoTint: ViewModifier {
     }
 }
 extension View { func logoTint() -> some View { modifier(LogoTint()) } }
+
+
+/// 10 Dec: what a share says — in words for people, not the site's name: «استمع لتلاوة … على تطبيق «بدر التلاوات»», then
+/// the link (it opens the app where it is, else its store). One place for every share button.
+@MainActor enum ShareText {
+    private static func named(_ title: String, _ who: String?) -> Bool { guard let who, !who.isEmpty else { return false }; return title.contains(who) }
+    static func track(_ t: Track) -> String {
+        let who = Repo.shared.reciter(t.reciterId)?.name
+        let ti = t.title.trimmingCharacters(in: .whitespaces)
+        let plain = who == nil || who!.isEmpty || named(ti, who)
+        let line = t.isVideo ? (plain ? tr("شاهد تلاوة «{0}» على تطبيق «بدر التلاوات»", ti) : tr("شاهد تلاوة «{0}» بصوت {1} على تطبيق «بدر التلاوات»", ti, who!))
+            : (plain ? tr("استمع لتلاوة «{0}» على تطبيق «بدر التلاوات»", ti) : tr("استمع لتلاوة «{0}» بصوت {1} على تطبيق «بدر التلاوات»", ti, who!))
+        return line + "\n" + Repo.site + "track/" + Repo.enc(t.id)
+    }
+    static func reciter(_ r: Reciter) -> String { tr("استمع لتلاوات {0} على تطبيق «بدر التلاوات»", r.name) + "\n" + Repo.site + "reciter/" + Repo.enc(r.id) }
+    static func collection(_ name: String, _ id: String) -> String { tr("استمع إلى «{0}» على تطبيق «بدر التلاوات»", name) + "\n" + Repo.site + "collection/" + Repo.enc(id) }
+    static func post(_ text: String, _ link: String) -> String { (text.isEmpty ? "" : String(text.prefix(140)).trimmingCharacters(in: .whitespacesAndNewlines) + "\n") + "— " + tr("من مجتمع «بدر التلاوات»") + "\n" + link }
+    static func live() -> String { tr("شاهد البث المباشر من الحرمين الشريفين على تطبيق «بدر التلاوات»") + "\n" + Repo.site + "live" }
+    /// an ayah or a hadith: its words, then the app (its link opens the app, or the store)
+    static func words(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) + "\n— " + tr("من تطبيق «بدر التلاوات»") + "\n" + Repo.site + "app" }
+}

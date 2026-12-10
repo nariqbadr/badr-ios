@@ -902,7 +902,7 @@ struct AyahMenu: View {
                         Chip(text: tr("نسخ"), icon: "copy") { UIPasteboard.general.string = cite; ui.say(tr("نُسخت الآية")) }.frame(maxWidth: .infinity)
                     }
                     HStack(spacing: 8) {
-                        Chip(text: tr("مشاركة"), icon: "share") { share(cite) }.frame(maxWidth: .infinity)
+                        Chip(text: tr("مشاركة"), icon: "share") { share(ShareText.words(cite)) }.frame(maxWidth: .infinity)
                         Chip(text: tr("علامة على الصفحة"), icon: "bookmark") { onMark(page) }.frame(maxWidth: .infinity)
                     }
                 }.padding(20)

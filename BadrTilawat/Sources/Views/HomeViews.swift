@@ -478,7 +478,7 @@ struct AyahOfDay: View {
                 Chip(text: tr("التفسير"), icon: "scroll") { tafsir = true }
                 if repo.data?.site.sec("maker") != false { Chip(text: tr("صمّمها"), icon: "image") { ui.path.append(.maker(s, a)) } }
                 if repo.data?.site.sec("community") != false { Chip(text: tr("انشرها في المجتمع"), icon: "chat") { ui.path.append(.compose("ayah:\(s):\(a)|\(voice)")) } }
-                Chip(text: tr("مشاركة"), icon: "share") { share("\(cite)\n\(Repo.site)") }
+                Chip(text: tr("مشاركة"), icon: "share") { share(ShareText.words(cite)) }
             }.padding(.top, 12)
         }
         .task(id: "\(s):\(a)") { text = nil; text = await load(s, a) }

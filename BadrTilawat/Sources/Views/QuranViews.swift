@@ -314,7 +314,7 @@ struct SurahView: View {
                 MenuRow(icon: "play", title: tr("استمع للآية")) { act = nil; ayah.play(rv, s, a) }
                 MenuRow(icon: "scroll", title: tr("التفسير")) { act = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { tafsir = a } }
                 MenuRow(icon: "copy", title: tr("نسخ")) { UIPasteboard.general.string = cite; ui.say(tr("نُسخت الآية")); act = nil }
-                MenuRow(icon: "share", title: tr("مشاركة")) { act = nil; share("\(cite)\n\(Repo.site)") }
+                MenuRow(icon: "share", title: tr("مشاركة")) { act = nil; share(ShareText.words(cite)) }
                 MenuRow(icon: "bookmark", title: tr("علامة القراءة هنا")) { Store.shared.set("lastRead", "\(s):\(a)"); ui.say(tr("حُفظت علامة القراءة")); act = nil }
                 if repo.data?.site.sec("maker") != false { MenuRow(icon: "image", title: tr("صمّمها")) { act = nil; ui.path.append(.maker(s, a)) } }
                 if repo.data?.site.sec("community") != false { MenuRow(icon: "chat", title: tr("انشرها في المجتمع")) { act = nil; ui.path.append(.compose("ayah:\(s):\(a)|\(rv)")) } }
