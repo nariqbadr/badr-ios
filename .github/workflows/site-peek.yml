@@ -7,11 +7,13 @@ jobs:
       - run: |
           curl -fsSL "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data&_=$RANDOM" > d.json
           python3 - <<'PY'
-          import json
+          import json,urllib.request
           d=json.load(open('d.json')); d=d.get('data',d)
-          rd=d.get('readable') or {}
-          rs=[r for r in d.get('recitations',[]) if r.get('audio') and not str(r.get('id','')).startswith('hp-')]
-          left=[r for r in rs if r.get('id') not in rd]
-          print('COUNT', len(rs), 'analysed', len(rs)-len(left), 'left', len(left))
-          for r in left[:25]: print('LEFT', r.get('id'), r.get('title','')[:60])
+          for r in d.get('recitations',[]):
+              if 'الحشر' in r.get('title',''):
+                  print('TRK', r.get('id'), r.get('reciterId'), r.get('durationSec'), r.get('title')[:80])
+                  try:
+                      t=json.load(urllib.request.urlopen('https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=track_times&id='+r['id']))
+                      print('TIMES', r.get('id'), json.dumps({k:t.get(k) for k in ('ok','surah','ayahs')}, ensure_ascii=False)[:1500])
+                  except Exception as e: print('ERR', e)
           PY
