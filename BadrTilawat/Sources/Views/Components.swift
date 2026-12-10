@@ -1,4 +1,5 @@
 import SwiftUI
+import LinkPresentation
 import ImageIO
 
 // MARK: images (memory + disk cache)
@@ -572,9 +573,40 @@ private struct Reveal: ViewModifier {
     share((t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? tr("حمّل تطبيق «بدر التلاوات» — تلاوات الشيخ خالد بن سالم باوزير والمصحف والأذكار في مكان واحد.") : t) + "\n" + Repo.site + "app")
 }
 
-func share(_ text: String) {
-    let av = UIActivityViewController(activityItems: [text], applicationActivities: nil)
-    UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController?.topMost.present(av, animated: true)
+/// 10 Dec: the share sheet showed a plain-text card («Aا» and the text cut short). A text holding a link of the site now
+/// shows a link card: its title (the text's first line), the app's icon or the recitation's picture, and the site —
+/// as other apps' links do. What is sent stays the same text with its link.
+func share(_ text: String, image: String? = nil) {
+    func present(_ items: [Any]) {
+        let av = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController?.topMost.present(av, animated: true)
+    }
+    guard let r = text.range(of: #"https?://\S+"#, options: .regularExpression), let url = URL(string: String(text[r])) else { present([text]); return }
+    let title = text.replacingCharacters(in: r, with: "").split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? tr("بدر التلاوات")
+    let icon = UIImage(named: "IconPreview-" + AppIconPicker.currentKey) ?? UIImage(named: "IconPreview-silver")
+    let src = image.flatMap { $0.isEmpty ? nil : URL(string: $0.hasPrefix("http") ? $0 : Repo.site + $0.trimmingCharacters(in: CharacterSet(charactersIn: "/"))) }
+    guard let src else { present([ShareCard(text: text, url: url, title: title, image: nil, icon: icon)]); return }
+    // the recitation's picture, if it comes quickly (else the app's icon)
+    Task { @MainActor in
+        var pic: UIImage?
+        var rq = URLRequest(url: src); rq.timeoutInterval = 2
+        if let (d, _) = try? await URLSession.shared.data(for: rq) { pic = UIImage(data: d) }
+        present([ShareCard(text: text, url: url, title: title, image: pic, icon: icon)])
+    }
+}
+final class ShareCard: NSObject, UIActivityItemSource {
+    let text: String, url: URL, title: String, image: UIImage?, icon: UIImage?
+    init(text: String, url: URL, title: String, image: UIImage?, icon: UIImage?) { self.text = text; self.url = url; self.title = title; self.image = image; self.icon = icon }
+    func activityViewControllerPlaceholderItem(_ c: UIActivityViewController) -> Any { text }
+    func activityViewController(_ c: UIActivityViewController, itemForActivityType t: UIActivity.ActivityType?) -> Any? { t == .copyToPasteboard ? text : text }
+    func activityViewController(_ c: UIActivityViewController, subjectForActivityType t: UIActivity.ActivityType?) -> String { title }
+    func activityViewControllerLinkMetadata(_ c: UIActivityViewController) -> LPLinkMetadata? {
+        let m = LPLinkMetadata()
+        m.title = title; m.originalURL = url; m.url = url
+        if let image { m.imageProvider = NSItemProvider(object: image) }
+        if let icon { m.iconProvider = NSItemProvider(object: icon) }
+        return m
+    }
 }
 extension UIViewController { var topMost: UIViewController { presentedViewController?.topMost ?? self } }
 

@@ -272,7 +272,7 @@ struct TrackMenu: View {
                 if feat("playlists") { MenuRow(icon: "playlist", title: tr("إضافة لقائمة تشغيل")) { addList = true } }
                 if feat("listenLater") { MenuRow(icon: "clock", title: store.later.contains(t.id) ? tr("إزالة من «استمع لاحقًا»") : tr("استمع لاحقًا")) { let on = store.toggleLater(t.id); ui.say(on ? tr("أُضيفت إلى استمع لاحقًا") : tr("أُزيلت من استمع لاحقًا")); dismiss() } }
                 if s?.sec("community") != false { MenuRow(icon: "quote", title: tr("اقتبسها في المجتمع"), sub: tr("انشر التلاوة في منشور مع تعليقك")) { dismiss(); ui.path.append(.compose("track:" + t.id)) } }
-                if feat("shareLinks") { MenuRow(icon: "share", title: tr("مشاركة")) { dismiss(); share("\(t.title) — \(r?.name ?? "")\n\(Repo.site)track/\(Repo.enc(t.id))") } }
+                if feat("shareLinks") { MenuRow(icon: "share", title: tr("مشاركة")) { dismiss(); share("\(t.title) — \(r?.name ?? "")\n\(Repo.site)track/\(Repo.enc(t.id))", image: t.cover) } }
                 if t.isVideo && t.downloadable { MenuRow(icon: "download", title: tr("تحميل الفيديو"), sub: tr("اختر الجودة واحفظه للمشاهدة دون إنترنت")) { dismiss(); ui.openWatch(t.id) } }
                 if feat("offline") && s?.allowDownloads != false && t.downloadable && !t.isVideo {
                     let have = OfflineFiles.local(t.id) != nil

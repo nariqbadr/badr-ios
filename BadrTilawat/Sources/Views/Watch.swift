@@ -630,7 +630,7 @@ struct WatchView: View {
                     if let p = dl.progress[t.id] { chip("arrow.down.circle", tr("جارٍ الحفظ {0}٪", Int(p * 100).ar)) {} }
                     else { chip(saved != nil ? "checkmark.circle" : "arrow.down.circle", saved != nil ? tr("✓ محفوظة") : tr("تحميل")) { sheet = "d" } }
                     if repo.data?.site.sec("clip") != false { chip("scissors", tr("اصنع مقطعًا للمشاركة")) { ui.path.append(.clip(t.id)) } }
-                    ShareLink(item: URL(string: Repo.site + "watch/" + t.id) ?? URL(string: Repo.site)!) { HStack(spacing: 6) { Ico(name: "square.and.arrow.up", size: 20); Text(tr("مشاركة")) }.font(F.plex(13, .medium)).foregroundStyle(c.text).padding(.horizontal, 12).padding(.vertical, 8).background(Capsule().fill(c.surface2)) }
+                    Button { share("\(t.title) — \(r?.name ?? "")\n\(Repo.site)watch/\(Repo.enc(t.id))", image: t.cover) } label: { HStack(spacing: 6) { Ico(name: "square.and.arrow.up", size: 20); Text(tr("مشاركة")) }.font(F.plex(13, .medium)).foregroundStyle(c.text).padding(.horizontal, 12).padding(.vertical, 8).background(Capsule().fill(c.surface2)) }
                 }
             }
             if !t.description.isEmpty { ATText(t.description).font(F.plex(14)).foregroundStyle(c.muted) }

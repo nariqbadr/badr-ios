@@ -336,8 +336,7 @@ struct PostCard: View {
     private var actPad: CGFloat { cm.has("views") && cm.has("bookmarks") ? 2 : 8 }
     private var postLink: String { p.url.hasPrefix("http") ? p.url : "\(Repo.site)community/p/\(p.id)" }
     private func shareLink() {
-        let av = UIActivityViewController(activityItems: [URL(string: postLink) ?? postLink], applicationActivities: nil)
-        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController?.topMost.present(av, animated: true)
+        share((p.text.isEmpty ? tr("منشور في المجتمع") : String(p.text.prefix(120))) + "\n" + postLink)
     }
     private func toggleBookmark() {
         if cm.me == nil { ui.go(.community); return }

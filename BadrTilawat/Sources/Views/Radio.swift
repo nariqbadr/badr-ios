@@ -133,7 +133,7 @@ struct RadioCard: View {
                     HStack(spacing: 8) { SiteIcon(name: "timer", size: 18, color: p.sleepAt != nil ? c.gold : c.muted); Text(p.sleepAt != nil ? stateText(playing: true, wait: false) : tr("بدون إيقاف")).font(F.plex(13, .medium)).foregroundStyle(c.text).lineLimit(1).minimumScaleFactor(0.7) }
                         .frame(maxWidth: .infinity).frame(height: 44).overlay(Capsule().stroke(c.line))
                 }.accessibilityLabel(tr("إيقاف تلقائي"))
-                ShareLink(item: URL(string: Repo.site + "live")!) { roundIcon("share", on: false) }
+                Button { share(tr("البث المباشر والإذاعة") + " — " + tr("بدر التلاوات") + "\n" + Repo.site + "live") } label: { roundIcon("share", on: false) }
             }
         }
         .padding(14).frame(maxWidth: .infinity)
