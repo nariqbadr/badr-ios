@@ -13,10 +13,7 @@ jobs:
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
     steps:
       - uses: actions/checkout@v4
-      - name: The app's public ids (team prefix, App Store id) to the ids-out branch
+      - name: The latest builds and their state (read-only)
         run: |
           pip3 install -q pyjwt cryptography
-          python3 scripts/asc.py bundles
-          python3 scripts/asc.py ids
-          mkdir o && mv ids.json o/ && cd o && git init -q && git checkout -q -b ids-out && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm ids
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ids-out
+          python3 scripts/asc.py status
