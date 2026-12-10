@@ -32,15 +32,9 @@ rec() { # $1 name: record 40 s from the tap on the play button
 }
 timeout 40 adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 20
 tapt "Later"; sleep 5; tapt "Later"; sleep 3
-# 1) inside the post
-timeout 40 adb shell am start -W -a android.intent.action.VIEW -d https://bawazirquran.com/community/p/$ID $P > /dev/null; sleep 15
-tapt "Later"; sleep 3
-timeout 25 adb exec-out screencap -p > shots/in-0.png
-rec inside
-timeout 25 adb exec-out screencap -p > shots/in-1.png
 # 2) the community's feed (outside the post)
-adb shell input keyevent KEYCODE_BACK; sleep 3
 timeout 40 adb shell am start -W -a android.intent.action.VIEW -d https://bawazirquran.com/community $P > /dev/null; sleep 15
+adb shell input swipe 540 1700 540 700 600; sleep 3
 timeout 25 adb exec-out screencap -p > shots/feed-0.png
 rec feed
 timeout 25 adb exec-out screencap -p > shots/feed-1.png
