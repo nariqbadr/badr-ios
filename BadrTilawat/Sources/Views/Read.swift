@@ -52,7 +52,7 @@ struct ReadIndexView: View {
     @State private var q = ""
     var body: some View {
         let d = repo.data
-        let own: [(String, Track, Int, Int, Int)] = (d?.readableTracks ?? [:]).compactMap { id, v in v.count >= 3 ? repo.track(id).map { (id, $0, v[0], v[1], v[2]) } : nil }.sorted { ($0.2, $0.3) < ($1.2, $1.3) }
+        let own: [(String, Track, Int, Int, Int)] = (d?.readableTracks ?? [:]).compactMap { id, v in v.count >= 3 ? repo.track(id).map { (id, $0, v[0], v[1], v[2]) } : nil }.sorted { $0.1.stamp > $1.1.stamp }   // 11 Dec: the newest first (by surah it began with old ones)
         var cnt: [String: Int] = [:]; own.forEach { cnt[$0.1.reciterId, default: 0] += 1 }
         let whos = cnt.sorted { $0.value > $1.value }.compactMap { repo.reciter($0.key) }
         let shown = own.filter { who.isEmpty || $0.1.reciterId == who }
@@ -74,7 +74,7 @@ struct ReadIndexView: View {
                     }.buttonStyle(Press()).padding(.horizontal, 16)
                 }
                 if !own.isEmpty {
-                    head(tr("من تلاوات الموقع"), tr("{0} تلاوة تضيء كلمةً كلمة مع الصوت", own.count.ar))
+                    head(tr("أحدث التلاوات"), tr("{0} تلاوة تضيء كلمةً كلمة مع الصوت", own.count.ar))
                     if whos.count > 1 {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 10) {
