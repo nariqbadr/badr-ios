@@ -200,8 +200,13 @@ struct MakerView: View {
             ui.say(tr("تعذّر تحميل الخط")); return "AmiriQuran-Regular"
         }
     }
+    @MainActor enum MakerShot { static var started = false }
     /// tests (BZ_MKSAVE=1): the design at its full size as «صورة» makes it, written to Documents/mk.png
     private func shotSave() {
+        // tests (BZ_MKSAVE=video): the video made once, as a person makes it, and kept as Documents/mkv.mp4
+        if RootView.shot != nil, ProcessInfo.processInfo.environment["BZ_MKSAVE"] == "video", !ayahs.isEmpty, !MakerShot.started, mode.isEmpty {
+            MakerShot.started = true; DispatchQueue.main.asyncAfter(deadline: .now() + 2) { video() }; return
+        }
         guard RootView.shot != nil, ProcessInfo.processInfo.environment["BZ_MKSAVE"] == "1", !ayahs.isEmpty else { return }
         let (W, H) = size, oo = o, a = ayahs
         Task.detached(priority: .userInitiated) {
@@ -281,6 +286,7 @@ struct MakerView: View {
                 }.value
                 if await saveToPhotos(url, video: true) { ui.say(tr("حُفظ الفيديو في الصور")) } else { ui.say(tr("الفيديو جاهز — اضغط مشاركة لحفظه")) }
                 result = (url, true)
+                if RootView.shot != nil { let d = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("mkv.mp4"); try? FileManager.default.removeItem(at: d); try? FileManager.default.copyItem(at: url, to: d) }
                 Repo.shared.event("maker", ["kind": "video"])
             } catch is CancellationError {} catch { ui.say((error as? MakerError)?.msg ?? tr("تعذّر إنشاء الفيديو")) }
             mode = ""; status = nil; job = nil

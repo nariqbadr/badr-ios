@@ -618,7 +618,7 @@ enum MakerExport {
         // picture
         let w = try AVAssetWriter(outputURL: vURL, fileType: .mp4)
         let vIn = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: W, AVVideoHeightKey: H,
-                                                                          AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: W * H * 5, AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel]])
+                                                                          AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: max(2_500_000, W * H * 2), AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel]])
         vIn.expectsMediaDataInRealTime = false
         let ad = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: vIn, sourcePixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: W, kCVPixelBufferHeightKey as String: H])
         w.add(vIn); w.startWriting(); w.startSession(atSourceTime: .zero)
