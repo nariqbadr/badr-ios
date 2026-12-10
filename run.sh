@@ -53,7 +53,7 @@ adb shell input tap 800 $(( $3 - 50 )); sleep 4
 timeout 25 adb exec-out screencap -p > shots/post-1.png; sleep 10
 timeout 25 adb exec-out screencap -p > shots/post-2.png
 adb shell input keyevent KEYCODE_BACK; sleep 8
-timeout 25 adb exec-out screencap -p > shots/back-1.png
+timeout 25 adb exec-out screencap -p > shots/back-1.png; sleep 6; timeout 25 adb exec-out screencap -p > shots/back-2.png
 wait $RP; sleep 2; adb pull /sdcard/x.mp4 shots/x.mp4
 adb logcat -d -v time | grep -iE "ExoPlayer|PlaybackException" | grep -iE "error|exception" | tail -60 > shots/err-log.txt
 timeout 20 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
