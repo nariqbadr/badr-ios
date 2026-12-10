@@ -20,7 +20,14 @@ if rows:
     for r in rows:
         if r[0]-y1<=12: y1=r[0]
         else: break
-    print((rows[0][1]+rows[0][2])//2, (y0+y1)//2, y0, y1)
+    xa,xb=rows[0][1],rows[0][2]; sx=sy=n=0
+    for y in range(y0,y1,2):
+        r=px[y*w*4:(y+1)*w*4]
+        for x in range(xa,xb,2):
+            i=x*4
+            if r[i]>170 and r[i+1]>170 and r[i+2]>170: sx+=x; sy+=y; n+=1
+    if n: print(sx//n, sy//n, y0, y1)
+    else: print((xa+xb)//2, (y0+y1)//2, y0, y1)
 else: print("none")
 PY
 }
@@ -41,7 +48,7 @@ findbox > shots/tap.txt; cat shots/tap.txt; set -- $(cat shots/tap.txt)
 adb shell screenrecord --time-limit 60 --bit-rate 6000000 /sdcard/x.mp4 & RP=$!; sleep 1
 adb shell input tap $1 $2; sleep 15
 timeout 25 adb exec-out screencap -p > shots/feed-1.png
-tapt "TestNariqqqqq"; sleep 4
+adb shell input tap 800 $(( $3 - 50 )); sleep 4
 timeout 25 adb exec-out screencap -p > shots/post-1.png; sleep 10
 timeout 25 adb exec-out screencap -p > shots/post-2.png
 adb shell input keyevent KEYCODE_BACK; sleep 8
