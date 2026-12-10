@@ -484,9 +484,30 @@ struct ReadText: UIViewRepresentable {
     let hidden: (Int, Int) -> Bool; let pal: Palette
     let onTap: (Int, Int) -> Void; let onUser: () -> Void
     static let key = NSAttributedString.Key("bzWord")
+    /// 11 Dec: the ayah being read (and its word) marked as in the mushaf: a soft rounded band under the words of each line
+    static let band = NSAttributedString.Key("bzBand"), wordBand = NSAttributedString.Key("bzWordBand")
+    final class BandLayout: NSLayoutManager {
+        override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {
+            super.drawBackground(forGlyphRange: glyphsToShow, at: origin)
+            guard let ts = textStorage, let tc = textContainers.first, let ctx = UIGraphicsGetCurrentContext() else { return }
+            let chars = characterRange(forGlyphRange: glyphsToShow, actualGlyphRange: nil)
+            for key in [ReadText.band, ReadText.wordBand] {
+                ts.enumerateAttribute(key, in: chars) { val, r, _ in
+                    guard let col = val as? UIColor else { return }
+                    let g = glyphRange(forCharacterRange: r, actualCharacterRange: nil)
+                    enumerateEnclosingRects(forGlyphRange: g, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: tc) { rect, _ in
+                        let h = rect.height, rr = rect.offsetBy(dx: origin.x, dy: origin.y).insetBy(dx: -h * 0.09, dy: h * 0.16)
+                        ctx.saveGState(); col.setFill(); UIBezierPath(roundedRect: rr, cornerRadius: rr.height * 0.42).fill(); ctx.restoreGState()
+                    }
+                }
+            }
+        }
+    }
 
     func makeUIView(context: Context) -> UITextView {
-        let v = UITextView()
+        let ts = NSTextStorage(), lm = BandLayout(), tc = NSTextContainer(size: CGSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
+        tc.widthTracksTextView = true; ts.addLayoutManager(lm); lm.addTextContainer(tc)
+        let v = UITextView(frame: .zero, textContainer: tc)
         v.isEditable = false; v.isSelectable = false; v.backgroundColor = .clear
         v.textContainerInset = UIEdgeInsets(top: 10, left: 14, bottom: 60, right: 14)
         v.semanticContentAttribute = .forceRightToLeft
@@ -522,7 +543,7 @@ struct ReadText: UIViewRepresentable {
         let font = UIFont(name: "AmiriQuran-Regular", size: 25 * size) ?? .systemFont(ofSize: 25 * size)
         let ps = NSMutableParagraphStyle(); ps.alignment = .justified; ps.baseWritingDirection = .rightToLeft; ps.minimumLineHeight = 54 * size; ps.maximumLineHeight = 54 * size
         let out = NSMutableAttributedString()
-        let gold = UIColor(pal.gold), gold2 = UIColor(pal.gold2), text = UIColor(pal.text)
+        let gold = UIColor(pal.gold), text = UIColor(pal.text)
         if sn != 1 && sn != 9 && items.first?.n == 1 {
             let bp = NSMutableParagraphStyle(); bp.alignment = .center; bp.baseWritingDirection = .rightToLeft; bp.paragraphSpacing = 10
             out.append(NSAttributedString(string: tr("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ\n"), attributes: [.font: UIFont(name: "AmiriQuran-Regular", size: 24 * size) ?? font, .foregroundColor: gold, .paragraphStyle: bp]))
@@ -536,13 +557,16 @@ struct ReadText: UIViewRepresentable {
                 // a hidden word is not seen at all (its place kept, no grey block); the ayah being read
                 // has no boxes: its word in gold, or the whole ayah in gold when the words are not followed
                 let track = on && words && it.wt != nil
-                let col: UIColor = h ? .clear : (track ? text : (on ? gold2 : text))
-                // 11 Dec: the ayah being read on a soft band, its word on a brighter one — seen in every theme (in «فضي»
-                // its silver was the words' own colour: nothing seemed to follow the recitation)
+                // 11 Dec: the ayah being read marked as in the mushaf — a soft rounded band under its words on each line,
+                // the letters in their own colour; its word, when the words are followed, on a brighter band. In «فضي»
+                // the gold letters were the text's own colour: nothing seemed to follow the recitation.
+                let col: UIColor = h ? .clear : text
                 var at: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: col, .paragraphStyle: ps, ReadText.key: "\(i):\(k)"]
-                if !h && track && k == wcur { at[.backgroundColor] = gold.withAlphaComponent(0.34) } else if !h && on { at[.backgroundColor] = gold.withAlphaComponent(0.11) }
+                if on && !h { at[ReadText.band] = gold.withAlphaComponent(0.14) }
+                if !h && track && k == wcur { at[ReadText.wordBand] = gold.withAlphaComponent(0.22) }
                 out.append(NSAttributedString(string: w, attributes: at))
-                var sp: [NSAttributedString.Key: Any] = [.font: font, .paragraphStyle: ps]; if on && !h { sp[.backgroundColor] = gold.withAlphaComponent(0.11) }
+                var sp: [NSAttributedString.Key: Any] = [.font: font, .paragraphStyle: ps]
+                if on && !h && k < it.toks.count - 1 { sp[ReadText.band] = gold.withAlphaComponent(0.14) }
                 out.append(NSAttributedString(string: " ", attributes: sp))
             }
             out.append(NSAttributedString(string: ReadText.mark(it.n.ar), attributes: [.font: font, .foregroundColor: gold, .paragraphStyle: ps, ReadText.key: "\(i):-1"]))
