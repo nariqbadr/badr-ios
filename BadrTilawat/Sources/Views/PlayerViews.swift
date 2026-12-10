@@ -63,7 +63,7 @@ struct MiniPlayer: View {
                 HStack(spacing: 0) {
                     Button { p.setSpeed(nextSpeed(store.speed)) } label: { Text("×" + speedText(store.speed)).font(F.plex(13, .bold)).foregroundStyle(store.speed != 1 ? c.gold : c.muted).frame(width: 40, height: 40) }
                     Spacer(minLength: 0)
-                    Button { repeatTap(p) } label: { ZStack { SiteIcon(name: "repeat", size: 22, color: p.repeatMode > 0 || p.repN > 0 ? c.gold : c.muted); if p.repeatMode == 2 { Text(tr("١")).font(F.plex(9, .bold)).foregroundStyle(c.gold) } }.frame(width: 40, height: 40).background(Circle().fill(p.repeatMode > 0 || p.repN > 0 ? c.gold.opacity(0.2) : .clear)) }.accessibilityLabel(tr("تكرار"))
+                    Button { repeatTap(p) } label: { ZStack { SiteIcon(name: "repeat", size: 22, color: p.repeatMode > 0 || p.repN > 0 ? c.gold : c.muted); if p.repeatMode == 2 { Text(tr("١")).font(F.plex(8.5, .bold)).foregroundStyle(c.gold) } }.frame(width: 40, height: 40).background(Circle().fill(p.repeatMode > 0 || p.repN > 0 ? c.gold.opacity(0.2) : .clear)) }.accessibilityLabel(tr("تكرار"))
                     Spacer(minLength: 0)
                     Button { p.prev() } label: { SiteIcon(name: "prev", size: 24, color: c.text).frame(width: 40, height: 40) }.accessibilityLabel(tr("السابق"))
                     Spacer(minLength: 0)
@@ -162,7 +162,7 @@ struct PlayerView: View {
                         Spacer()
                         Button { p.next() } label: { SiteIcon(name: "next", size: 36, color: c.text).frame(width: 52, height: 52) }.accessibilityLabel(tr("التالي"))
                         Spacer()
-                        Button { repeatTap(p) } label: { ZStack { SiteIcon(name: "repeat", size: 24, color: p.repeatMode > 0 ? c.gold : c.muted); if p.repeatMode == 2 { Text(tr("١")).font(F.plex(9, .bold)).foregroundStyle(c.gold) } }.frame(width: 48, height: 48).background(Circle().fill(p.repeatMode > 0 || p.repN > 0 ? c.gold.opacity(0.2) : .clear)) }.accessibilityLabel(tr("تكرار"))
+                        Button { repeatTap(p) } label: { ZStack { SiteIcon(name: "repeat", size: 24, color: p.repeatMode > 0 ? c.gold : c.muted); if p.repeatMode == 2 { Text(tr("١")).font(F.plex(8.5, .bold)).foregroundStyle(c.gold) } }.frame(width: 48, height: 48).background(Circle().fill(p.repeatMode > 0 || p.repN > 0 ? c.gold.opacity(0.2) : .clear)) }.accessibilityLabel(tr("تكرار"))
                     }.padding(.vertical, 10).environment(\.layoutDirection, .leftToRight)
                     HStack {
                         Button { p.skip(-10) } label: { Ico(name: "gobackward.10", size: 25.2).foregroundStyle(c.muted).frame(width: 44, height: 44) }.accessibilityLabel(tr("رجوع ١٠ ثوانٍ"))
