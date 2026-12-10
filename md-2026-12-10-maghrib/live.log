@@ -1,0 +1,31 @@
+14:22:35 [live] adhan 17:34 · listening from 17:39 · the timetable says alihudhaifi
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+14:23:10 [live] voice tools ready — 20 imams
+14:39:01 [live] listening ( aloula )
+14:39:05 [live]  s00000.wav → alihudhaifi unknown [('khayyat', 0.313), ('buayjan', 0.14)]
+14:39:24 [live]  s00001.wav → alihudhaifi unknown [('khayyat', 0.228), ('muhanna', 0.129)]
+14:39:35 [live]  s00002.wav → alihudhaifi unknown [('khayyat', 0.289), ('buayjan', 0.119)]
+14:39:57 [live]  s00003.wav → alihudhaifi unknown [('khayyat', 0.287), ('turki', 0.148)]
+14:40:10 [live]  s00004.wav → alihudhaifi unknown [('khayyat', 0.283), ('buayjan', 0.145)]
+14:40:26 [live]  s00005.wav → alihudhaifi unknown [('khayyat', 0.275), ('thubaiti', 0.152)]
+14:40:40 [live]  s00006.wav → alihudhaifi unknown [('khayyat', 0.268), ('buayjan', 0.139)]
+14:40:56 [live]  s00007.wav → alihudhaifi unknown [('khayyat', 0.301), ('thubaiti', 0.127)]
+14:41:06 [live]  s00008.wav → alihudhaifi unknown [('khayyat', 0.248), ('thubaiti', 0.167)]
+14:41:26 [live]  s00009.wav → alihudhaifi unknown [('khayyat', 0.302), ('buayjan', 0.147)]
+14:41:36 [live]  s00010.wav → alihudhaifi unknown [('khayyat', 0.256), ('buayjan', 0.192)]
+14:41:55 [live]  s00011.wav → alihudhaifi unknown [('khayyat', 0.268), ('maghamsi', 0.144)]
+14:42:05 [live]  s00012.wav → alihudhaifi unknown [('khayyat', 0.321), ('buayjan', 0.152)]
+14:42:24 [live]  s00013.wav → alihudhaifi unknown [('khayyat', 0.301), ('thubaiti', 0.128)]
+14:42:37 [live]  s00014.wav → alihudhaifi unknown [('khayyat', 0.291), ('maghamsi', 0.135)]
+14:42:57 [live]  s00015.wav → alihudhaifi unknown [('khayyat', 0.29), ('turki', 0.156)]
+14:43:10 [live]  s00016.wav → alihudhaifi unknown [('khayyat', 0.268), ('buayjan', 0.154)]
+14:43:26 [live]  s00017.wav → alihudhaifi unknown [('khayyat', 0.306), ('turki', 0.144)]
+14:43:39 [live]  s00018.wav → alihudhaifi unknown [('sudais', 0.288), ('thubaiti', 0.236)]
+14:43:56 [live]  s00019.wav → alihudhaifi unknown [('khayyat', 0.318), ('sudais', 0.278)]
+14:44:09 [live]  s00020.wav → alihudhaifi unknown [('sudais', 0.305), ('khayyat', 0.281)]
+14:44:22 [live]  s00021.wav → alihudhaifi unknown [('muhanna', 0.197), ('sudais', 0.161)]
+14:44:39 [live]  s00022.wav → alihudhaifi unknown [('alihudhaifi', 0.199), ('hudhaifi', 0.158)]
+14:45:07 [live]  s00024.wav → alihudhaifi schedule-voice [('alihudhaifi', 0.456), ('maghamsi', 0.256)]
+14:45:23 [live]  s00025.wav → alihudhaifi schedule-voice [('alihudhaifi', 0.736), ('maghamsi', 0.17)]
+14:45:26 [live] told: alihudhaifi schedule-voice → {"ok": true, "sent": 75}
+14:45:29 [live] done
