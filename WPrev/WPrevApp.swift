@@ -175,7 +175,7 @@ struct Shots: View {
                 save("Z-\(tk)-asma-small", Frame(w: 170, h: 170, bg: pp.bg, radius: 22, v: AsmaView(e: se, forced: .systemSmall)))
                 save("Z-\(tk)-asma-medium", Frame(w: 364, h: 170, bg: pp.bg, radius: 22, v: AsmaView(e: se, forced: .systemMedium)))
                 save("Z-\(tk)-friday-small", Bare(w: 170, h: 170, bg: photoBg("wp-dome"), v: FridayView(e: se, forced: .systemSmall)))
-                save("Z-\(tk)-friday-medium", Bare(w: 364, h: 170, bg: pp.bg, v: FridayView(e: se, forced: .systemMedium)))
+                save("Z-\(tk)-friday-medium", Bare(w: 364, h: 170, bg: photoBg("wp-dome"), v: FridayView(e: se, forced: .systemMedium)))
                 save("Z-\(tk)-live-small", Bare(w: 170, h: 170, bg: photoBg("wp-mataf"), v: LiveView(e: se, forced: .systemSmall)))
                 save("Z-\(tk)-live-medium", Bare(w: 364, h: 170, bg: photoBg("wp-mataf"), v: LiveView(e: se, forced: .systemMedium)))
                 save("N-\(tk)-dhikr-medium", Frame(w: 364, h: 170, bg: pp.bg, radius: 22, v: DhikrWidgetView(e: DhikrEntry(date: now, label: T("أذكار الصباح"), text: "سبحان الله وبحمده، سبحان الله العظيم", count: 100, pal: pp), forced: .systemMedium)))

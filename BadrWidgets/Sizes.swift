@@ -604,7 +604,7 @@ struct FridayView: View {
         .containerBackground(for: .widget) {
             ZStack {
                 if let img { Image(uiImage: img).resizable().scaledToFill() } else { Color.black }
-                Color.black.opacity(small ? 0.12 : 0.28)
+                Color.black.opacity(small ? 0.12 : 0.18)
                 LinearGradient(colors: [.black.opacity(0.15), .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
             }
         }
