@@ -148,7 +148,7 @@ struct FiqhView: View {
                                 HStack(spacing: 14) {
                                     LessonCover(raw: sr.cover)
                                     VStack(alignment: .leading, spacing: 3) {
-                                        Text(sr.title).font(F.plex(16.5, .bold)).foregroundStyle(c.text).multilineTextAlignment(.leading)
+                                        Text(AutoTr.shared.t(sr.title)).font(F.plex(16.5, .bold)).foregroundStyle(c.text).multilineTextAlignment(.leading)
                                         if !sr.speaker.isEmpty { Text(nm(sr.speaker)).font(F.plex(13)).foregroundStyle(c.muted) }
                                         HStack(spacing: 6) {
                                             Pill(icon: au > 0 && vi == 0 ? "phones" : vi > 0 && au == 0 ? "film" : "playlist",
@@ -199,7 +199,7 @@ struct SeriesView: View {
                     LessonCover(raw: sr.cover, w: 104)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(tr("سلسلة")).font(F.plex(12)).foregroundStyle(c.muted)
-                        Text(sr.title).font(F.plex(22, .bold)).foregroundStyle(c.text).fixedSize(horizontal: false, vertical: true)
+                        Text(AutoTr.shared.t(sr.title)).font(F.plex(22, .bold)).foregroundStyle(c.text).fixedSize(horizontal: false, vertical: true)
                         Text([nm(sr.speaker), ls.isEmpty ? "" : tr(ls.count > 10 ? "{0} درسًا" : "{0} دروس", ls.count.ar), Lessons.dur(total)].filter { !$0.isEmpty }.joined(separator: "، "))
                             .font(F.plex(12.5)).foregroundStyle(c.muted).fixedSize(horizontal: false, vertical: true)
                     }
@@ -472,7 +472,7 @@ struct TimelineScreen: View {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 1) {
                                         ATText(titleL(t)).font(F.plex(14, .semibold)).foregroundStyle(c.text).lineLimit(2)
-                                        Text([repo.reciter(t.reciterId)?.shown, t.location.isEmpty ? nil : t.location].compactMap { $0 }.joined(separator: " — ")).font(F.plex(12.5)).foregroundStyle(c.muted)
+                                        Text([repo.reciter(t.reciterId)?.shown, t.location.isEmpty ? nil : AutoTr.shared.t(t.location)].compactMap { $0 }.joined(separator: " — ")).font(F.plex(12.5)).foregroundStyle(c.muted)
                                     }
                                     Spacer()
                                     RemoteImage(raw: t.cover.isEmpty ? repo.reciter(t.reciterId)?.image : t.cover).frame(width: 54, height: 54).clipShape(RoundedRectangle(cornerRadius: 14))

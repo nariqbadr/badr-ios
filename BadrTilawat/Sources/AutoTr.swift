@@ -25,8 +25,26 @@ final class AutoTr: ObservableObject {
         cache = (UserDefaults.standard.dictionary(forKey: "autoTr_" + lang) as? [String: String]) ?? [:]
     }
     /// the translation, or the text itself until it arrives (and it is asked for)
-    func t(_ s: String) -> String {
-        if L.ar || s.isEmpty { return s }
+    /// 10 Dec: titles written with «ه» for «ة» («تلاوه رائعه») read to the translator as other words («A wonderful label»),
+    /// and «١٤٢٥ هـ» came out «1425 e»: put right before translating
+    private static let fixes: [String: String] = ["تلاوه": "تلاوة", "رائعه": "رائعة", "جميله": "جميلة", "نادره": "نادرة", "خاشعه": "خاشعة", "مؤثره": "مؤثرة",
+        "هادئه": "هادئة", "حجازيه": "حجازية", "نجديه": "نجدية", "عشائيه": "عشائية", "فجريه": "فجرية", "مرئيه": "مرئية", "صلاه": "صلاة", "مبكيه": "مبكية"]
+    static func fix(_ s: String) -> String {
+        var out = s
+        for (a, b) in fixes where out.contains(a) {
+            out = out.replacingOccurrences(of: "(?<![\\u0621-\\u064A])" + a + "(?![\\u0621-\\u064A])", with: b, options: .regularExpression)
+        }
+        if out.contains("هـ") {
+            out = out.replacingOccurrences(of: "([0-9\\u0660-\\u0669]+)\\s*هـ", with: "$1 " + L.t("هـ"), options: .regularExpression)
+        }
+        // «صلاة العشاء» came out «dinner prayer»: the prayer's own name, as the app writes it, goes in its place
+        for k in ["الفجر", "الظهر", "العصر", "المغرب", "العشاء"] where out.contains("صلاة " + k) { if let v = L.table[k] { out = out.replacingOccurrences(of: "صلاة " + k, with: "صلاة " + v) } }
+        return out
+    }
+    func t(_ s0: String) -> String {
+        if L.ar || s0.isEmpty { return s0 }
+        if let v = L.table[s0] { return v }
+        let s = AutoTr.fix(s0)
         if let v = L.table[s] { return v }   // our own translation first («صلوات الحرمين»: the machine said «Credit prayers»)
         if !AutoTr.hasArabic(s) { return s }
         load()

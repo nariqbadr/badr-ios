@@ -49,6 +49,7 @@ jobs:
           SWEEP: ${{ contains(github.event.head_commit.message, '[sweep]') }}
           CM: ${{ contains(github.event.head_commit.message, '[cm]') }}
           LINKS: ${{ contains(github.event.head_commit.message, '[links]') }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
           WN: ${{ contains(github.event.head_commit.message, '[wn]') }}
           WS: ${{ contains(github.event.head_commit.message, '[wstudio]') }}
           LOOKS: ${{ contains(github.event.head_commit.message, '[looks]') }}
@@ -56,7 +57,7 @@ jobs:
           FLIP: ${{ contains(github.event.head_commit.message, '[flip]') }}
           VT: ${{ contains(github.event.head_commit.message, '[vt]') || contains(github.event.head_commit.message, '[vtonly]') }}
         continue-on-error: true
-        timeout-minutes: 140
+        timeout-minutes: 75
         run: |
           mkdir -p shots
           grep -q "BUILD SUCCEEDED" build.log || { echo "device build failed, skip"; exit 0; }
@@ -100,7 +101,7 @@ jobs:
           if [ "$LINKS" = true ]; then
             S=https://bawazirquran.com
             L() { env "SIMCTL_CHILD_$1=$2" SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_NOWN=1 SIMCTL_CHILD_BZ_ROUTE=home perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true; }
-            SH() { sleep $2; T 10 xcrun simctl io "$UDID" screenshot /tmp/k.png >/dev/null 2>&1 && sips -Z 1100 -s format jpeg -s formatOptions 75 /tmp/k.png --out "shots/LN-$1.jpg" >/dev/null 2>&1 || echo "$1 no shot" >> shots/runs.txt; }
+            SH() { sleep $2; T 30 xcrun simctl io "$UDID" screenshot /tmp/k.png >/dev/null 2>&1 && sips -Z 1100 -s format jpeg -s formatOptions 75 /tmp/k.png --out "shots/LN-$1.jpg" >/dev/null 2>&1 || echo "$1 no shot" >> shots/runs.txt; }
             L BZ_LINK "$S/track/track-1"; SH 01-track-audio 30
             L BZ_LINK "$S/track/track-mvx1cimsbi0b"; SH 02-track-video 30
             L BZ_LINK "$S/reciter/badr"; SH 03-reciter 25
@@ -113,7 +114,7 @@ jobs:
             L BZ_NOTICE '{"url":"/reciter/bawazir"}'; SH 10-notice-reciter 25
             xcrun simctl terminate "$UDID" com.bawazirquran.app || true
             T 30 xcrun simctl openurl "$UDID" "$S/track/track-3" || true; SH 11-safari-track 25
-            exit 0
+            [ "$LANGS" = true ] || exit 0
           fi
           # a video sending, a poll, @ suggestions, ALT text, drafts, «حفظ كمسودة؟», a feed with polls / a thread / ALT / an
           # edited post, bookmarks, a tag, trends, a thread, the edit history, the post menu and the share menu; then the feed
@@ -277,6 +278,8 @@ jobs:
           fi
           # [langs]: every language, the same screens (the ayah numbers in the mushaf at pages 1 and 50 among them), then stop
           if [ "$LANGS" = true ]; then
+            # «[lg=ar,en]» in the commit message: only those languages (all eleven take longer than a run may)
+            ML=$(printf '%s' "$HEAD_MSG" | grep -o '\[lg=[a-z,]*\]' | sed 's/\[lg=//;s/\]//;s/,/ /g'); [ -n "$ML" ] && LGS="$ML"
             for lg in ${LGS:-ar en ur hi bn id tr fr ms fa ru}; do
               for r in home recitations reciter prayer prayerSettings adhkar quran mushaf@1 surah quranSearch community drawer wird about friday maker library fiqh live timeline imams player watch widgets lang; do
                 rt=${r%@*}; pg=1; [ "$r" != "$rt" ] && pg=${r#*@}
