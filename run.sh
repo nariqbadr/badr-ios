@@ -8,7 +8,7 @@ adb install -r app.apk > shots/install.txt 2>&1
 which ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1)
 tapt() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > shots/last.xml; b=$(grep -o "<node[^>]*text=\"$1\"[^>]*>" shots/last.xml | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]*' | tr '\n' ' '); echo "tap $1: $b" >> shots/taps.txt; set -- $b; [ -n "$4" ] && adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); }
 shot() { timeout 25 adb exec-out screencap -p > shots/$1.png; }
-MK='22|1|2|emerald|fade|التركي'
+MK='22|1|2|emerald|fade|بدر بن محمد'
 # 1) the design maker with Sheikh Badr's own recitation and ayahs he did not recite (Hajj 1–2): it moves to his ayahs
 adb logcat -c
 timeout 40 adb shell "am start -W -n $P/.MainActivity --ez shot true --es lang ar --es open makerimage --es mk '$MK'" > /dev/null
