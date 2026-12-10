@@ -89,6 +89,15 @@ struct MakerView: View {
         let sr = d.surahReciters.filter { !names["sr:\($0.id)"]["hideMaker"].bool() }.map { ("sr:\($0.id)", Repo.withSheikh(names["sr:\($0.id)"]["name"].str.isEmpty ? $0.name : names["sr:\($0.id)"]["name"].str)) }
         return own + ea + sr + [("", tr("بدون صوت"))]
     }
+    private func fitOwn() {
+        guard o.reciter.hasPrefix("tkr:") else { return }
+        let list = ownTracks(String(o.reciter.dropFirst(4)))
+        guard !list.isEmpty, !list.contains(where: { $0.0 == o.surah && o.from >= $0.1 && o.to <= $0.2 }) else { return }
+        let x = list.first { $0.0 == o.surah && o.from >= $0.1 && o.from <= $0.2 } ?? list.first { $0.0 == o.surah } ?? list[0]
+        o.surah = x.0
+        if o.from < x.1 || o.from > x.2 { o.from = x.1 }
+        o.to = min(x.2, max(o.from, min(o.to, o.from + MAKER_MAX_AYAHS - 1)))
+    }
     private func ownTracks(_ rid: String) -> [(Int, Int, Int)] {
         (repo.data?.readableTracks ?? [:]).compactMap { k, v in repo.track(k)?.reciterId == rid && v.count >= 3 ? (v[0], v[1], v[2]) : nil }.sorted { ($0.0, $0.1) < ($1.0, $1.1) }
     }
@@ -130,7 +139,16 @@ struct MakerView: View {
             Task { if let m = try? await it.loadTransferable(type: PickedMovie.self) { let id = m.url.absoluteString; myVideos.append((id, tr("فيديو من جهازي"))); vcat = "mine"; ctx.videoFrames.files[id] = m.url; o.videos.append(id) } }
         }
         .onDisappear { job?.cancel(); audio?.stop(); ctx.videoFrames.release() }
-        .bzSheet(isPresented: $pickSurah) { SurahPickSheet(s: o.surah) { s in pickSurah = false; o.surah = s; o.from = 1; o.to = min(Quran.ayahs[s - 1], 2) } }
+        // a reciter's own recitations: the ayahs chosen are always ones he recited (else the nearest he has)
+        .task(id: "\(o.reciter)|\(o.surah)|\(o.from)|\(o.to)|\(repo.data?.readableTracks.count ?? 0)") { fitOwn() }
+        .bzSheet(isPresented: $pickSurah) {
+            // a reciter's own recitations: only the surahs he recited, and the first ayahs he has of the one picked
+            let own = o.reciter.hasPrefix("tkr:") ? ownTracks(String(o.reciter.dropFirst(4))) : []
+            SurahPickSheet(s: o.surah, only: own.isEmpty ? nil : Set(own.map { $0.0 })) { s in
+                pickSurah = false; o.surah = s
+                if let seg = own.first(where: { $0.0 == s }) { o.from = seg.1; o.to = min(seg.2, seg.1 + 1) } else { o.from = 1; o.to = min(Quran.ayahs[s - 1], 2) }
+            }
+        }
         .bzSheet(item: Binding(get: { result.map { R(url: $0.0, video: $0.1) } }, set: { if $0 == nil { result = nil } })) { r in resultSheet(r) }
         .environment(\.layoutDirection, L.dir)
     }
@@ -357,8 +375,16 @@ struct MakerView: View {
                 }.buttonStyle(Press())
                 HStack(spacing: 8) {
                     let n = Quran.ayahs[o.surah - 1]
-                    AyahNumField(label: tr("من"), title: tr("من الآية"), value: o.from, range: 1...n) { f in o.from = f; o.to = max(f, min(o.to, f + MAKER_MAX_AYAHS - 1)) }
-                    AyahNumField(label: tr("إلى"), title: tr("إلى الآية"), value: o.to, range: 1...n) { t in if t - o.from >= MAKER_MAX_AYAHS { ui.say(tr("الحد الأقصى {0} آية في التصميم الواحد", MAKER_MAX_AYAHS.ar)) }; o.to = t; o.from = max(min(o.from, t), t - MAKER_MAX_AYAHS + 1) }
+                    // 10 Dec: a reciter's own recitations: only the ayahs he recited (a design comes from one recitation)
+                    let segs = o.reciter.hasPrefix("tkr:") ? ownTracks(String(o.reciter.dropFirst(4))).filter { $0.0 == o.surah } : []
+                    let fromOnly: [Int]? = segs.isEmpty ? nil : Array(Set(segs.flatMap { Array($0.1...max($0.1, $0.2)) })).sorted()
+                    let seg = segs.first { o.from >= $0.1 && o.from <= $0.2 }
+                    let toOnly: [Int]? = seg.map { Array(o.from...max(o.from, $0.2)) }
+                    AyahNumField(label: tr("من"), title: tr("من الآية"), value: o.from, range: 1...n, only: fromOnly) { f in
+                        let end = segs.first { f >= $0.1 && f <= $0.2 }?.2 ?? n
+                        o.from = f; o.to = min(end, max(f, min(o.to, f + MAKER_MAX_AYAHS - 1)))
+                    }
+                    AyahNumField(label: tr("إلى"), title: tr("إلى الآية"), value: o.to, range: 1...n, only: toOnly) { t in if t - o.from >= MAKER_MAX_AYAHS { ui.say(tr("الحد الأقصى {0} آية في التصميم الواحد", MAKER_MAX_AYAHS.ar)) }; o.to = t; o.from = max(min(o.from, t), t - MAKER_MAX_AYAHS + 1) }
                 }
                 // as on Android: the reciter's photo and name, and every reciter with his photo to choose from
                 ReciterButton(opts: recOpts.map { RecChoice(value: $0.0, label: $0.1, img: $0.0.isEmpty ? "" : repo.recImg($0.0, $0.1)) }, value: o.reciter, label: tr("صوت القارئ"), title: tr("اختر صوت القارئ"), big: true) { v in
@@ -510,13 +536,13 @@ enum PendingAttach { nonisolated(unsafe) static var url: URL?; nonisolated(unsaf
 
 /// Choosing a surah (name or number).
 struct SurahPickSheet: View {
-    let s: Int; let pick: (Int) -> Void
+    let s: Int; var only: Set<Int>? = nil; let pick: (Int) -> Void
     @State private var q = ""
     @Environment(\.pal) private var c
     var body: some View {
         NavigationStack {
             List {
-                ForEach(Array(Quran.surahs.enumerated()).filter { q.isEmpty || QuranMeta.norm($0.element).contains(QuranMeta.norm(q)) || "\($0.offset + 1)" == q }, id: \.offset) { i, n in
+                ForEach(Array(Quran.surahs.enumerated()).filter { only == nil || only!.contains($0.offset + 1) }.filter { q.isEmpty || QuranMeta.norm($0.element).contains(QuranMeta.norm(q)) || "\($0.offset + 1)" == q }, id: \.offset) { i, n in
                     Button { pick(i + 1) } label: { HStack { Text((i + 1).ar).font(F.plex(13)).foregroundStyle(c.gold).frame(width: 34); Text(tr("سورة {0}", n)).font(F.amiri(18)).foregroundStyle(i + 1 == s ? c.gold : c.text); Spacer(); Text(tr("{0} آية", Quran.ayahs[i].ar)).font(F.plex(12)).foregroundStyle(c.muted) } }
                 }.listRowBackground(c.surface)
             }.bzList(c).searchable(text: $q, prompt: tr("ابحث عن سورة")).navigationTitle(tr("اختر السورة")).navigationBarTitleDisplayMode(.inline)
@@ -542,7 +568,10 @@ struct FlowLayout: Layout {
 /// An ayah number: the field (its label above, the number under it) and, tapped, every number as a round button in a compact
 /// grid, the chosen one in gold and in view — the same on both phones (the system menu put them far to one side)
 struct AyahNumField: View {
-    let label: String; let title: String; let value: Int; let range: ClosedRange<Int>; let pick: (Int) -> Void
+    let label: String; let title: String; let value: Int; let range: ClosedRange<Int>
+    /// the ayahs that can be picked (a reciter's own recitations hold some ayahs only: the others are not shown)
+    var only: [Int]? = nil
+    let pick: (Int) -> Void
     @Environment(\.pal) private var c
     @State private var open = false
     var body: some View {
@@ -563,7 +592,7 @@ struct AyahNumField: View {
                 ScrollViewReader { sp in
                     ScrollView {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 52), spacing: 8)], spacing: 8) {
-                            ForEach(Array(range), id: \.self) { n in
+                            ForEach(only ?? Array(range), id: \.self) { n in
                                 let on = n == value
                                 Button { pick(n); open = false } label: {
                                     Text(n.ar).font(F.plex(15, on ? .bold : .medium)).foregroundStyle(on ? c.onGold : c.text)
