@@ -50,7 +50,7 @@ adb shell screenrecord --time-limit 60 --bit-rate 6000000 /sdcard/x.mp4 & RP=$!;
 adb shell input tap $1 $2; sleep 15
 timeout 25 adb exec-out screencap -p > shots/feed-1.png
 adb shell input tap 800 $(( $3 - 50 )); sleep 4
-timeout 25 adb exec-out screencap -p > shots/post-1.png; sleep 10
+timeout 25 adb exec-out screencap -p > shots/post-1.png; sleep 5; timeout 25 adb exec-out screencap -p > shots/post-1b.png; sleep 5
 timeout 25 adb exec-out screencap -p > shots/post-2.png
 adb shell input keyevent KEYCODE_BACK; sleep 8
 timeout 25 adb exec-out screencap -p > shots/back-1.png; sleep 6; timeout 25 adb exec-out screencap -p > shots/back-2.png
