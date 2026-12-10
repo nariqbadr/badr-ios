@@ -93,7 +93,7 @@ struct TrackCollection: Identifiable, Hashable {
 struct Site {
     let j: J
     var collections: [TrackCollection] { j["collections"].array.map(TrackCollection.init).filter { !$0.id.isEmpty && !$0.name.isEmpty } }
-    var title: String { j["title"].str.isEmpty ? "تلاوات الشيخ خالد بن سالم باوزير" : j["title"].str }
+    var title: String { j["title"].str.isEmpty ? "بدر التلاوات" : j["title"].str }
     var subtitle: String { j["subtitle"].str }
     var tagline: String { j["tagline"].str }
     var heroTitle: String { j["heroTitle"].str.isEmpty ? title : j["heroTitle"].str }

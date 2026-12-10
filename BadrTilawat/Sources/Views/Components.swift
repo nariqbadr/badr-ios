@@ -570,7 +570,7 @@ private struct Reveal: ViewModifier {
 /// (the app itself when it is already there)
 @MainActor func shareApp() {
     let t = Repo.shared.data?.site.shareText ?? ""
-    share((t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? tr("حمّل تطبيق «بدر التلاوات» — تلاوات الشيخ خالد بن سالم باوزير والمصحف والأذكار في مكان واحد.") : t) + "\n" + Repo.site + "app")
+    share((t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? tr("حمّل تطبيق «بدر التلاوات» — تلاواتٌ خاشعة لكبار القرّاء، صوتيةً ومرئية، من الحرمين الشريفين ومن شتى أنحاء العالم، والمصحف المجوّد بألوان أحكام التجويد، وأذكار اليوم والليلة، ومواقيت الصلاة مع الأذان والإقامة، وصلوات الحرمين الشريفين والبث المباشر منهما، جميعها في مكانٍ واحد.") : t) + "\n" + Repo.site + "app")
 }
 
 /// 10 Dec: the share sheet showed a plain-text card («Aا» and the text cut short). A text holding a link of the site now
