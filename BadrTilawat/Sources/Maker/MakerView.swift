@@ -67,6 +67,9 @@ struct MakerView: View {
     @State private var mode = ""       // "", "play", "video", "busy"
     @State private var progress = 0.0
     @State private var job: Task<Void, Never>?
+    /// 10 Dec: which making is the current one: a stopped one's late progress and its end no longer touch the screen
+    /// (after «إيقاف» the video went on being made, and its end cleared the next one's state: it seemed stuck)
+    @State private var gen = 0
     @State private var result: (URL, Bool)?
     @State private var pickSurah = false
     @State private var vcat = "all"
@@ -257,7 +260,7 @@ struct MakerView: View {
     }
     private func fileBase() -> String { "ayah-\(Quran.surahs[o.surah - 1])-\(o.from)" + (o.to > o.from ? "-\(o.to)" : "") }
 
-    private func stop() { job?.cancel(); job = nil; audio?.stop(); mode = ""; status = nil; refreshNow() }
+    private func stop() { gen += 1; job?.cancel(); job = nil; audio?.stop(); mode = ""; status = nil; refreshNow() }
     private func play() {
         if ayahs.isEmpty { ui.say(tr("اختر السورة والآيات أولًا")); return }
         mode = "busy"; status = tr("جارٍ التجهيز…")
@@ -293,21 +296,28 @@ struct MakerView: View {
         if ayahs.isEmpty { ui.say(tr("اختر السورة والآيات أولًا")); return }
         mode = "busy"; status = tr("جارٍ التجهيز…"); progress = 0
         let oo = o, a = ayahs
+        gen += 1; let my = gen; let before = job
         job = Task {
             do {
+                // a video stopped a moment ago lets go first (one at a time)
+                if let before { before.cancel(); _ = await before.value }
+                try Task.checkCancellation()
                 await prepareVideos()
-                let tl = try await MakerEngine.buildTimeline(oo, a) { s in status = s }
+                let tl = try await MakerEngine.buildTimeline(oo, a) { s in if gen == my { status = s } }
                 MakerEngine.applyAudioFades(tl, oo)
+                try Task.checkCancellation()
                 mode = "video"
-                let url = try await Task.detached(priority: .userInitiated) {
-                    try await MakerExport.video(MakerContext.shared, tl, oo) { p in Task { @MainActor in progress = p; status = tr("جارٍ إنشاء الفيديو {0}٪", Int(p * 100).ar) } }
-                }.value
+                // made on its own task: «إيقاف» stops it too (it went on to the end before)
+                let maker = Task.detached(priority: .userInitiated) {
+                    try await MakerExport.video(MakerContext.shared, tl, oo) { p in Task { @MainActor in guard gen == my else { return }; progress = p; status = tr("جارٍ إنشاء الفيديو {0}٪", Int(p * 100).ar) } }
+                }
+                let url = try await withTaskCancellationHandler { try await maker.value } onCancel: { maker.cancel() }
                 if await saveToPhotos(url, video: true) { ui.say(tr("حُفظ الفيديو في الصور")) } else { ui.say(tr("الفيديو جاهز — اضغط مشاركة لحفظه")) }
                 result = (url, true)
                 if RootView.shot != nil { let d = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("mkv.mp4"); try? FileManager.default.removeItem(at: d); try? FileManager.default.copyItem(at: url, to: d) }
                 Repo.shared.event("maker", ["kind": "video"])
-            } catch is CancellationError {} catch { ui.say((error as? MakerError)?.msg ?? tr("تعذّر إنشاء الفيديو")) }
-            mode = ""; status = nil; job = nil
+            } catch is CancellationError {} catch { if gen == my { ui.say((error as? MakerError)?.msg ?? tr("تعذّر إنشاء الفيديو")) } }
+            if gen == my { mode = ""; status = nil; job = nil }
         }
     }
     private func image() {
