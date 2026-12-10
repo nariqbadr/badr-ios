@@ -12,7 +12,7 @@ MK='22|1|2|emerald|fade|التركي'
 # 1) the design maker with Sheikh Badr's own recitation and ayahs he did not recite (Hajj 1–2): it moves to his ayahs
 adb logcat -c
 timeout 40 adb shell "am start -W -n $P/.MainActivity --ez shot true --es lang ar --es open makerimage --es mk '$MK'" > /dev/null
-sleep 25; shot A-maker
+sleep 25; shot A-maker; adb shell input keyevent KEYCODE_BACK; sleep 2; shot A-maker2
 # the «من» and «إلى» sheets: only his ayahs
 adb shell input tap 800 1740; sleep 3; shot A-from; adb shell input keyevent KEYCODE_BACK; sleep 2
 tapt "إلى"; sleep 3; shot A-to; adb shell input keyevent KEYCODE_BACK; sleep 2
