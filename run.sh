@@ -32,13 +32,19 @@ rec() { # $1 name: record 40 s from the tap on the play button
 }
 timeout 40 adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 20
 tapt "Later"; sleep 5; tapt "Later"; sleep 3
-# 2) the community's feed (outside the post)
+# the feed: play the video, then open its post — the video goes on (as on X)
 timeout 40 adb shell am start -W -a android.intent.action.VIEW -d https://bawazirquran.com/community $P > /dev/null; sleep 15
-adb shell input swipe 540 1700 540 700 600; sleep 3
+adb shell input swipe 540 1700 540 700 600; sleep 2; adb shell input swipe 540 1700 540 1100 600; sleep 3
 timeout 25 adb exec-out screencap -p > shots/feed-0.png
-rec feed
+findbox > shots/tap.txt; cat shots/tap.txt; set -- $(cat shots/tap.txt)
+adb shell screenrecord --time-limit 60 --bit-rate 6000000 /sdcard/x.mp4 & RP=$!; sleep 1
+adb shell input tap $1 $2; sleep 15
 timeout 25 adb exec-out screencap -p > shots/feed-1.png
-# scroll the feed while it plays: the picture moves with the post
-adb shell input swipe 540 1600 540 900 400; sleep 2; timeout 25 adb exec-out screencap -p > shots/feed-2.png
-adb logcat -d -v time | grep -iE "ExoPlayer|PlaybackException|bawazir" | grep -iE "error|exception" | tail -60 > shots/err-log.txt
+tapt "TestNariqqqqq"; sleep 4
+timeout 25 adb exec-out screencap -p > shots/post-1.png; sleep 10
+timeout 25 adb exec-out screencap -p > shots/post-2.png
+adb shell input keyevent KEYCODE_BACK; sleep 8
+timeout 25 adb exec-out screencap -p > shots/back-1.png
+wait $RP; sleep 2; adb pull /sdcard/x.mp4 shots/x.mp4
+adb logcat -d -v time | grep -iE "ExoPlayer|PlaybackException" | grep -iE "error|exception" | tail -60 > shots/err-log.txt
 timeout 20 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
