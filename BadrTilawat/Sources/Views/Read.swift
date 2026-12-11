@@ -538,7 +538,11 @@ struct ReadText: UIViewRepresentable {
     static let key = NSAttributedString.Key("bzWord")
     /// 11 Dec: the ayah being read (and its word) marked as in the mushaf: a soft rounded band under the words of each line
     static let band = NSAttributedString.Key("bzBand"), wordBand = NSAttributedString.Key("bzWordBand")
+    /// a word or an ayah's number as laid out by build(): its characters, and its place on its line counted from the
+    /// line's right edge (the app fills the lines itself, so it knows where each piece is)
+    struct Piece { let r: NSRange; let dx: CGFloat; let w: CGFloat }
     final class BandLayout: NSLayoutManager {
+        var pieces: [Piece] = []
         override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {
             super.drawBackground(forGlyphRange: glyphsToShow, at: origin)
             guard let ts = textStorage, let tc = textContainers.first, let ctx = UIGraphicsGetCurrentContext() else { return }
@@ -546,6 +550,29 @@ struct ReadText: UIViewRepresentable {
             for key in [ReadText.band, ReadText.wordBand] {
                 ts.enumerateAttribute(key, in: chars) { val, r, _ in
                     guard let col = val as? UIColor else { return }
+                    // 11 Dec: the band from the pieces' own places (TextKit's place for a letter in right-to-left text,
+                    // one by one or as a range, was a word or more off): per line, from its first piece to its last
+                    if !self.pieces.isEmpty {
+                        var lines: [(lf: CGRect, base: CGFloat, x0: CGFloat, x1: CGFloat, fs: CGFloat)] = []
+                        for p in self.pieces where NSIntersectionRange(p.r, r).length > 0 {
+                            let gi = self.glyphIndexForCharacter(at: p.r.location)
+                            let lf = self.lineFragmentRect(forGlyphAt: gi, effectiveRange: nil)
+                            let right = lf.maxX - tc.lineFragmentPadding
+                            let x1 = right - p.dx, x0 = x1 - p.w
+                            if let k = lines.lastIndex(where: { abs($0.lf.minY - lf.minY) < 0.5 }) {
+                                lines[k].x0 = min(lines[k].x0, x0); lines[k].x1 = max(lines[k].x1, x1)
+                            } else {
+                                let fs = ((ts.attribute(.font, at: p.r.location, effectiveRange: nil) as? UIFont)?.pointSize) ?? 24
+                                lines.append((lf, lf.minY + self.location(forGlyphAt: gi).y, x0, x1, fs))
+                            }
+                        }
+                        for l in lines {
+                            let top = l.base - l.fs * 0.98, bot = l.base + l.fs * 0.58
+                            let rr = CGRect(x: l.x0 - l.fs * 0.16, y: top, width: l.x1 - l.x0 + l.fs * 0.32, height: bot - top).offsetBy(dx: origin.x, dy: origin.y)
+                            ctx.saveGState(); col.setFill(); UIBezierPath(roundedRect: rr, cornerRadius: l.fs * 0.3).fill(); ctx.restoreGState()
+                        }
+                        return
+                    }
                     let g = glyphRange(forCharacterRange: r, actualCharacterRange: nil)
                     // line by line: the part of the ayah on each line, its letters' own extent (boundingRect, right to left as drawn)
                     enumerateLineFragments(forGlyphRange: g) { lf, _, _, lineRange, _ in
@@ -601,7 +628,8 @@ struct ReadText: UIViewRepresentable {
         if s != co.sig {
             co.sig = s
             let off = v.contentOffset
-            let (str, offs) = build(width: tw); co.offsets = offs
+            let (str, offs, pcs) = build(width: tw); co.offsets = offs
+            (v.layoutManager as? BandLayout)?.pieces = pcs
             v.attributedText = str
             v.layoutIfNeeded(); v.setContentOffset(off, animated: false)
         }
@@ -616,7 +644,7 @@ struct ReadText: UIViewRepresentable {
     /// the number at an ayah's end in right-to-left text: ﴿ then the number then ﴾, no direction marks (with them the
     /// brackets came out facing away from the number, and in the surah page the number went to the start of the line)
     static func mark(_ n: String) -> String { "\u{FD3F}\(n)\u{FD3E}" }
-    private func build(width: CGFloat) -> (NSAttributedString, [Int]) {
+    private func build(width: CGFloat) -> (NSAttributedString, [Int], [Piece]) {
         let font = UIFont(name: "AmiriQuran-Regular", size: 25 * size) ?? .systemFont(ofSize: 25 * size)
         let ps = NSMutableParagraphStyle(); ps.alignment = .natural;   // not justified: the places TextKit gives for the widened text put the band a word off (as on Android)
         ps.baseWritingDirection = .rightToLeft; ps.minimumLineHeight = 54 * size; ps.maximumLineHeight = 54 * size
@@ -633,17 +661,25 @@ struct ReadText: UIViewRepresentable {
         var pieces: [CGFloat] = []
         for it in items { for t in it.toks { pieces.append(wd(t)) }; pieces.append(wd(ReadText.mark(it.n.ar))) }
         var ends = [Bool](repeating: false, count: pieces.count), extra = [CGFloat](repeating: 0, count: pieces.count)
+        var dxs = [CGFloat](repeating: 0, count: pieces.count)
         if width > 40 {
-            let avail = width - 3; var i = 0
+            let avail = width - 2; var i = 0
             while i < pieces.count {
                 var j = i, lw = pieces[i]
                 while j + 1 < pieces.count && lw + spw + pieces[j + 1] <= avail { lw += spw + pieces[j + 1]; j += 1 }
                 ends[j] = true
                 if j + 1 < pieces.count && j > i { let e = (avail - lw) / CGFloat(j - i); for k in i ..< j { extra[k] = e } }
+                var off: CGFloat = 0
+                for k in i ... j { dxs[k] = off; off += pieces[k] + spw + extra[k] }
                 i = j + 1
             }
         }
-        var pc = 0
+        var pc = 0, geo: [Piece] = []
+        // a piece just added: its characters and its place on its line
+        func put(_ a: NSAttributedString) {
+            if width > 40, pc < pieces.count { geo.append(Piece(r: NSRange(location: out.length, length: a.length), dx: dxs[pc], w: pieces[pc])) }
+            out.append(a)
+        }
         // the space after a piece (a word or an ayah's number): a line's end, or a space widened as its line needs
         func gap(_ a: [NSAttributedString.Key: Any]) -> NSAttributedString {
             defer { pc += 1 }
@@ -676,17 +712,17 @@ struct ReadText: UIViewRepresentable {
                     for x in 0..<n { if let k2 = r[safe: o + x] ?? nil { ws.addAttribute(.foregroundColor, value: Tajweed.uiColor(k2, dark: pal.dark), range: NSRange(location: x, length: 1)) } }
                 }
                 o += (w as NSString).length + 1
-                out.append(ws)
+                put(ws)
                 var sp: [NSAttributedString.Key: Any] = [.font: font, .paragraphStyle: ps]
                 if on && !h { sp[ReadText.band] = gold.withAlphaComponent(0.14) }   // the space before the ayah's number too: the number inside the band
                 out.append(gap(sp))
             }
             var ma: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: gold, .paragraphStyle: ps, ReadText.key: "\(i):-1"]
             if on { ma[ReadText.band] = gold.withAlphaComponent(0.14) }   // the ayah's number inside its band, as in the mushaf
-            out.append(NSAttributedString(string: ReadText.mark(it.n.ar), attributes: ma))
+            put(NSAttributedString(string: ReadText.mark(it.n.ar), attributes: ma))
             out.append(gap([.font: font, .paragraphStyle: ps]))
         }
-        return (out, offs)
+        return (out, offs, geo.count == pieces.count ? geo : [])
     }
     final class Coord: NSObject, UITextViewDelegate {
         var parent: ReadText?
