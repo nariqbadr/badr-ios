@@ -7,7 +7,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          for u in "https://bawazirquran.com/" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data"; do
-            curl -s -o /tmp/b -w "%{http_code} %{time_total}s %{size_download}B $u\n" -A "Mozilla/5.0" --max-time 30 "$u"; head -c 300 /tmp/b | tr '\n' ' '; echo
-          done
-          python3 -c "import json;d=json.load(open('/tmp/b'));d=d.get('data',d);print('version', d.get('version') or d.get('site',{}).get('version'), 'readable', len((d.get('readable') or {}).get('tracks') or {}))" || true
+          curl -s -A "Mozilla/5.0" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data" -o d.json
+          id=$(python3 -c "import json;d=json.load(open('d.json'));d=d.get('data',d);print([t['id'] for t in d['recitations'] if 'النمل' in t.get('title','') and 'الطبلاوي' in t.get('title','')][0])")
+          echo "ID $id"
+          curl -s -A "WhatsApp/2.23.20.0" "https://bawazirquran.com/track/$id" | grep -o '<meta[^>]*\(og:\|twitter:\)[^>]*>' | head -20
+          img=$(curl -s -A "WhatsApp/2.23.20.0" "https://bawazirquran.com/track/$id" | grep -o 'og:image" content="[^"]*' | cut -d'"' -f3)
+          echo "IMG $img"; curl -s -o /dev/null -w "%{http_code} %{content_type} %{size_download}\n" -A "WhatsApp/2.23.20.0" "$img"
