@@ -259,6 +259,23 @@ struct ReadView: View {
     private var playing: Bool { mine && player.playing }
     private var path: String { guard let s = src else { return "" }; return s.kind == "track" ? "read/track/\(s.id)" : "read/\(sn)/\(s.id)" }
 
+    /// The part of the same recording heard at [sec] («<id>» its first surah, «<id>__s<N>» the others), or the next one after
+    /// [end] going forward; nil when there is none (or it is the one shown).
+    @MainActor static func nextPart(_ base: String, _ shown: String, _ sn: Int, _ sec: Double, _ end: Double, _ forward: Bool) -> String? {
+        guard let rt = Repo.shared.data?.readableTracks else { return nil }
+        func key(_ surah: Int) -> String? { rt[base]?.first == surah ? base : (rt["\(base)__s\(surah)"] != nil ? "\(base)__s\(surah)" : nil) }
+        let chs = Chapters.shared.id == base ? Chapters.shared.list.filter { $0.surah != 1 && key($0.surah) != nil } : []
+        if !chs.isEmpty {
+            let here = chs.last { sec >= $0.at - 0.3 && sec <= $0.end + 1.0 }
+            let pick = here ?? (forward ? chs.filter { $0.at >= end - 0.5 }.min { $0.at < $1.at } : nil)
+            guard let p = pick, let k = key(p.surah), k != shown else { return nil }
+            return k
+        }
+        guard forward else { return nil }
+        let parts = rt.filter { (Repo.partBase($0.key) ?? $0.key) == base && !$0.value.isEmpty && $0.key != shown && $0.value[0] > sn }
+        return parts.min { $0.value[0] < $1.value[0] }?.key
+    }
+
     var body: some View {
         if let src, sn > 0 { content(src).modifier(FollowMark(pushed: true)) }
         else { Empty(text: tr("تعذّر العثور على هذه التلاوة."), icon: "waveform").navigationTitle(tr("اقرأ واستمع واحفظ")) }
@@ -448,6 +465,14 @@ struct ReadView: View {
                 // and «إخفاء حتى تُقرأ» moving word by word even with no word times
                 let wMoved = rawWord(ni, np) != rawWord(oi, pos) || (hifz && hide == "until" && revealAt(ni, np) != revealAt(oi, pos))
                 if ni != oi || wMoved || (np < 0) != (pos < 0) { pos = np }
+                // 11 Dec: a recording with several surahs (al-Hashr, then at-Taghabun…): when the voice goes past this part's
+                // last ayah (or back before its first), the screen goes on to the part being heard — the audio untouched (as Android)
+                if let s0 = src, s0.kind == "track", m, np >= 0, let l = items, !l.isEmpty, !hifz {
+                    let forward = np > l[l.count - 1].en + 1000, back = np < l[0].st - 1500
+                    if forward || back, let k = Self.nextPart(tid, s0.id, sn, Double(np) / 1000, Double(l[l.count - 1].en) / 1000, forward) {
+                        if !ui.path.isEmpty { ui.path.removeLast() }; ui.path.append(.read("track", k)); return
+                    }
+                }
                 if pl && hifz, let l = items, hcur >= 0 {
                     let pos = np
                     let (x, y) = rangeIdx()
@@ -531,9 +556,11 @@ struct ReadText: UIViewRepresentable {
                         let base = lf.minY + self.location(forGlyphAt: part.location).y
                         let ci = self.characterIndexForGlyph(at: part.location)
                         let fs = ((ts.attribute(.font, at: min(ci, max(0, ts.length - 1)), effectiveRange: nil) as? UIFont)?.pointSize) ?? 24
-                        let top = base - fs * 1.18, bot = base + fs * 0.72
+                        // as the mushaf's band (HiBandLine): about 1.5 of the font high over the letters and their marks, a clear gap
+                        // to the next line's band; the word's mark the same height, softly rounded (not a pill)
+                        let top = base - fs * 0.98, bot = base + fs * 0.58
                         let rr = CGRect(x: box.minX - fs * 0.16, y: top, width: box.width + fs * 0.32, height: bot - top).offsetBy(dx: origin.x, dy: origin.y)
-                        ctx.saveGState(); col.setFill(); UIBezierPath(roundedRect: rr, cornerRadius: fs * 0.32).fill(); ctx.restoreGState()
+                        ctx.saveGState(); col.setFill(); UIBezierPath(roundedRect: rr, cornerRadius: fs * 0.3).fill(); ctx.restoreGState()
                     }
                 }
             }
@@ -610,10 +637,12 @@ struct ReadText: UIViewRepresentable {
                 o += (w as NSString).length + 1
                 out.append(ws)
                 var sp: [NSAttributedString.Key: Any] = [.font: font, .paragraphStyle: ps]
-                if on && !h && k < it.toks.count - 1 { sp[ReadText.band] = gold.withAlphaComponent(0.14) }
+                if on && !h { sp[ReadText.band] = gold.withAlphaComponent(0.14) }   // the space before the ayah's number too: the number inside the band
                 out.append(NSAttributedString(string: " ", attributes: sp))
             }
-            out.append(NSAttributedString(string: ReadText.mark(it.n.ar), attributes: [.font: font, .foregroundColor: gold, .paragraphStyle: ps, ReadText.key: "\(i):-1"]))
+            var ma: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: gold, .paragraphStyle: ps, ReadText.key: "\(i):-1"]
+            if on { ma[ReadText.band] = gold.withAlphaComponent(0.14) }   // the ayah's number inside its band, as in the mushaf
+            out.append(NSAttributedString(string: ReadText.mark(it.n.ar), attributes: ma))
             out.append(NSAttributedString(string: " ", attributes: [.font: font, .paragraphStyle: ps]))
         }
         return (out, offs)
