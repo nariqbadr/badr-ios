@@ -25,20 +25,7 @@ hdrag() { lg drag $2 $1 $3 $1; adb shell input swipe $2 $1 $3 $1 1500; sleep 2.6
 tap() { lg tap $1 $2 $4; adb shell input tap $1 $2; sleep ${3:-1.5}; lg still; }
 dump() { timeout 40 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; timeout 15 adb shell cat /sdcard/u.xml > /tmp/u.xml; cp /tmp/u.xml shots/u-$S.xml; }
 seek() { R=""; for k in 1 2 3 4 5 6 7 8 9 10 11 12; do dump; R=$(python3 f.py /tmp/u.xml text "$1" ${2:-500} ${3:-1700}); [ -n "$R" ] && return; drag 1700 ${4:-1150}; done; }
-# 1) home
-start home home 24; recb 80; for i in 1 2 3 4 5 6; do drag; done; rece
-# 2) recitations
-start rec recitations 18; recb 60; for i in 1 2 3 4; do drag; done; rece
-# 3) adhkar: the counter tapped
-start adh adhkar 14; recb 40; for i in 1 2 3 4; do tap 540 1250 0.8; done; drag; rece
-# 4) widgets, community
-start wid widgets 16; recb 40; for i in 1 2 3; do drag; done; rece
-start com community 18; recb 40; for i in 1 2 3; do drag; done; rece
-# 5) the maker: preview with the sound, then the templates
-start mk maker 20; recb 60; dump; r=$(python3 f.py /tmp/u.xml text "معاينة بالصوت" 0 2400); set -- $r; [ -n "$1" ] && tap $1 $2 9 preview; drag 1800 1300; hdrag 1500 300 900; rece
 # 6) prayer settings: the night prayer's voice, «صلِّ على محمد ﷺ», the iqama, the adhan — each played
-for perm in POST_NOTIFICATIONS; do adb shell pm grant $P android.permission.$perm || true; done
-adb shell appops set $P SCHEDULE_EXACT_ALARM allow || true
 start set prayerSettings 16; recb 175
 seek "استماع" 700 1900; set -- $R; [ -n "$1" ] && tap $1 $2 3 qiyam
 seek "صلِّ على محمد ﷺ" 500 1200; dump; r=$(python3 f.py /tmp/u.xml text "استماع" 600 2050); set -- $r; [ -n "$1" ] && tap $1 $2 3 salawat
