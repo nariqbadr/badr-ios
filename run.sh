@@ -21,7 +21,7 @@ adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 094
 adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
 adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
-SEC=$(python3 -c "print(max(0, round($OFF + 6.0, 1)))")
+SEC=$(python3 -c "print(max(0, round($OFF - 1.0, 1)))")
 echo "start sec $SEC" >> shots/wait.txt
 X="--ez shot true --es lang ar --es theme silver --es tj 1 --ez makkah true --es uname 'عبدالرحمن بدر'"
 # warm the app (data, the track) then the real take
