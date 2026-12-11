@@ -1,0 +1,26 @@
+name: peek-tracks
+on: { push: { branches: [peek-tracks] } }
+permissions: { contents: write }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir o; curl -fsSL "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data&nocache=$RANDOM" > d.json
+          python3 - <<'P'
+          import json
+          d=json.load(open('d.json')); d=d.get('data',d)
+          tr=d.get('tracks') or []
+          print('keys', list(d.keys())[:40]); print('ntracks', len(tr))
+          if tr: print('track keys', list(tr[0].keys()))
+          def st(t): return str(t.get('date') or t.get('created') or t.get('t') or '')
+          c=[t for t in tr if 'الحشر' in json.dumps(t,ensure_ascii=False)]
+          c.sort(key=st, reverse=True)
+          out=[]
+          for t in c[:12]:
+              o={k:(v if not isinstance(v,(list,dict)) else (len(v) if isinstance(v,list) else list(v.keys())[:8])) for k,v in t.items()}
+              out.append(o)
+          open('o/hashr.json','w').write(json.dumps(out,ensure_ascii=False,indent=1))
+          print(json.dumps(out[:6],ensure_ascii=False,indent=1)[:6000])
+          P
+          cd o && git init -q && git checkout -q -b peek-out && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm peek && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" peek-out
