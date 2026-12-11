@@ -542,7 +542,7 @@ struct ReadText: UIViewRepresentable {
     static let band = NSAttributedString.Key("bzBand"), wordBand = NSAttributedString.Key("bzWordBand")
     /// a word or an ayah's number as laid out by build(): its characters, and its place on its line counted from the
     /// line's right edge (the app fills the lines itself, so it knows where each piece is)
-    struct Piece { let r: NSRange; let dx: CGFloat; let w: CGFloat }
+    struct Piece { let r: NSRange; var dx: CGFloat; let w: CGFloat }
     /// the places in a word (UTF-16) where a tatweel can go, the last first: after a letter that joins the next one
     /// (with its marks), before a letter it joins — never before lam-alef's alef
     static func joints(_ w: String) -> [Int] {
@@ -651,7 +651,9 @@ struct ReadText: UIViewRepresentable {
             let (str, offs, pcs) = build(width: tw); co.offsets = offs
             (v.layoutManager as? BandLayout)?.pieces = pcs
             v.attributedText = str
-            v.layoutIfNeeded(); v.setContentOffset(off, animated: false)
+            v.layoutIfNeeded()
+            if tw > 40 { ReadText.fillLines(v, tw) }
+            v.setContentOffset(off, animated: false)
         }
         if let i = scrollTo, i != co.scrolled, let o = co.offsets[safe: i] {
             co.scrolled = i
@@ -663,6 +665,49 @@ struct ReadText: UIViewRepresentable {
     }
     /// the number at an ayah's end in right-to-left text: ﴿ then the number then ﴾, no direction marks (with them the
     /// brackets came out facing away from the number, and in the surah page the number went to the start of the line)
+    /// 11 Dec: each line read back as TextKit laid it out and filled to the edge: the widths measured word by word were a little
+    /// off at large sizes (a gap down the left side). The line's spaces take what is missing; the band's places move with them.
+    /// A pass that would break a line (more lines than before) is undone.
+    static func fillLines(_ v: UITextView, _ tw: CGFloat) {
+        guard let lm = v.layoutManager as? BandLayout else { return }
+        let tc = v.textContainer
+        for _ in 0 ..< 2 {
+            let ts = v.textStorage, ns = ts.string as NSString
+            let all = lm.glyphRange(for: tc)
+            var lines: [(cr: NSRange, w: CGFloat)] = []
+            lm.enumerateLineFragments(forGlyphRange: all) { _, used, _, gr, _ in
+                lines.append((lm.characterRange(forGlyphRange: gr, actualGlyphRange: nil), used.width))
+            }
+            guard lines.count > 1 else { return }
+            let before = NSAttributedString(attributedString: ts), piecesBefore = lm.pieces
+            var changed = false
+            ts.beginEditing()
+            for (idx, l) in lines.enumerated() where idx < lines.count - 1 {
+                let last = l.cr.location + l.cr.length - 1
+                guard last > l.cr.location, last + 1 < ns.length, ns.character(at: last) == 10 else { continue }
+                if let ps = ts.attribute(.paragraphStyle, at: l.cr.location, effectiveRange: nil) as? NSParagraphStyle, ps.alignment == .center { continue }
+                var sp: [Int] = []
+                for i in l.cr.location ..< last where ns.character(at: i) == 32 { sp.append(i) }
+                guard !sp.isEmpty else { continue }
+                let d = (tw - 1) - min(tw, max(0, l.w - 2 * tc.lineFragmentPadding))
+                guard d > 0.75 else { continue }
+                let per = d / CGFloat(sp.count)
+                for i in sp {
+                    let k = (ts.attribute(.kern, at: i, effectiveRange: nil) as? CGFloat) ?? 0
+                    ts.addAttribute(.kern, value: k + per, range: NSRange(location: i, length: 1))
+                }
+                for (pi, p) in lm.pieces.enumerated() where p.r.location >= l.cr.location && p.r.location < last {
+                    lm.pieces[pi].dx += per * CGFloat(sp.filter { $0 < p.r.location }.count)
+                }
+                changed = true
+            }
+            ts.endEditing()
+            guard changed else { return }
+            v.layoutIfNeeded()
+            var n = 0; lm.enumerateLineFragments(forGlyphRange: lm.glyphRange(for: tc)) { _, _, _, _, _ in n += 1 }
+            if n != lines.count { ts.setAttributedString(before); lm.pieces = piecesBefore; v.layoutIfNeeded(); return }
+        }
+    }
     static func mark(_ n: String) -> String { "\u{FD3F}\(n)\u{FD3E}" }
     private func build(width: CGFloat) -> (NSAttributedString, [Int], [Piece]) {
         let font = UIFont(name: "AmiriQuran-Regular", size: 25 * size) ?? .systemFont(ofSize: 25 * size)
