@@ -29,6 +29,9 @@ op "readplay/track-mxiv0lxgg6gr/60" "--es theme silver --es tj 0 --ef rsize 0.7"
 op "readplay/track-mxiv0lxgg6gr/60" "--es theme silver --es tj 0 --ef rsize 1.5"; sleep 12; sh hashr-large
 op "readplay/track-mxiv0lxgg6gr/250" "--es theme silver --es tj 0"; sleep 12; sh tagh-silver
 op "readplay/track-mxiv0lxgg6gr/250" "--es theme light --es tj 1 --ef rsize 1.3"; sleep 12; sh tagh-light-tj
+# «وضع الحفظ» on, the voice going past al-Hashr's last ayah (192 s) into at-Taghabun: the screen follows; ayah 24's number not alone
+op "readplay/track-mxiv0lxgg6gr/180" "--es theme silver --es tj 0 --ez rhifz true"; sleep 4; rec hifz-cross 18
+op "readplay/track-mxiv0lxgg6gr/186" "--es theme default --es tj 1"; sleep 6; rec hashr-end-tj 4
 # the app in other languages (the Quran text stays right to left)
 op "readplay/track-mxiv0lxgg6gr/60" "--es theme silver --es tj 0 --es lang en"; sleep 12; sh hashr-en
 op "readplay/track-mxiv0lxgg6gr/250" "--es theme silver --es tj 0 --es lang ur"; sleep 12; sh tagh-ur
