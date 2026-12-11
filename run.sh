@@ -2,11 +2,12 @@ set -x
 P=com.bawazirquran.app
 mkdir -p shots
 sudo apt-get -qq update >/dev/null 2>&1; timeout 300 sudo apt-get -qq install -y ffmpeg >/dev/null 2>&1
-timeout 300 python3 off.py > shots/offset.txt 2> shots/offset-err.txt; cat shots/offset.txt
+pip install -q numpy >/dev/null 2>&1; timeout 300 python3 off.py > shots/offset.txt 2> shots/offset-err.txt; cat shots/offset.txt
 OFF=$(cut -d' ' -f1 shots/offset.txt); [ -z "$OFF" ] && OFF=0
 adb root; sleep 3
 adb shell settings put secure immersive_mode_confirmations confirmed; sleep 20; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS; adb shell input keyevent KEYCODE_HOME; sleep 5
-for i in 1 2 3 4 5 6; do adb shell ping -c1 -W3 8.8.8.8 >/dev/null 2>&1 && break; sleep 10; done
+adb shell svc wifi enable; adb shell svc data enable
+for i in $(seq 1 30); do adb shell ping -c1 -W3 bawazirquran.com >/dev/null 2>&1 && { echo "net ok $i" > shots/net.txt; break; }; sleep 10; done
 adb install -r app.apk > shots/install.txt 2>&1
 adb shell settings put global sysui_demo_allowed 1
 adb shell am broadcast -a com.android.systemui.demo -e command enter
