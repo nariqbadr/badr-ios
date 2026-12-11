@@ -1,0 +1,41 @@
+name: fatiha-cut
+on: { push: { branches: [fatiha-cut] } }
+permissions: { contents: write, actions: read }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: video-mk-2026-12-11-fajr, path: v, run-id: 48696623476, github-token: '${{ github.token }}' }
+      - name: find «اهدنا الصراط المستقيم» … the end of the Fatiha, and cut it
+        run: |
+          sudo apt-get -qq update >/dev/null && sudo apt-get -qq install -y ffmpeg >/dev/null
+          pip install -q faster-whisper
+          mkdir -p o; f=v/prayer-720-from-iqama.mp4
+          ffmpeg -v error -y -i $f -t 300 -ac 1 -ar 16000 a.wav
+          python3 - <<'P'
+          import json, subprocess
+          from faster_whisper import WhisperModel
+          m = WhisperModel('small', device='cpu', compute_type='int8')
+          segs, _ = m.transcribe('a.wav', language='ar', word_timestamps=True, vad_filter=False)
+          W = []
+          for s in segs:
+              for w in (s.words or []): W.append([round(w.start, 2), round(w.end, 2), w.word.strip()])
+          json.dump(W, open('o/words.json', 'w'), ensure_ascii=False)
+          n = lambda s: ''.join(c for c in s if 'ء' <= c <= 'ي')
+          i = next((k for k, w in enumerate(W) if 'هدنا' in n(w[2]) or 'اهدنا' in n(w[2])), None)
+          if i is None: print('no اهدنا'); raise SystemExit
+          st = W[i][0]
+          j = next((k for k in range(i, len(W)) if 'ضال' in n(W[k][2]) or 'الضالين' in n(W[k][2])), None)
+          en = W[j][1] if j is not None else st + 20
+          # «آمين» after it (the congregation): keep it if within 4 s
+          a = next((k for k in range((j or i), min(len(W), (j or i) + 6)) if 'امين' in n(W[k][2]) or 'آمين' in W[k][2]), None)
+          if a is not None and W[a][1] - en < 6: en = W[a][1]
+          json.dump({'start': st, 'end': en}, open('o/cut.json', 'w'))
+          print('cut', st, en, W[i:(j or i) + 4])
+          subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', str(max(0, st - 0.6)), '-i', 'v/prayer-720-from-iqama.mp4', '-t', str(en - st + 2.2), '-vf', 'scale=960:-2', '-c:v', 'libx264', '-crf', '21', '-preset', 'veryfast', '-c:a', 'aac', '-b:a', '160k', 'o/fatiha.mp4'], check=True)
+          P
+      - name: publish
+        if: always()
+        run: |
+          cd o && git init -q && git checkout -q -b fatiha-out && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm fatiha && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" fatiha-out
