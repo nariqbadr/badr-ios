@@ -16,25 +16,40 @@ STREAMS = {'mk': 'https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_r
            'md': 'https://cdn-globecast.akamaized.net/live/eds/saudi_sunnah/hls_roku/index.m3u8'}
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36'
 
-def stream_url(mosque):
-    """the 1080p variant of the official stream (signed, fetched fresh), or the 480p fallback"""
-    try:
-        req = urllib.request.Request(f'https://aloula.faulio.com/api/v1.1/channels/{ALOULA[mosque]}/player',
-                                     headers={'User-Agent': UA, 'Accept': 'application/json', 'Referer': 'https://aloula.sba.sa/', 'Origin': 'https://aloula.sba.sa'})
-        master = json.loads(urllib.request.urlopen(req, timeout=20).read())['streams']['hls']
-        txt = urllib.request.urlopen(urllib.request.Request(master, headers={'User-Agent': UA}), timeout=20).read().decode()
-        best, bw = None, -1
-        lines = txt.splitlines()
-        for i, l in enumerate(lines):
-            if l.startswith('#EXT-X-STREAM-INF'):
-                b = int(re.search(r'BANDWIDTH=(\d+)', l).group(1)); u = lines[i + 1].strip()
-                if b > bw: bw, best = b, u
-        if best:
-            # the signed query has slashes of its own: the base is taken from the path only
-            return best if best.startswith('http') else master.split('?', 1)[0].rsplit('/', 1)[0] + '/' + best, 'aloula'
-    except Exception as e:
-        log('aloula failed:', e)
-    return STREAMS[mosque], 'globecast'
+def best_variant(master, ua=None):
+    """the highest variant of an HLS master playlist (a master given to ffmpeg with «-map 0:v:0» records its FIRST variant:
+    11 Dec, Maghrib in Makkah on the fallback came out at 240p, grey and blurred)"""
+    txt = urllib.request.urlopen(urllib.request.Request(master, headers={'User-Agent': ua or UA}), timeout=20).read().decode()
+    best, bw = None, -1
+    lines = txt.splitlines()
+    for i, l in enumerate(lines):
+        if l.startswith('#EXT-X-STREAM-INF') and i + 1 < len(lines):
+            m = re.search(r'BANDWIDTH=(\d+)', l); b = int(m.group(1)) if m else 0; u = lines[i + 1].strip()
+            if u and b > bw: bw, best = b, u
+    if not best: return master        # a media playlist already
+    # the signed query has slashes of its own: the base is taken from the path only
+    return best if best.startswith('http') else master.split('?', 1)[0].rsplit('/', 1)[0] + '/' + best
+
+def stream_url(mosque, tries=4):
+    """the 1080p variant of the official stream (signed, fetched fresh), or the fallback's best variant. 11 Dec: one «connection
+    reset» on the first ask sent the whole Maghrib in Makkah to the fallback — the official stream is asked a few times first"""
+    for k in range(tries):
+        try:
+            req = urllib.request.Request(f'https://aloula.faulio.com/api/v1.1/channels/{ALOULA[mosque]}/player',
+                                         headers={'User-Agent': UA, 'Accept': 'application/json', 'Referer': 'https://aloula.sba.sa/', 'Origin': 'https://aloula.sba.sa'})
+            master = json.loads(urllib.request.urlopen(req, timeout=20).read())['streams']['hls']
+            u = best_variant(master)
+            if u: return u, 'aloula'
+        except Exception as e:
+            log('aloula failed:', e)
+        if k + 1 < tries: time.sleep(3 * (k + 1))
+    return fallback_url(mosque), 'globecast'
+
+def fallback_url(mosque):
+    try: return best_variant(STREAMS[mosque])
+    except Exception as e: log('fallback variants not read:', e); return STREAMS[mosque]
+# minutes after the adhan from which the source is kept (the iqama a few minutes later)
+IQAMA_NEAR = {'fajr': 18, 'dhuhr': 14, 'jumuah': 2, 'asr': 14, 'maghrib': 6, 'isha': 14}
 PLACE = {'mk': (21.4225, 39.8262), 'md': (24.4672, 39.6111)}
 AST = dt.timezone(dt.timedelta(hours=3))
 OUT = os.environ.get('OUT', 'out')
@@ -71,10 +86,14 @@ def record(a):
         fn = f'{OUT}/part{len(parts):02d}.ts'
         t0 = time.time()
         # two quick failures of the official stream in a row: the 480p fallback for this part
-        url, src = stream_url(a.mosque) if fails < 2 else (STREAMS[a.mosque], 'globecast')
+        url, src = stream_url(a.mosque) if fails < 2 else (fallback_url(a.mosque), 'globecast')
         log('source', src)
+        # 11 Dec: on the fallback before the prayer, the part is short (3 min) and the official stream asked again — once the
+        # iqama is near the source stays as it is (a prayer cut across two sources would change its picture halfway)
+        dur = left
+        if src == 'globecast' and dt.datetime.now(AST) < adhan + dt.timedelta(minutes=IQAMA_NEAR.get(a.prayer, 15)): dur = min(left, 180)
         save(parts + [{'file': fn, 'wall': t0, 'src': src, 'open': True}])
-        pr = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-user_agent', UA, '-rw_timeout', '15000000', '-i', url, '-map', '0:v:0', '-map', '0:a:0?', '-t', str(left), '-c', 'copy', fn], stdin=subprocess.DEVNULL)
+        pr = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-user_agent', UA, '-rw_timeout', '15000000', '-i', url, '-map', '0:v:0', '-map', '0:a:0?', '-t', str(dur), '-c', 'copy', fn], stdin=subprocess.DEVNULL)
         while pr.poll() is None:
             if os.path.exists(f'{OUT}/stop'):
                 log('stop asked (rec/early.py: the prayer\'s loud part is in) — the recording ends now'); stopped = True
