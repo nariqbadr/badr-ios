@@ -761,9 +761,9 @@ struct ReadText: UIViewRepresentable {
                 // an ayah's number never starts a line alone: first the line's spaces a little tighter to keep it; if it still
                 // does not fit, the line's last word goes down with it (as in the mushaf)
                 if j + 1 < pieces.count && isNum[j + 1] {
-                    let gaps = CGFloat(j - i + 1)
-                    if lw + spw + pieces[j + 1] - gaps * spw * 0.4 <= avail { lw += spw + pieces[j + 1]; j += 1 }
-                    else if j > i { lw -= spw + pieces[j]; j -= 1 }
+                    // 11 Dec: no tighter spaces (TextKit broke such a line, the number went down alone and a gap stayed):
+                    // the line's last word goes down with the number
+                    if j > i && !isNum[j] { lw -= spw + pieces[j]; j -= 1 }
                 }
                 ends[j] = true
                 let gaps = j - i
