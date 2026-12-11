@@ -4,7 +4,8 @@ mkdir -p shots
 adb root; sleep 3; adb logcat -P "" 2>/dev/null || true
 adb shell settings put secure immersive_mode_confirmations confirmed; sleep 20; adb shell input keyevent KEYCODE_HOME; sleep 5
 adb shell svc wifi enable; adb shell svc data enable
-for i in $(seq 1 40); do adb shell "echo | toybox nc -w 4 bawazirquran.com 443" >/dev/null 2>&1 && { echo "net ok $i" > shots/net.txt; break; }; sleep 8; done
+for i in $(seq 1 60); do adb shell "echo | toybox nc -w 4 bawazirquran.com 443" >/dev/null 2>&1 && { echo "net ok $i" > shots/net.txt; break; }; [ $i = 20 ] && { adb shell svc wifi disable; sleep 3; adb shell svc wifi enable; }; sleep 8; done
+[ -f shots/net.txt ] || echo "NO NETWORK" > shots/net.txt
 adb install -r app.apk > shots/install.txt 2>&1
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS 2>/dev/null
 adb shell cmd appops set $P SCHEDULE_EXACT_ALARM allow 2>/dev/null
@@ -26,7 +27,8 @@ one() {
     sleep 10; r="$r t+$t=$(playing)"
   done; pressed=
   echo "$r" >> shots/adhan.txt
-  adb logcat -d -s BZADHAN | grep -v "^-" | sed "s/^/   /" >> shots/adhan.txt
+  adb logcat -d -s BZADHAN | grep -v "^-" | grep -iE "play|voice|file|fail|error" | head -5 | sed "s/^/   # /" >> shots/adhan.txt
+  adb logcat -d -s BZADHAN | grep -v "^-" | grep -viE "play|voice|file|fail|error" | sed "s/^/   /" >> shots/adhan.txt
 }
 for p in dhuhr asr maghrib; do for s in off on app; do one $p $s 0; done; done
 for p in asr fajr; do for s in off on app; do one $p $s 25; done; done
