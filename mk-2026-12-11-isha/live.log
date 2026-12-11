@@ -1,0 +1,32 @@
+15:52:37 [live] adhan 19:10 · listening from 19:15 · the timetable says juhany
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+15:53:07 [live] voice tools ready — 20 imams
+16:15:01 [live] listening ( aloula )
+16:15:04 [live]  s00000.wav → juhany unknown [('muhanna', 0.173), ('maghamsi', 0.168)]
+16:15:23 [live]  s00001.wav → juhany unknown [('khayyat', 0.164), ('maghamsi', 0.161)]
+16:15:35 [live]  s00002.wav → juhany unknown [('muhanna', 0.206), ('khayyat', 0.202)]
+16:15:53 [live]  s00003.wav → juhany unknown [('maghamsi', 0.211), ('muhanna', 0.202)]
+16:16:06 [live]  s00004.wav → juhany unknown [('khayyat', 0.16), ('muhanna', 0.146)]
+16:16:24 [live]  s00005.wav → juhany unknown [('maghamsi', 0.197), ('khayyat', 0.176)]
+16:16:36 [live]  s00006.wav → juhany unknown [('maghamsi', 0.231), ('khayyat', 0.211)]
+16:16:54 [live]  s00007.wav → juhany unknown [('muhanna', 0.18), ('maghamsi', 0.135)]
+16:17:07 [live]  s00008.wav → juhany unknown [('khayyat', 0.187), ('muhanna', 0.165)]
+16:17:19 [live]  s00009.wav → juhany unknown [('muhanna', 0.16), ('khayyat', 0.156)]
+16:17:37 [live]  s00010.wav → juhany unknown [('maghamsi', 0.195), ('muhanna', 0.191)]
+16:17:56 [live]  s00011.wav → juhany unknown [('maghamsi', 0.169), ('alihudhaifi', 0.152)]
+16:18:08 [live]  s00012.wav → juhany unknown [('khayyat', 0.249), ('alihudhaifi', 0.176)]
+16:18:26 [live]  s00013.wav → juhany unknown [('khayyat', 0.215), ('muhanna', 0.154)]
+16:18:38 [live]  s00014.wav → juhany unknown [('muhanna', 0.163), ('khayyat', 0.161)]
+16:18:57 [live]  s00015.wav → juhany unknown [('muhanna', 0.164), ('maghamsi', 0.155)]
+16:19:09 [live]  s00016.wav → juhany unknown [('khayyat', 0.202), ('maghamsi', 0.177)]
+16:19:18 [live]  s00017.wav → juhany unknown [('muhanna', 0.16), ('khayyat', 0.146)]
+16:19:37 [live]  s00018.wav → juhany unknown [('maghamsi', 0.203), ('khayyat', 0.147)]
+16:19:49 [live]  s00019.wav → juhany unknown [('maher', 0.206), ('juhany', 0.198)]
+16:20:07 [live]  s00020.wav → juhany unknown [('budair', 0.312), ('maher', 0.306)]
+16:20:17 [live]  s00021.wav → juhany unknown [('hudhaifi', 0.316), ('juhany', 0.202)]
+16:20:38 [live]  s00022.wav → juhany schedule-voice [('juhany', 0.461), ('shamsan', 0.266)]
+16:20:53 [live]  s00023.wav → juhany unknown [('hudhaifi', 0.123), ('maher', 0.09)]
+16:21:05 [live]  s00024.wav → juhany schedule-voice [('juhany', 0.639), ('muhanna', 0.224)]
+16:21:18 [live]  s00025.wav → juhany schedule-voice [('juhany', 0.712), ('dosari', 0.325)]
+16:21:19 [live] told: juhany schedule-voice → {"ok": true, "sent": 120}
+16:21:22 [live] done
