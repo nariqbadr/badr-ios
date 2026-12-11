@@ -593,11 +593,15 @@ struct ReadText: UIViewRepresentable {
         let co = context.coordinator; co.parent = self
         var sig = Hasher(); sig.combine(items.count); sig.combine(items.first?.n); sig.combine(cur); sig.combine(wcur); sig.combine(words); sig.combine(size); sig.combine(pal.key); sig.combine(tj == nil); sig.combine(tj?.count ?? 0)
         for i in items.indices { for k in items[i].toks.indices where hidden(i, k) { sig.combine(i << 20 | k) } }
+        // the width the lines are filled to (rebuilt when it changes; before the view has a width, once more just after)
+        let tw = v.bounds.width - v.textContainerInset.left - v.textContainerInset.right - 2 * v.textContainer.lineFragmentPadding
+        sig.combine(Int(tw.rounded()))
+        if tw <= 40 { DispatchQueue.main.async { [weak v] in guard let v, v.bounds.width > 40 else { return }; co.sig = 0; self.updateUIView(v, context: context) } }
         let s = sig.finalize()
         if s != co.sig {
             co.sig = s
             let off = v.contentOffset
-            let (str, offs) = build(); co.offsets = offs
+            let (str, offs) = build(width: tw); co.offsets = offs
             v.attributedText = str
             v.layoutIfNeeded(); v.setContentOffset(off, animated: false)
         }
@@ -612,7 +616,7 @@ struct ReadText: UIViewRepresentable {
     /// the number at an ayah's end in right-to-left text: ﴿ then the number then ﴾, no direction marks (with them the
     /// brackets came out facing away from the number, and in the surah page the number went to the start of the line)
     static func mark(_ n: String) -> String { "\u{FD3F}\(n)\u{FD3E}" }
-    private func build() -> (NSAttributedString, [Int]) {
+    private func build(width: CGFloat) -> (NSAttributedString, [Int]) {
         let font = UIFont(name: "AmiriQuran-Regular", size: 25 * size) ?? .systemFont(ofSize: 25 * size)
         let ps = NSMutableParagraphStyle(); ps.alignment = .natural;   // not justified: the places TextKit gives for the widened text put the band a word off (as on Android)
         ps.baseWritingDirection = .rightToLeft; ps.minimumLineHeight = 54 * size; ps.maximumLineHeight = 54 * size
@@ -621,6 +625,32 @@ struct ReadText: UIViewRepresentable {
         if sn != 1 && sn != 9 && items.first?.n == 1 {
             let bp = NSMutableParagraphStyle(); bp.alignment = .center; bp.baseWritingDirection = .rightToLeft; bp.paragraphSpacing = 10
             out.append(NSAttributedString(string: tr("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ\n"), attributes: [.font: UIFont(name: "AmiriQuran-Regular", size: 24 * size) ?? font, .foregroundColor: gold, .paragraphStyle: bp]))
+        }
+        // 11 Dec: the lines filled to the edge here (each word measured, the spaces of a full line widened alike): TextKit's own
+        // justification moved the words but its places for them were a word off, and the band fell beside the words
+        func wd(_ t: String) -> CGFloat { NSAttributedString(string: t, attributes: [.font: font]).size().width }
+        let spw = max(1, wd("ب ب") - 2 * wd("ب"))
+        var pieces: [CGFloat] = []
+        for it in items { for t in it.toks { pieces.append(wd(t)) }; pieces.append(wd(ReadText.mark(it.n.ar))) }
+        var ends = [Bool](repeating: false, count: pieces.count), extra = [CGFloat](repeating: 0, count: pieces.count)
+        if width > 40 {
+            let avail = width - 3; var i = 0
+            while i < pieces.count {
+                var j = i, lw = pieces[i]
+                while j + 1 < pieces.count && lw + spw + pieces[j + 1] <= avail { lw += spw + pieces[j + 1]; j += 1 }
+                ends[j] = true
+                if j + 1 < pieces.count && j > i { let e = (avail - lw) / CGFloat(j - i); for k in i ..< j { extra[k] = e } }
+                i = j + 1
+            }
+        }
+        var pc = 0
+        // the space after a piece (a word or an ayah's number): a line's end, or a space widened as its line needs
+        func gap(_ a: [NSAttributedString.Key: Any]) -> NSAttributedString {
+            defer { pc += 1 }
+            guard width > 40, pc < pieces.count else { return NSAttributedString(string: " ", attributes: a) }
+            if ends[pc] { return NSAttributedString(string: "\n", attributes: a) }
+            var b = a; if extra[pc] > 0.01 { b[.kern] = extra[pc] }
+            return NSAttributedString(string: " ", attributes: b)
         }
         var offs: [Int] = []
         for (i, it) in items.enumerated() {
@@ -649,12 +679,12 @@ struct ReadText: UIViewRepresentable {
                 out.append(ws)
                 var sp: [NSAttributedString.Key: Any] = [.font: font, .paragraphStyle: ps]
                 if on && !h { sp[ReadText.band] = gold.withAlphaComponent(0.14) }   // the space before the ayah's number too: the number inside the band
-                out.append(NSAttributedString(string: " ", attributes: sp))
+                out.append(gap(sp))
             }
             var ma: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: gold, .paragraphStyle: ps, ReadText.key: "\(i):-1"]
             if on { ma[ReadText.band] = gold.withAlphaComponent(0.14) }   // the ayah's number inside its band, as in the mushaf
             out.append(NSAttributedString(string: ReadText.mark(it.n.ar), attributes: ma))
-            out.append(NSAttributedString(string: " ", attributes: [.font: font, .paragraphStyle: ps]))
+            out.append(gap([.font: font, .paragraphStyle: ps]))
         }
         return (out, offs)
     }
