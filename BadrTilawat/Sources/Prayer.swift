@@ -93,6 +93,19 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
             for _ in 0..<60 where lm.authorizationStatus == .notDetermined { try? await Task.sleep(nanoseconds: 500_000_000) }
         }
         if authorized, let loc = await withCheckedContinuation({ (c: CheckedContinuation<CLLocation?, Never>) in locCont?.resume(returning: nil); locCont = c; lm.requestLocation() }) {
+            lastAcc = loc.horizontalAccuracy
+            // 11 Dec: indoors the first fix is often a rough one (±1–2 km: «نزلة الشوبك» for one in الشوبك الغربي): asked once
+            // more a little later, and a fix much closer moves the place there (as on Android)
+            if loc.horizontalAccuracy < 0 || loc.horizontalAccuracy > 100 {
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(nanoseconds: 15_000_000_000)
+                    guard let self, self.authorized, Store.shared.str("placeBy") == "gps" else { return }
+                    guard let b = await withCheckedContinuation({ (c: CheckedContinuation<CLLocation?, Never>) in self.locCont?.resume(returning: nil); self.locCont = c; self.lm.requestLocation() }) else { return }
+                    if b.horizontalAccuracy >= 0 && b.horizontalAccuracy <= 100 && (loc.horizontalAccuracy < 0 || b.horizontalAccuracy < loc.horizontalAccuracy / 2) {
+                        self.lastAcc = b.horizontalAccuracy; await self.save(b.coordinate.latitude, b.coordinate.longitude, by: "gps")
+                    }
+                }
+            }
             // the same spot (within a kilometre): the times stay as they are; but moved more than a street away, the place's
             // coordinates and its street follow the phone (they kept an earlier fix up to a kilometre off, the wrong street)
             if let la = Store.shared.double("lat"), let lo = Store.shared.double("lon"), Store.shared.str("placeBy") == "gps", !Store.shared.str("place").isEmpty {
@@ -120,6 +133,8 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
         if Store.shared.str("placeBy") != "gps" { Store.shared.set("placeStreet", ""); Store.shared.set("placeArea", "") }
         if !name.isEmpty { Store.shared.set("place", name); Store.shared.set("placeLang", L.code); Store.shared.set("placeFmt", "3"); rev += 1 }
     }
+    /// how close the last fix was (m; -1 not known): the village or district is named only from a close one
+    var lastAcc: CLLocationAccuracy = -1
     /// 11 Dec: the town a place belongs to. In Egypt's countryside the maps give the village («نزلة الشوبك») as the locality and
     /// its markaz («مركز البدرشين») above it: people name the markaz's town (البدرشين), so the markaz is taken (as on Android).
     static func cityOf(_ pm: CLPlacemark) -> String? {
@@ -147,7 +162,7 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
         // the street, shown only in the settings (the card shows the district)
         Store.shared.set("placeStreet", [pm.thoroughfare, pm.subThoroughfare].compactMap { $0?.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " "))
         // the district (as the maps name it) only in the settings; the card and everything else show the city
-        Store.shared.set("placeArea", (area?.isEmpty == false && area != city) ? area! : "")
+        Store.shared.set("placeArea", (area?.isEmpty == false && area != city && lastAcc >= 0 && lastAcc <= 150) ? area! : "")
         return [city, pm.country].compactMap { $0 }.joined(separator: tr("، "))
     }
     /// Each time the app opens or comes back (at most every 15 minutes): the place follows the phone, unless a city was chosen by hand.
