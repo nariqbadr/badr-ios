@@ -22,7 +22,7 @@ sys.path.insert(0, HERE)
 OUT = os.environ.get('OUT', 'out')
 MOSQUE, PRAYER = os.environ.get('MOSQUE', 'mk'), os.environ.get('PRAYER', 'fajr')
 # minutes after the recording starts before the first look (a little before the earliest end seen on 3–8 Dec)
-FIRST = {'fajr': 27, 'maghrib': 16, 'isha': 18, 'jumuah': 30}
+FIRST = {'fajr': 27, 'maghrib': 16, 'isha': 18, 'jumuah': 32}
 
 def log(*a): print(time.strftime('%H:%M:%S'), '[early]', *a, flush=True)
 

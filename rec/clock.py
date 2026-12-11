@@ -28,7 +28,8 @@ def upcoming():
     for d in (0, 1):
         day = (now + dt.timedelta(days=d)).date()
         for m in ('mk', 'md'):
-            for p in ('fajr', 'maghrib', 'isha'):
+            # Friday: the Jumu'ah too (at Dhuhr's time; only the prayer is cut and published, not the khutbah)
+            for p in ('fajr', 'maghrib', 'isha') + (('jumuah',) if day.weekday() == 4 else ()):
                 for i in range(3):
                     try: out.append((prayer_time(m, p, day), m, p)); break
                     except Exception as e: log('time failed', m, p, day, e); time.sleep(5)

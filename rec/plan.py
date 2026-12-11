@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from rec import prayer_time, AST
 import state
 
-MIN = {'fajr': 50, 'maghrib': 40, 'isha': 50, 'jumuah': 45}   # 3 Dec Fajr: the second ruku' 30 min after the adhan
+MIN = {'fajr': 50, 'maghrib': 40, 'isha': 50, 'jumuah': 60}   # Jumu'ah: the khutbah (20–30 min) then the prayer   # 3 Dec Fajr: the second ruku' 30 min after the adhan
 def main():
     now = dt.datetime.now(AST); todo = []
     if os.environ.get('IN_MOSQUE') and os.environ['IN_MOSQUE'] != 'auto':   # a manual run for one prayer (workflow_dispatch); «auto»: the clock (clock.py) — as the schedule
@@ -16,7 +16,7 @@ def main():
     else:
         st = state.load()
         for m in ('mk', 'md'):
-            for p in ('fajr', 'maghrib', 'isha'):
+            for p in ('fajr', 'maghrib', 'isha') + (('jumuah',) if now.weekday() == 4 else ()):
                 try: a = prayer_time(m, p)
                 except Exception as e: print('time failed', m, p, e, file=sys.stderr); continue
                 left = (a - now).total_seconds() / 60
