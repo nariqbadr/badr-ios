@@ -6,5 +6,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: |
-          curl -s -A 'BadrTilawat/2.10.259 (Android 14; probe)' "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=imams_led" | python3 -c "import json,sys; d=json.load(sys.stdin); [print('LED', x) for x in d.get('items',[])]; [print('NOW', x) for x in d.get('now',[])]"
+      - env: { K: "${{ secrets.BZ_REC_KEY }}" }
+        run: |
+          K=$(printf %s "$K" | tr -d '\r\n')
+          curl -s -X POST -H "X-BZ-Key: $K" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz_rec&do=pushlog" | python3 -c "import json,sys; d=json.load(sys.stdin); print('OK', d.get('ok'), d.get('error')); [print('LOG', json.dumps(x, ensure_ascii=False)) for x in d.get('log',[])[:30]]"
