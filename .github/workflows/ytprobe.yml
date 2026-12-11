@@ -4,16 +4,10 @@ permissions: { contents: read }
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - run: |
-          UA="Mozilla/5.0 badr-geo-check"
-          q() { curl -fsSL -A "$UA" "$1"; echo; sleep 1.2; }
-          for name in "نزلة الشوبك" "البدرشين" "ميت رهينة" "كفر الدوار" "طوخ"; do
-            echo "=== search $name"; q "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=2&accept-language=ar&q=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$name")" | python3 -c "import json,sys; [print(x['lat'],x['lon'],x['display_name']) for x in json.load(sys.stdin)]"
+          for u in "https://bawazirquran.com/" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data"; do
+            curl -s -o /tmp/b -w "%{http_code} %{time_total}s %{size_download}B $u\n" -A "Mozilla/5.0" --max-time 30 "$u"; head -c 300 /tmp/b | tr '\n' ' '; echo
           done
-          for p in "29.8366 31.2545" "29.85 31.27" "30.0444 31.2357" "30.0626 31.3449" "29.9792 31.1342" "21.4225 39.8262" "24.7136 46.6753" "31.9539 35.9106"; do set -- $p
-            echo "=== reverse $1 $2"
-            q "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=$1&lon=$2&zoom=18&accept-language=ar" | python3 -c "import json,sys; print(json.load(sys.stdin).get('address'))"
-            q "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=$1&longitude=$2&localityLanguage=ar" | python3 -c "import json,sys; g=json.load(sys.stdin); print('BDC', g.get('city'), '|', g.get('locality'), '|', g.get('principalSubdivision'), '|', [ (a.get('name'),a.get('adminLevel')) for a in (g.get('localityInfo') or {}).get('administrative',[])])"
-          done
+          python3 -c "import json;d=json.load(open('/tmp/b'));d=d.get('data',d);print('version', d.get('version') or d.get('site',{}).get('version'), 'readable', len((d.get('readable') or {}).get('tracks') or {}))" || true
