@@ -211,7 +211,15 @@ struct RootView: View {
         // a recitation playing below, the mushaf open over it («بصوت» shows its sheikh)
         case "mushafplay": if let t = repo.track(ProcessInfo.processInfo.environment["BZ_TRACK"] ?? "") { player.play(t); ui.path = [.mushaf] }
         // tests: «اقرأ واستمع» following a recitation from a given second (BZ_TRACK, BZ_AT)
-        case "readplay": if let t = repo.track(ProcessInfo.processInfo.environment["BZ_TRACK"] ?? "") { player.play(t, startAt: Double(ProcessInfo.processInfo.environment["BZ_AT"] ?? "")); ui.path = [.read("track", t.id)] }
+        case "readplay":
+            // the data may come a little after the first refresh on a slow run: tried again for half a minute
+            let id = ProcessInfo.processInfo.environment["BZ_TRACK"] ?? "", at = Double(ProcessInfo.processInfo.environment["BZ_AT"] ?? "")
+            Task { @MainActor in
+                for _ in 0 ..< 15 {
+                    if let t = repo.track(id) { player.play(t, startAt: at); ui.path = [.read("track", t.id)]; return }
+                    try? await Task.sleep(nanoseconds: 2_000_000_000); await repo.refresh()
+                }
+            }
         case "search": ui.path = [.search]
         case "surah": ui.path = [.surah(18)]
         case "watch": if let v = d?.recitations.first(where: { $0.isVideo }) { ui.path = [.watch(v.id)] }
