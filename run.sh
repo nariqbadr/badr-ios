@@ -28,5 +28,8 @@ op "readplay/track-mxiv0lxgg6gr/60" "--es theme silver --es tj 0 --ef rsize 0.7"
 op "readplay/track-mxiv0lxgg6gr/60" "--es theme silver --es tj 0 --ef rsize 1.5"; sleep 12; sh hashr-large
 op "readplay/track-mxiv0lxgg6gr/250" "--es theme silver --es tj 0"; sleep 12; sh tagh-silver
 op "readplay/track-mxiv0lxgg6gr/250" "--es theme light --es tj 1 --ef rsize 1.3"; sleep 12; sh tagh-light-tj
+# the app in other languages (the Quran text stays right to left)
+op "readplay/track-mxiv0lxgg6gr/60" "--es theme silver --es tj 0 --es lang en"; sleep 12; sh hashr-en
+op "readplay/track-mxiv0lxgg6gr/250" "--es theme silver --es tj 0 --es lang ur"; sleep 12; sh tagh-ur
 op "readplay/track-mxiv0lxgg6gr/100" "--es theme silver --es tj 0"; sleep 10; timeout 40 adb shell "am start -W -n $P/.MainActivity $X --es theme silver --es open player" > /dev/null; sleep 6; rec player 3
 timeout 20 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
