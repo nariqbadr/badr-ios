@@ -226,7 +226,7 @@ struct ReadView: View {
     @State private var items: [RItem]?
     @State private var failed = false
     @State private var pos = -1
-    @State private var size: CGFloat = 1
+    @State private var size: CGFloat = CGFloat(Double(ProcessInfo.processInfo.environment["BZ_RSIZE"] ?? "") ?? 1)   // (tests: BZ_RSIZE)
     @AppStorage("readWords") private var words = true
     @AppStorage("readFollow") private var follow = true
     // «التجويد»: the same switch as the mushaf's; each ayah's colours worked out away from the screen
