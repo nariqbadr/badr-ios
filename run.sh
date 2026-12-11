@@ -24,21 +24,21 @@ hdrag() { y=$1; x0=$2; x1=$3; c="input motionevent DOWN $x0 $y"; for k in 1 2 3 
 tap() { adb shell input tap $1 $2; sleep ${3:-1.2}; cap tap $1 $2 $4; }
 dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1; }
 # scroll until TEXT sits between y0 and y1 (each step captured), then print its x y
-seek() { for k in 1 2 3 4 5 6 7 8 9 10; do dump; r=$(python3 f.py /tmp/u.xml text "$1" ${2:-500} ${3:-1700}); [ -n "$r" ] && { echo "$r"; return; }; drag 1700 ${4:-1150} >/dev/null; done; }
+seek() { R=""; for k in 1 2 3 4 5 6 7 8 9 10; do dump; R=$(python3 f.py /tmp/u.xml text "$1" ${2:-500} ${3:-1700}); [ -n "$R" ] && return; drag 1700 ${4:-1150}; done; }
 # 1) home
 start home home 24; for i in 1 2 3 4 5 6; do drag; done
 # 2) recitations
 start rec recitations 18; for i in 1 2 3 4; do drag; done
 # 3) prayer settings: the night prayer's voice, «صلِّ على محمد ﷺ», the iqama, the adhan — each played
 start set prayerSettings 16
-r=$(seek "استماع" 900 1750); set -- $r; [ -n "$1" ] && tap $1 $2 1.5 qiyam
+seek "استماع" 900 1750; set -- $R; [ -n "$1" ] && tap $1 $2 1.5 qiyam
 sleep 2
-r=$(seek "صلِّ على محمد ﷺ" 500 1200); dump; r=$(python3 f.py /tmp/u.xml text "استماع" 600 2050); set -- $r; [ -n "$1" ] && tap $1 $2 1.5 salawat
+seek "صلِّ على محمد ﷺ" 500 1200; dump; r=$(python3 f.py /tmp/u.xml text "استماع" 600 2050); set -- $r; [ -n "$1" ] && tap $1 $2 1.5 salawat
 sleep 2
-r=$(seek "تنبيه وقت الإقامة" 500 1500); set -- $r; dump; if [ "$(python3 f.py /tmp/u.xml has 'صوت الإقامة')" = no ] && [ -n "$2" ]; then tap 120 $2 1.5 iqon; fi
-r=$(seek "صوت الإقامة" 400 900); dump; r=$(python3 f.py /tmp/u.xml after "صوت الإقامة"); set -- $r; [ -n "$1" ] && tap $1 $2 2.5 iqama
+seek "تنبيه وقت الإقامة" 500 1500; set -- $R; dump; if [ "$(python3 f.py /tmp/u.xml has 'صوت الإقامة')" = no ] && [ -n "$2" ]; then tap 120 $2 1.5 iqon; fi
+seek "صوت الإقامة" 400 900; dump; r=$(python3 f.py /tmp/u.xml after "صوت الإقامة"); set -- $r; [ -n "$1" ] && tap $1 $2 2.5 iqama
 sleep 2
-r=$(seek "صوت الأذان" 400 900); dump; r=$(python3 f.py /tmp/u.xml after "صوت الأذان"); set -- $r; [ -n "$1" ] && tap $1 $2 3 adhan
+seek "صوت الأذان" 400 900; dump; r=$(python3 f.py /tmp/u.xml after "صوت الأذان"); set -- $r; [ -n "$1" ] && tap $1 $2 3 adhan
 sleep 3; cap hold
 adb shell "cd /data/data/$P/files && ls -la adhan" > shots/adhan-ls.txt 2>&1
 adb shell "cd /data/data/$P/files && tar -cf /sdcard/adhan.tar adhan" ; adb pull /sdcard/adhan.tar shots/adhan.tar
