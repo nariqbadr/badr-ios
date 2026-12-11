@@ -614,7 +614,8 @@ struct ReadText: UIViewRepresentable {
     static func mark(_ n: String) -> String { "\u{FD3F}\(n)\u{FD3E}" }
     private func build() -> (NSAttributedString, [Int]) {
         let font = UIFont(name: "AmiriQuran-Regular", size: 25 * size) ?? .systemFont(ofSize: 25 * size)
-        let ps = NSMutableParagraphStyle(); ps.alignment = .justified; ps.baseWritingDirection = .rightToLeft; ps.minimumLineHeight = 54 * size; ps.maximumLineHeight = 54 * size
+        let ps = NSMutableParagraphStyle(); ps.alignment = .natural;   // not justified: the places TextKit gives for the widened text put the band a word off (as on Android)
+        ps.baseWritingDirection = .rightToLeft; ps.minimumLineHeight = 54 * size; ps.maximumLineHeight = 54 * size
         let out = NSMutableAttributedString()
         let gold = UIColor(pal.gold), text = UIColor(pal.text)
         if sn != 1 && sn != 9 && items.first?.n == 1 {
