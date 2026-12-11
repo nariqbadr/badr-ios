@@ -76,17 +76,34 @@ struct ReadIndexView: View {
                 if !own.isEmpty {
                     head(tr("أحدث التلاوات"), tr("{0} تلاوة تضيء كلمةً كلمة مع الصوت", own.count.ar))
                     if whos.count > 1 {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 10) {
-                                avatarChip(nil, tr("الكل"), who.isEmpty) { who = "" }
-                                ForEach(whos) { r in avatarChip(r.image, nm(noSheikh(r.name)), who == r.id) { who = r.id } }
-                            }.padding(.horizontal, 16)
+                        ScrollViewReader { sp in
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 0) {
+                                    Color.clear.frame(width: 0, height: 1).id("whoStart")
+                                    HStack(spacing: 10) {
+                                        avatarChip(nil, tr("الكل"), who.isEmpty) { who = "" }
+                                        ForEach(whos) { r in avatarChip(r.image, nm(noSheikh(r.name)), who == r.id) { who = r.id } }
+                                    }.padding(.horizontal, 16)
+                                }
+                            }
+                            // opens at its start («الكل»), as on Android — also once the list has loaded
+                            .onAppear { DispatchQueue.main.async { sp.scrollTo("whoStart") } }
+                            .onChange(of: whos.count) { _ in DispatchQueue.main.async { sp.scrollTo("whoStart") } }
                         }
                     }
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(alignment: .top, spacing: 14) {
-                            ForEach(shown, id: \.0) { x in card(x.1, x.2, x.3, x.4, player.current?.id == x.1.id) { ui.path.append(.read("track", x.0)) } }
-                        }.padding(.horizontal, 16)
+                    ScrollViewReader { sp in
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 0) {
+                                Color.clear.frame(width: 0, height: 1).id("ownStart")
+                                HStack(alignment: .top, spacing: 14) {
+                                    ForEach(shown, id: \.0) { x in card(x.1, x.2, x.3, x.4, player.current?.id == x.1.id) { ui.path.append(.read("track", x.0)) } }
+                                }.padding(.horizontal, 16)
+                            }
+                        }
+                        // opens at the newest recitation, and again when another reciter is picked
+                        .onAppear { DispatchQueue.main.async { sp.scrollTo("ownStart") } }
+                        .onChange(of: who) { _ in DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.25)) { sp.scrollTo("ownStart") } } }
+                        .onChange(of: shown.count) { _ in DispatchQueue.main.async { sp.scrollTo("ownStart") } }
                     }
                 }
                 if let cur {
