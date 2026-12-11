@@ -37,3 +37,4 @@ op "readplay/track-mxiv0lxgg6gr/60" "--es theme silver --es tj 0 --es lang en"; 
 op "readplay/track-mxiv0lxgg6gr/250" "--es theme silver --es tj 0 --es lang ur"; sleep 12; sh tagh-ur
 op "readplay/track-mxiv0lxgg6gr/100" "--es theme silver --es tj 0"; sleep 10; timeout 40 adb shell "am start -W -n $P/.MainActivity $X --es theme silver --es open player" > /dev/null; sleep 6; rec player 3
 timeout 20 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
+timeout 20 adb logcat -d -s BZRD > shots/bzrd.txt 2>&1 || true
