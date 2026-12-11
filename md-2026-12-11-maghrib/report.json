@@ -1,0 +1,50 @@
+{
+ "mosque": "md",
+ "prayer": "maghrib",
+ "adhan": "2026-12-11T17:34:00+03:00",
+ "record_start": "2026-12-11T17:31:00.000186+03:00",
+ "iqama_at_s": null,
+ "rakahs": [
+  {
+   "rakah": 1,
+   "start": 843.53,
+   "end": 1067.67,
+   "start_by": "whisper",
+   "end_by": "words",
+   "len": 224.1,
+   "surah": 39,
+   "from": 53,
+   "to": 60,
+   "matched": 16,
+   "head": "الله أكبر الله",
+   "tail": "مهمورا كاركاتون كاملتورة بيسرن تخشان شريع بصورة",
+   "at_in_video": 0.0
+  },
+  {
+   "rakah": 2,
+   "start": 1149.65,
+   "end": 1302.17,
+   "start_by": "energy",
+   "end_by": "words",
+   "len": 152.5,
+   "surah": 39,
+   "from": 61,
+   "to": 66,
+   "matched": 10,
+   "head": "الله أكبر الله أكبر",
+   "tail": "و أكبر",
+   "at_in_video": 224.14
+  }
+ ],
+ "fatiha_at": [
+  872.11,
+  1158.07
+ ],
+ "audio_min": 40.6,
+ "expected": 2,
+ "video": {
+  "file": "prayer.mp4",
+  "len": 376.7
+ },
+ "guard": "ok"
+}
