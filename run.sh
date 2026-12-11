@@ -18,23 +18,39 @@ adb shell am broadcast -a com.android.systemui.demo -e command notifications -e 
 X="--ez shot true --es lang ar --ez makkah true"
 op() { adb shell am force-stop $P; timeout 40 adb shell "am start -W -n $P/.MainActivity $X $2 --es open '$1'" > /dev/null; }
 rec() { adb shell screenrecord --time-limit $2 --bit-rate 10000000 /sdcard/r.mp4; sleep 1; adb pull /sdcard/r.mp4 shots/$1.mp4; adb shell rm /sdcard/r.mp4; }
+adb logcat -G 16M || true
 # warm (data + the track) once
 op "readplay/track-mxiv0lxgg6gr/180" "--es theme silver --es tj 0"; sleep 25
-# 1) the band and the word's mark — sizes, themes, tajweed; Al-Najm, Al-Hashr, At-Taghabun
+# 1) the band, the word's mark, full lines — sizes, themes, tajweed, languages, memorizing; recitations and full-surah reciters
 sh() { rec $1 12; }
-op "readplay/track-mx93da4hxj9j/362" "--es theme silver --es tj 0"; sleep 12; sh najm-silver
-op "readplay/track-mxiv0lxgg6gr/60" "--es theme silver --es tj 0"; sleep 12; sh hashr-silver
-op "readplay/track-mxiv0lxgg6gr/60" "--es theme default --es tj 1"; sleep 12; sh hashr-default-tj
-op "readplay/track-mxiv0lxgg6gr/60" "--es theme silver --es tj 0 --ef rsize 0.7"; sleep 12; sh hashr-small
-op "readplay/track-mxiv0lxgg6gr/60" "--es theme silver --es tj 0 --ef rsize 1.5"; sleep 12; sh hashr-large
-op "readplay/track-mxiv0lxgg6gr/250" "--es theme silver --es tj 0"; sleep 12; sh tagh-silver
-op "readplay/track-mxiv0lxgg6gr/250" "--es theme light --es tj 1 --ef rsize 1.3"; sleep 12; sh tagh-light-tj
-# «وضع الحفظ» on, the voice going past al-Hashr's last ayah (192 s) into at-Taghabun: the screen follows; ayah 24's number not alone
-op "readplay/track-mxiv0lxgg6gr/180" "--es theme silver --es tj 0 --ez rhifz true"; sleep 4; rec hifz-cross 18
-op "readplay/track-mxiv0lxgg6gr/186" "--es theme default --es tj 1"; sleep 6; rec hashr-end-tj 4
+T=track-mxiv0lxgg6gr
+r() { adb shell log -t BZRD "=== $3"; op "$1" "$2"; sleep ${4:-12}; sh $3; }
+r "readplay/track-mx93da4hxj9j/362" "--es theme silver --es tj 0" najm-silver
+r "readplay/$T/60" "--es theme silver --es tj 0" hashr-silver
+r "readplay/$T/60" "--es theme default --es tj 1" hashr-default-tj
+r "readplay/$T/60" "--es theme silver --es tj 0 --ef rsize 0.7" hashr-small
+r "readplay/$T/60" "--es theme light --es tj 1 --ef rsize 0.7" hashr-small-tj
+r "readplay/$T/60" "--es theme silver --es tj 0 --ef rsize 1.5" hashr-large
+r "readplay/$T/60" "--es theme default --es tj 1 --ef rsize 1.5" hashr-large-tj
+r "readplay/$T/130" "--es theme light --es tj 0 --ef rsize 1.3" hashr-mid-light
+r "readplay/$T/250" "--es theme silver --es tj 0" tagh-silver
+r "readplay/$T/250" "--es theme light --es tj 1 --ef rsize 1.3" tagh-light-tj
+r "readplay/$T/8" "--es theme silver --es tj 0" fatiha-part
+r "readplay/$T/200" "--es theme default --es tj 1 --ef rsize 1.5" fatiha2-tj
+r "readplay/$T/60" "--es theme silver --es tj 0 --ez rhifz true --es rhide all" hifz-all
+r "readplay/$T/60" "--es theme default --es tj 1 --ez rhifz true --es rhide until" hifz-until-tj
+adb shell log -t BZRD "=== hifz-cross"; op "readplay/$T/180" "--es theme silver --es tj 0 --ez rhifz true"; sleep 4; rec hifz-cross 18
+r "readplay/$T/186" "--es theme default --es tj 1" hashr-end-tj 6
+r "readsr/36/1" "--es theme silver --es tj 0" yasin-start 16
+r "readsr/2/282" "--es theme silver --es tj 0" baqarah-long 16
+r "readsr/2/255" "--es theme default --es tj 1 --ef rsize 1.3" baqarah-tj 16
+r "readsr/112/1" "--es theme light --es tj 0 --ef rsize 1.5" ikhlas-large 16
+r "readsr/1/1" "--es theme default --es tj 1" fatiha-sr 16
+r "readsr/18/10" "--es theme silver --es tj 0 --ef rsize 0.7" kahf-small 16
 # the app in other languages (the Quran text stays right to left)
-op "readplay/track-mxiv0lxgg6gr/60" "--es theme silver --es tj 0 --es lang en"; sleep 12; sh hashr-en
-op "readplay/track-mxiv0lxgg6gr/250" "--es theme silver --es tj 0 --es lang ur"; sleep 12; sh tagh-ur
+r "readplay/$T/60" "--es theme silver --es tj 0 --es lang en" hashr-en
+r "readplay/$T/60" "--es theme default --es tj 1 --es lang en --ef rsize 1.5" hashr-en-large-tj
+r "readplay/$T/250" "--es theme silver --es tj 0 --es lang ur" tagh-ur
 op "readplay/track-mxiv0lxgg6gr/100" "--es theme silver --es tj 0"; sleep 10; timeout 40 adb shell "am start -W -n $P/.MainActivity $X --es theme silver --es open player" > /dev/null; sleep 6; rec player 3
 timeout 20 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 timeout 20 adb logcat -d -s BZRD > shots/bzrd.txt 2>&1 || true
