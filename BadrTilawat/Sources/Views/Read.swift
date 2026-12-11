@@ -688,12 +688,17 @@ struct ReadText: UIViewRepresentable {
     static func fillLines(_ v: UITextView, _ tw: CGFloat) {
         guard let lm = v.layoutManager as? BandLayout else { return }
         let tc = v.textContainer
-        for _ in 0 ..< 2 {
+        for _ in 0 ..< 3 {
             let ts = v.textStorage, ns = ts.string as NSString
             let all = lm.glyphRange(for: tc)
             var lines: [(cr: NSRange, w: CGFloat)] = []
             lm.enumerateLineFragments(forGlyphRange: all) { _, used, _, gr, _ in
-                lines.append((lm.characterRange(forGlyphRange: gr, actualGlyphRange: nil), used.width))
+                // the line's width as drawn: its glyphs' extent (the line break left out); a line never wraps (clipping)
+                let cr = lm.characterRange(forGlyphRange: gr, actualGlyphRange: nil)
+                var g2 = gr
+                if cr.length > 0, ns.character(at: cr.location + cr.length - 1) == 10, g2.length > 1 { g2.length -= 1 }
+                let bw = lm.boundingRect(forGlyphRange: g2, in: tc).width
+                lines.append((cr, bw > 1 ? bw : used.width - 2 * tc.lineFragmentPadding))
             }
             guard lines.count > 1 else { return }
             let before = NSAttributedString(attributedString: ts), piecesBefore = lm.pieces
@@ -706,8 +711,9 @@ struct ReadText: UIViewRepresentable {
                 var sp: [Int] = []
                 for i in l.cr.location ..< last where ns.character(at: i) == 32 { sp.append(i) }
                 guard !sp.isEmpty else { continue }
-                let d = (tw - 1) - min(tw, max(0, l.w - 2 * tc.lineFragmentPadding))
-                guard d > 0.75 else { continue }
+                // short of the edge or past it (a line no longer wraps): its spaces take the difference either way
+                let d = (tw - 1) - max(0, l.w)
+                guard abs(d) > 0.75 else { continue }
                 let per = d / CGFloat(sp.count)
                 for i in sp {
                     let k = (ts.attribute(.kern, at: i, effectiveRange: nil) as? CGFloat) ?? 0
@@ -728,7 +734,8 @@ struct ReadText: UIViewRepresentable {
     static func mark(_ n: String) -> String { "\u{FD3F}\(n)\u{FD3E}" }
     private func build(width: CGFloat) -> (NSAttributedString, [Int], [Piece]) {
         let font = UIFont(name: "AmiriQuran-Regular", size: 25 * size) ?? .systemFont(ofSize: 25 * size)
-        let ps = NSMutableParagraphStyle(); ps.alignment = .natural;   // not justified: the places TextKit gives for the widened text put the band a word off (as on Android)
+        let ps = NSMutableParagraphStyle(); ps.alignment = .natural; ps.lineBreakMode = .byClipping;   // 11 Dec: each planned line its own paragraph, never broken by TextKit (a word or a number alone on a line, a gap before the edge)
+          // not justified: the places TextKit gives for the widened text put the band a word off (as on Android)
         ps.baseWritingDirection = .rightToLeft; ps.minimumLineHeight = 54 * size; ps.maximumLineHeight = 54 * size
         let out = NSMutableAttributedString()
         let gold = UIColor(pal.gold), text = UIColor(pal.text)
