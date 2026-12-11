@@ -17,7 +17,7 @@ adb shell settings put system show_touches 0
 X="--ez shot true --es lang ar --es theme silver --ez makkah true --es uname 'عبدالرحمن بدر'"
 LOG=shots/log.txt
 S=""; N=0
-cap() { f=$(printf "%s-%02d" $S $N); timeout 25 adb exec-out screencap -p > shots/$f.png; echo "$f $*" >> $LOG; N=$((N+1)); }
+cap() { f=$(printf "%s-%02d" $S $N); timeout 25 adb shell screenrecord --time-limit 2 --bit-rate 20000000 /sdcard/c.mp4; timeout 20 adb pull /sdcard/c.mp4 shots/$f.mp4 >/dev/null; echo "$f $*" >> $LOG; N=$((N+1)); }
 start() { S=$1; N=0; adb shell am force-stop $P; timeout 40 adb shell "am start -W -n $P/.MainActivity $X --es open '$2'" > /dev/null; sleep $3; cap start; }
 drag() { y0=${1:-1700}; y1=${2:-1100}; adb shell input swipe 540 $y0 540 $y1 1500; sleep 2.4; cap drag 540 $y0 540 $y1; }
 hdrag() { y=$1; x0=$2; x1=$3; adb shell input swipe $x0 $y $x1 $y 1500; sleep 2.4; cap drag $x0 $y $x1 $y; }
