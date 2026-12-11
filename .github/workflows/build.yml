@@ -101,7 +101,7 @@ jobs:
           # [rd] (11 Dec): «اقرأ واستمع» following a recitation — the ayah's band and the word's on the letters, with and without
           # the tajweed colours, silver and light; three moments each; then stop
           if [ "$RD" = true ]; then
-            RDL() { SIMCTL_CHILD_BZ_LANG=${RDLANG:-ar} SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_NOWN=1 SIMCTL_CHILD_BZ_SET="theme=$3,tajweed=$4" SIMCTL_CHILD_BZ_ROUTE=readplay SIMCTL_CHILD_BZ_HIFZ=${RDH:-} SIMCTL_CHILD_BZ_RSIZE=${5:-1} SIMCTL_CHILD_BZ_TRACK=$1 SIMCTL_CHILD_BZ_AT=$2 T 60 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "rd $1 launch hung" >> shots/runs.txt; }
+            RDL() { SIMCTL_CHILD_BZ_LANG=${RDLANG:-ar} SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_NOWN=1 SIMCTL_CHILD_BZ_SET="theme=$3,tajweed=$4" SIMCTL_CHILD_BZ_ROUTE=readplay SIMCTL_CHILD_BZ_HIFZ=${RDH:-} SIMCTL_CHILD_BZ_RSIZE=${5:-1} SIMCTL_CHILD_BZ_TRACK=$1 SIMCTL_CHILD_BZ_AT=$2 T 60 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "rd $1 launch hung" >> shots/runs.txt; sleep 9; }
             RDS() { T 20 xcrun simctl io "$UDID" screenshot /tmp/r.png >/dev/null 2>&1 && sips -Z 1300 -s format jpeg -s formatOptions 82 /tmp/r.png --out "shots/RD-$1.jpg" >/dev/null 2>&1 || echo "rd $1 no shot" >> shots/runs.txt; }
             # 11 Dec: everywhere — parts from the site's readable index (ayah 1 with the basmala, long ayahs, short ayahs: the middle
             # and the end), al-Fatiha, al-Hashr's start/middle/end, sizes 0.7–1.5, tajweed on/off, three themes, ar/en/ur,

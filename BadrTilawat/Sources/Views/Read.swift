@@ -648,10 +648,17 @@ struct ReadText: UIViewRepresentable {
         if s != co.sig {
             co.sig = s
             let off = v.contentOffset
-            let (str, offs, pcs) = build(width: tw); co.offsets = offs
-            (v.layoutManager as? BandLayout)?.pieces = pcs
-            v.attributedText = str
-            v.layoutIfNeeded()
+            // planned to the width; a line TextKit still broke in two (a word or a number alone on a line) planned again a
+            // little narrower, then every line filled back to the edge as laid out
+            var w = tw
+            for attempt in 0 ..< 4 {
+                let (str, offs, pcs) = build(width: w); co.offsets = offs
+                (v.layoutManager as? BandLayout)?.pieces = pcs
+                v.attributedText = str
+                v.layoutIfNeeded()
+                if tw <= 40 || !ReadText.wrapped(v) { break }
+                w -= 6 + CGFloat(attempt) * 6
+            }
             if tw > 40 { ReadText.fillLines(v, tw) }
             v.setContentOffset(off, animated: false)
         }
@@ -668,6 +675,16 @@ struct ReadText: UIViewRepresentable {
     /// 11 Dec: each line read back as TextKit laid it out and filled to the edge: the widths measured word by word were a little
     /// off at large sizes (a gap down the left side). The line's spaces take what is missing; the band's places move with them.
     /// A pass that would break a line (more lines than before) is undone.
+    /// a line TextKit broke by itself (every planned line ends with a line break; the last line of all excepted)
+    static func wrapped(_ v: UITextView) -> Bool {
+        let lm = v.layoutManager, ns = v.textStorage.string as NSString
+        var lines: [NSRange] = []
+        lm.enumerateLineFragments(forGlyphRange: lm.glyphRange(for: v.textContainer)) { _, _, _, gr, _ in lines.append(lm.characterRange(forGlyphRange: gr, actualGlyphRange: nil)) }
+        for (i, r) in lines.enumerated() where i < lines.count - 1 && r.length > 0 {
+            if ns.character(at: r.location + r.length - 1) != 10 { return true }
+        }
+        return false
+    }
     static func fillLines(_ v: UITextView, _ tw: CGFloat) {
         guard let lm = v.layoutManager as? BandLayout else { return }
         let tc = v.textContainer
