@@ -14,10 +14,14 @@ jobs:
           print('keys', list(d.keys())[:40]); print('ntracks', len(tr))
           if tr: print('track keys', list(tr[0].keys()))
           def st(t): return str(t.get('date') or t.get('created') or t.get('t') or '')
-          c=[t for t in tr if t.get('surahNumber')==59 or 'الحشر' in (t.get('title') or '')]
-          ids=set(rd if isinstance(rd,list) else (rd.keys() if isinstance(rd,dict) else []))
-          for t in sorted(c,key=lambda t:str(t.get('createdAt')),reverse=True):
-              print('TR', t['id'], t.get('reciterId'), t.get('createdAt'), t.get('durationSec'), 'timings', len(t.get('ayahTimings') or []) if isinstance(t.get('ayahTimings'),list) else t.get('ayahTimings'), 'readable', t['id'] in ids, t.get('title')[:70])
-          open('o/hashr.json','w').write(json.dumps([t for t in c],ensure_ascii=False)[:200000])
+          tk=(rd or {}).get('tracks') or {}
+          print('RD', {k:v for k,v in tk.items() if 'mxiv0' in k or 'mxi18' in k or 'mx7o4' in k})
+          import urllib.request
+          for k in [k for k in tk if 'mxiv0' in k]:
+              try:
+                  j=json.load(urllib.request.urlopen('https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=track_times&id='+k,timeout=60))
+                  j=j.get('data',j); a=j.get('ayahs') or []
+                  print('TT', k, j.get('surah'), len(a), a[:2], a[-2:], 'extra', [(x.get('surah'), len(x.get('ayahs') or []), (x.get('ayahs') or [[0,0,0]])[0]) for x in (j.get('extra') or [])])
+              except Exception as e: print('TT err', k, e)
           P
           cd o && git init -q && git checkout -q -b peek-out && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm peek && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" peek-out
