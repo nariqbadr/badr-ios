@@ -229,6 +229,9 @@ struct ReadView: View {
     @State private var size: CGFloat = 1
     @AppStorage("readWords") private var words = true
     @AppStorage("readFollow") private var follow = true
+    // «التجويد»: the same switch as the mushaf's; each ayah's colours worked out away from the screen
+    @AppStorage("tajweed") private var tajweed = false
+    @State private var tjRules: [[String?]?]? = nil
     @State private var hifz = false
     @State private var hifzOpen = Store.shared.str("readHifzOpen").isEmpty || Store.shared.str("readHifzOpen") == "1"
     @State private var from = 1
@@ -367,9 +370,11 @@ struct ReadView: View {
                     Pill(title: tr("تتبّع الكلمة"), on: words) { words.toggle() }
                     Pill(title: tr("تمرير تلقائي"), on: follow) { follow.toggle() }
                     Pill(title: tr("وضع الحفظ"), on: hifz) { hifz.toggle(); rep = 0; round = 0 }
+                    Pill(title: tr("التجويد"), on: tajweed) { tajweed.toggle() }
                     Pill(title: tr("أ−"), on: false) { size = max(0.7, size - 0.1) }
                     Pill(title: tr("أ+"), on: false) { size = min(1.8, size + 0.1) }
                 }
+                if tajweed { TajweedLegend().padding(.top, 2) }
                 if hifz, let its = items {
                     let ns = its.map { ($0.n, $0.n.ar) }
                     let (x0, y0) = rangeIdx()
@@ -409,7 +414,7 @@ struct ReadView: View {
             ZStack {
                 if let its = items {
                     ReadText(items: its, sn: sn, cur: cur, wcur: wc, words: words, size: size, scrollTo: follow && playing && Date().timeIntervalSince(lastUser) > 4 ? cur : nil,
-                             hidden: { i, k in hidden(i, k, cur, wc) }, pal: c,
+                             hidden: { i, k in hidden(i, k, cur, wc) }, pal: c, tj: tajweed ? tjRules : nil,
                              onTap: { i, k in
                                  if hide == "all" && k >= 0 { let key = i << 20 | k; if peek.contains(key) { peek.remove(key) } else { peek.insert(key) }; return }
                                  rep = 0; seekAyah(i, play: true)
@@ -419,6 +424,11 @@ struct ReadView: View {
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .navigationTitle(tr("اقرأ واستمع واحفظ")).navigationBarTitleDisplayMode(.inline)
+        .task(id: "\(tajweed)|\(items?.count ?? -1)|\(items?.first?.n ?? 0)|\(sn)") {
+            guard tajweed, let its = items else { tjRules = nil; return }
+            let s0 = sn
+            tjRules = await Task.detached { its.map { ReadTajweed.rules(s0, $0.n, $0.toks.joined(separator: " ")) } }.value
+        }
         .task(id: src) {
             await load(src)
             // the simulator's screenshots (BZ_HIFZ=until …): memorizing mode on with that hiding, playing from the first ayah
@@ -498,7 +508,7 @@ struct ReadView: View {
 /// the ayah number (ayah, -1). Rebuilt only when what it shows changes.
 struct ReadText: UIViewRepresentable {
     let items: [RItem]; let sn: Int; let cur: Int; let wcur: Int; let words: Bool; let size: CGFloat; let scrollTo: Int?
-    let hidden: (Int, Int) -> Bool; let pal: Palette
+    let hidden: (Int, Int) -> Bool; let pal: Palette; var tj: [[String?]?]? = nil
     let onTap: (Int, Int) -> Void; let onUser: () -> Void
     static let key = NSAttributedString.Key("bzWord")
     /// 11 Dec: the ayah being read (and its word) marked as in the mushaf: a soft rounded band under the words of each line
@@ -535,7 +545,7 @@ struct ReadText: UIViewRepresentable {
     func makeCoordinator() -> Coord { Coord() }
     func updateUIView(_ v: UITextView, context: Context) {
         let co = context.coordinator; co.parent = self
-        var sig = Hasher(); sig.combine(items.count); sig.combine(items.first?.n); sig.combine(cur); sig.combine(wcur); sig.combine(words); sig.combine(size); sig.combine(pal.key)
+        var sig = Hasher(); sig.combine(items.count); sig.combine(items.first?.n); sig.combine(cur); sig.combine(wcur); sig.combine(words); sig.combine(size); sig.combine(pal.key); sig.combine(tj == nil); sig.combine(tj?.count ?? 0)
         for i in items.indices { for k in items[i].toks.indices where hidden(i, k) { sig.combine(i << 20 | k) } }
         let s = sig.finalize()
         if s != co.sig {
@@ -569,6 +579,7 @@ struct ReadText: UIViewRepresentable {
         for (i, it) in items.enumerated() {
             offs.append(out.length)
             let on = i == cur
+            let tr0 = tj?[safe: i] ?? nil; var o = 0
             for (k, w) in it.toks.enumerated() {
                 let h = hidden(i, k)
                 // a hidden word is not seen at all (its place kept, no grey block); the ayah being read
@@ -581,7 +592,14 @@ struct ReadText: UIViewRepresentable {
                 var at: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: col, .paragraphStyle: ps, ReadText.key: "\(i):\(k)"]
                 if on && !h { at[ReadText.band] = gold.withAlphaComponent(0.14) }
                 if !h && track && k == wcur { at[ReadText.wordBand] = gold.withAlphaComponent(0.22) }
-                out.append(NSAttributedString(string: w, attributes: at))
+                let ws = NSMutableAttributedString(string: w, attributes: at)
+                // the word in the tajweed colours: each letter (with its marks) as in the mushaf
+                if let r = tr0, !h {
+                    let n = (w as NSString).length
+                    for x in 0..<n { if let k2 = r[safe: o + x] ?? nil { ws.addAttribute(.foregroundColor, value: Tajweed.uiColor(k2, dark: pal.dark), range: NSRange(location: x, length: 1)) } }
+                }
+                o += (w as NSString).length + 1
+                out.append(ws)
                 var sp: [NSAttributedString.Key: Any] = [.font: font, .paragraphStyle: ps]
                 if on && !h && k < it.toks.count - 1 { sp[ReadText.band] = gold.withAlphaComponent(0.14) }
                 out.append(NSAttributedString(string: " ", attributes: sp))
@@ -605,5 +623,73 @@ struct ReadText: UIViewRepresentable {
             if x.count == 2 { p.onUser(); p.onTap(x[0], x[1]) }
         }
         func scrollViewWillBeginDragging(_ scrollView: UIScrollView) { parent?.onUser() }
+    }
+}
+
+
+/// 11 Dec: the mushaf's tajweed colours on the read-along text. The colours are the mushaf's own (Resources/tajweed.json, per
+/// printed piece); the read text is the site's (other marks, the same letters), so the ayah's letters are matched one by one (the
+/// longest common run of letters) and each letter takes, with its marks, the colour it has in the mushaf. A colour the mushaf gives
+/// a mark alone (a madda, a dagger alef, a tanween, the small meem) goes to the mark's letter with its marks: a letter and its marks
+/// are never coloured apart (Core Text then draws the mark away from its letter). (As on Android: ReadTajweed in Read.kt.)
+enum ReadTajweed {
+    nonisolated(unsafe) private static var cache: [String: [String?]] = [:]
+    private static let lock = NSLock()
+    private static func isMark(_ c: unichar) -> Bool { (0x610...0x61A).contains(c) || (0x64B...0x65F).contains(c) || c == 0x670 || (0x6D6...0x6ED).contains(c) || (0x8D3...0x8FF).contains(c) }
+    private static func isLetter(_ c: unichar) -> Bool { !isMark(c) && ((0x621...0x64A).contains(c) || (0x671...0x6D3).contains(c) || c == 0x6D5) }
+    private static func norm(_ c: unichar) -> unichar {
+        switch c {
+        case 0x623, 0x625, 0x622, 0x671, 0x627: return 0x627
+        case 0x649, 0x64A, 0x626, 0x6E6: return 0x64A
+        case 0x624, 0x648, 0x6E5: return 0x648
+        case 0x629: return 0x647
+        default: return c
+        }
+    }
+    /// each letter of [t] (with the marks after it) as (start, end, letter), in UTF-16
+    private static func clusters(_ t: NSString) -> [(Int, Int, unichar)] {
+        var out: [(Int, Int, unichar)] = []; var i = 0; let n = t.length
+        while i < n {
+            let ch = t.character(at: i)
+            if isLetter(ch) { var e = i + 1; while e < n && (isMark(t.character(at: e)) || t.character(at: e) == 0x640) { e += 1 }; out.append((i, e, norm(ch))); i = e } else { i += 1 }
+        }
+        return out
+    }
+    /// the rule of each UTF-16 unit of [text] (the ayah's words joined by single spaces), or nil
+    static func rules(_ s: Int, _ a: Int, _ text: String) -> [String?]? {
+        let key = "\(s):\(a):\(text.hashValue)"
+        lock.lock(); if let c = cache[key] { lock.unlock(); return c }; lock.unlock()
+        MushafData.load()
+        guard MushafData.loaded else { return nil }
+        let g = MushafData.gid(s, a), p = MushafData.pageOf(g)
+        // the mushaf's ayah: its pieces in order (on its page and the next), each unit's colour
+        let mt = NSMutableString(); var mr: [String?] = []
+        for pg in p...min(604, p + 1) {
+            for ln in MushafData.pages[pg - 1] {
+                guard case .words(let segs) = ln else { continue }
+                for sg in segs where sg.g == g {
+                    let t = (Tajweed.text(pg, sg.li, sg.si) ?? sg.text) as NSString
+                    var rr = [String?](repeating: nil, count: t.length)
+                    for (a0, b0, k) in Tajweed.runs(pg, sg.li, sg.si) { for x in max(0, a0)..<max(max(0, a0), min(t.length, b0)) { rr[x] = k } }
+                    if mt.length > 0 { mt.append(" "); mr.append(nil) }
+                    mt.append(t as String); mr += rr
+                }
+            }
+        }
+        if mt.length == 0 { return nil }
+        let mc: [(unichar, String?)] = clusters(mt).map { b, e, l in let rs = Array(mr[b..<e]); return (l, rs[0] ?? rs.compactMap { $0 }.first) }
+        let ns = text as NSString, rc = clusters(ns)
+        let n = rc.count, m = mc.count
+        // the longest common run of letters (the texts differ in a few spellings)
+        var dp = [[Int32]](repeating: [Int32](repeating: 0, count: m + 1), count: n + 1)
+        if n > 0 && m > 0 { for i in stride(from: n - 1, through: 0, by: -1) { for j in stride(from: m - 1, through: 0, by: -1) { dp[i][j] = rc[i].2 == mc[j].0 ? dp[i + 1][j + 1] + 1 : max(dp[i + 1][j], dp[i][j + 1]) } } }
+        var out = [String?](repeating: nil, count: ns.length)
+        var i = 0, j = 0
+        while i < n && j < m {
+            if rc[i].2 == mc[j].0 { if let r = mc[j].1 { for x in rc[i].0..<rc[i].1 { out[x] = r } }; i += 1; j += 1 }
+            else if dp[i + 1][j] >= dp[i][j + 1] { i += 1 } else { j += 1 }
+        }
+        lock.lock(); cache[key] = out; lock.unlock()
+        return out
     }
 }
