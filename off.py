@@ -5,7 +5,7 @@ def data():
 d = data(); d = d.get('data', d)
 t = next(x for x in d['recitations'] if x['id'] == TID)
 url = t['audio'] if t['audio'].startswith('http') else 'https://bawazirquran.com/' + t['audio']
-subprocess.run(['curl', '-fsSL', '-o', 'track.audio', url], check=True)
+subprocess.run(['curl', '-fsSL', '-m', '180', '-o', 'track.audio', url], check=True)
 def pcm(f, ss=0, dur=None):
     c = ['ffmpeg', '-v', 'error', '-ss', str(ss), '-i', f] + (['-t', str(dur)] if dur else []) + ['-ac', '1', '-ar', '8000', '-f', 'f32le', '-']
     return np.frombuffer(subprocess.check_output(c), np.float32)
