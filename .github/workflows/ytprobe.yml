@@ -1,22 +1,19 @@
 name: ytprobe
 on: { push: { branches: [ytprobe] } }
-permissions: { contents: write }
+permissions: { contents: read }
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - run: |
-          pip install -q -U yt-dlp
-          sudo apt-get -qq update >/dev/null && sudo apt-get -qq install -y ffmpeg >/dev/null
-          for u in "https://www.youtube.com/@SaudiQuranTv/live" "https://www.youtube.com/@saudiqurantv/streams"; do
-            echo "=== $u"; timeout 120 yt-dlp --no-warnings --print "%(id)s|%(title)s|%(is_live)s|%(release_timestamp)s" --playlist-items 1-3 "$u" 2>&1 | head -5
+          UA="Mozilla/5.0 badr-geo-check"
+          q() { curl -fsSL -A "$UA" "$1"; echo; sleep 1.2; }
+          for name in "نزلة الشوبك" "البدرشين" "ميت رهينة" "كفر الدوار" "طوخ"; do
+            echo "=== search $name"; q "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=2&accept-language=ar&q=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$name")" | python3 -c "import json,sys; [print(x['lat'],x['lon'],x['display_name']) for x in json.load(sys.stdin)]"
           done
-          ID=$(timeout 120 yt-dlp --no-warnings --print id "https://www.youtube.com/@SaudiQuranTv/live" 2>/dev/null | head -1)
-          echo "ID=$ID"
-          [ -n "$ID" ] || exit 0
-          timeout 180 yt-dlp --no-warnings --live-from-start -F "https://www.youtube.com/watch?v=$ID" 2>&1 | tail -25
-          # the Maghrib in Makkah: 14:48–14:56 UTC today
-          timeout 900 yt-dlp --no-warnings --live-from-start --download-sections "*$(python3 -c "
-          import time,calendar; print('x')" >/dev/null; echo 0)-1" -f "bv*[height<=720]+ba/b" -o probe.mp4 "https://www.youtube.com/watch?v=$ID" 2>&1 | tail -8 || true
-          ls -la
+          for p in "29.8366 31.2545" "29.85 31.27" "30.0444 31.2357" "30.0626 31.3449" "29.9792 31.1342" "21.4225 39.8262" "24.7136 46.6753" "31.9539 35.9106"; do set -- $p
+            echo "=== reverse $1 $2"
+            q "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=$1&lon=$2&zoom=18&accept-language=ar" | python3 -c "import json,sys; print(json.load(sys.stdin).get('address'))"
+            q "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=$1&longitude=$2&localityLanguage=ar" | python3 -c "import json,sys; g=json.load(sys.stdin); print('BDC', g.get('city'), '|', g.get('locality'), '|', g.get('principalSubdivision'), '|', [ (a.get('name'),a.get('adminLevel')) for a in (g.get('localityInfo') or {}).get('administrative',[])])"
+          done
