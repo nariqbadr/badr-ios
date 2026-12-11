@@ -10,7 +10,7 @@ jobs:
           python3 - <<'P'
           import json
           d=json.load(open('d.json')); d=d.get('data',d)
-          tr=d.get('tracks') or []
+          tr=d.get('recitations') or []; rd=d.get('readable'); print('readable type', type(rd).__name__, (list(rd)[:5] if isinstance(rd,(list,dict)) else rd))
           print('keys', list(d.keys())[:40]); print('ntracks', len(tr))
           if tr: print('track keys', list(tr[0].keys()))
           def st(t): return str(t.get('date') or t.get('created') or t.get('t') or '')
