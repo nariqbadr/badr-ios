@@ -57,6 +57,7 @@ jobs:
           MFS: ${{ contains(github.event.head_commit.message, '[mfs]') }}
           FLIP: ${{ contains(github.event.head_commit.message, '[flip]') }}
           VT: ${{ contains(github.event.head_commit.message, '[vt]') || contains(github.event.head_commit.message, '[vtonly]') }}
+          RD: ${{ contains(github.event.head_commit.message, '[rd]') }}
         continue-on-error: true
         timeout-minutes: 75
         run: |
@@ -95,6 +96,17 @@ jobs:
               SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_WX=3,24 SIMCTL_CHILD_BZ_SET="theme=$th" SIMCTL_CHILD_BZ_ROUTE=$r T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
               sleep 24; T 10 xcrun simctl io "$UDID" screenshot /tmp/w.png >/dev/null 2>&1 && sips -Z 1100 -s format jpeg -s formatOptions 75 /tmp/w.png --out "shots/WN-$th-$r.jpg" >/dev/null 2>&1 || echo "WN $th $r no shot" >> shots/runs.txt
             done; done
+            exit 0
+          fi
+          # [rd] (11 Dec): «اقرأ واستمع» following a recitation — the ayah's band and the word's on the letters, with and without
+          # the tajweed colours, silver and light; three moments each; then stop
+          if [ "$RD" = true ]; then
+            for tr in "track-mx93da4hxj9j 362" "track-mxiv0lxgg6gr 20"; do set -- $tr
+              for cfg in "silver false" "silver true" "default true"; do set -- $1 $2 $cfg
+                SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_NOWN=1 SIMCTL_CHILD_BZ_SET="theme=$3,tajweed=$4" SIMCTL_CHILD_BZ_ROUTE=readplay SIMCTL_CHILD_BZ_TRACK=$1 SIMCTL_CHILD_BZ_AT=$2 T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "rd $1 launch hung" >> shots/runs.txt
+                for k in 1 2 3; do sleep 7; T 20 xcrun simctl io "$UDID" screenshot /tmp/r.png >/dev/null 2>&1 && sips -Z 1300 -s format jpeg -s formatOptions 82 /tmp/r.png --out "shots/RD-$1-$3-$4-$k.jpg" >/dev/null 2>&1 || echo "rd $1 $3 $4 $k no shot" >> shots/runs.txt; done
+              done
+            done
             exit 0
           fi
           # [links] (10 Dec): a shared link and a notification's tap open their page — a recitation plays, a video its page,

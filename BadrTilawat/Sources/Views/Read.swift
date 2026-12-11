@@ -522,9 +522,18 @@ struct ReadText: UIViewRepresentable {
                 ts.enumerateAttribute(key, in: chars) { val, r, _ in
                     guard let col = val as? UIColor else { return }
                     let g = glyphRange(forCharacterRange: r, actualCharacterRange: nil)
-                    enumerateEnclosingRects(forGlyphRange: g, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: tc) { rect, _ in
-                        let h = rect.height, rr = rect.offsetBy(dx: origin.x, dy: origin.y + h * 0.03).insetBy(dx: -h * 0.09, dy: h * 0.035)   // the whole line's letters under it, their marks below too
-                        ctx.saveGState(); col.setFill(); UIBezierPath(roundedRect: rr, cornerRadius: rr.height * 0.42).fill(); ctx.restoreGState()
+                    // line by line: the part of the ayah on each line, its letters' own extent (boundingRect, right to left as drawn)
+                    enumerateLineFragments(forGlyphRange: g) { lf, _, _, lineRange, _ in
+                        let part = NSIntersectionRange(lineRange, g); if part.length == 0 { return }
+                        let box = self.boundingRect(forGlyphRange: part, in: tc)
+                        // the band sits on the line's letters: from the baseline up by the letters' height and down by their marks
+                        // (the line's box is taller than its letters — its spacing is above them — so a band on it showed shifted up)
+                        let base = lf.minY + self.location(forGlyphAt: part.location).y
+                        let ci = self.characterIndexForGlyph(at: part.location)
+                        let fs = ((ts.attribute(.font, at: min(ci, max(0, ts.length - 1)), effectiveRange: nil) as? UIFont)?.pointSize) ?? 24
+                        let top = base - fs * 1.18, bot = base + fs * 0.72
+                        let rr = CGRect(x: box.minX - fs * 0.16, y: top, width: box.width + fs * 0.32, height: bot - top).offsetBy(dx: origin.x, dy: origin.y)
+                        ctx.saveGState(); col.setFill(); UIBezierPath(roundedRect: rr, cornerRadius: fs * 0.32).fill(); ctx.restoreGState()
                     }
                 }
             }
