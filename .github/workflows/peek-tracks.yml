@@ -14,13 +14,10 @@ jobs:
           print('keys', list(d.keys())[:40]); print('ntracks', len(tr))
           if tr: print('track keys', list(tr[0].keys()))
           def st(t): return str(t.get('date') or t.get('created') or t.get('t') or '')
-          c=[t for t in tr if 'الحشر' in json.dumps(t,ensure_ascii=False)]
-          c.sort(key=st, reverse=True)
-          out=[]
-          for t in c[:12]:
-              o={k:(v if not isinstance(v,(list,dict)) else (len(v) if isinstance(v,list) else list(v.keys())[:8])) for k,v in t.items()}
-              out.append(o)
-          open('o/hashr.json','w').write(json.dumps(out,ensure_ascii=False,indent=1))
-          print(json.dumps(out[:6],ensure_ascii=False,indent=1)[:6000])
+          c=[t for t in tr if t.get('surahNumber')==59 or 'الحشر' in (t.get('title') or '')]
+          ids=set(rd if isinstance(rd,list) else (rd.keys() if isinstance(rd,dict) else []))
+          for t in sorted(c,key=lambda t:str(t.get('createdAt')),reverse=True):
+              print('TR', t['id'], t.get('reciterId'), t.get('createdAt'), t.get('durationSec'), 'timings', len(t.get('ayahTimings') or []) if isinstance(t.get('ayahTimings'),list) else t.get('ayahTimings'), 'readable', t['id'] in ids, t.get('title')[:70])
+          open('o/hashr.json','w').write(json.dumps([t for t in c],ensure_ascii=False)[:200000])
           P
           cd o && git init -q && git checkout -q -b peek-out && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm peek && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" peek-out
