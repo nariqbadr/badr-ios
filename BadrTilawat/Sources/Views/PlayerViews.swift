@@ -329,7 +329,19 @@ struct Chapter: Hashable { let surah: Int; let at: Double; let end: Double; let 
                 return Chapter(surah: s, at: Double(a.map { $0[1] }.min() ?? 0) / 1000, end: Double(a.map { $0[2] }.max() ?? 0) / 1000, from: a.map { $0[0] }.min() ?? 1, to: a.map { $0[0] }.max() ?? 1)
             }
             // 11 Dec: al-Fatiha of each rak'ah is a chapter too («سورة الفاتحة»), in its place in time (as on Android)
-            var l = Self.fillGaps(([ch(tm.surah, tm.ayahs)] + tm.parts.map { ch($0.surah, $0.ayahs) }).compactMap { $0 }.sorted { $0.at < $1.at })
+            // a surah recited across two rak'ahs (al-Najm: 1–32, al-Fatiha of the second rak'ah, 33–62) is two chapters: after
+            // al-Fatiha the player showed «سورة الفاتحة» to the recording's end
+            let fat = tm.parts.filter { $0.rakah }.compactMap { ch(1, $0.ayahs) }
+            func split(_ s: Int, _ a: [[Int]]) -> [Chapter] {
+                var out: [[[Int]]] = [], cur: [[Int]] = []
+                for x in a.sorted(by: { $0[1] < $1[1] }) {
+                    if let p = cur.last { let p0 = Double(p[1]) / 1000, q = Double(x[1]) / 1000; if fat.contains(where: { $0.at > p0 && $0.at < q }) { out.append(cur); cur = [] } }
+                    cur.append(x)
+                }
+                if !cur.isEmpty { out.append(cur) }
+                return out.compactMap { ch(s, $0) }
+            }
+            var l = Self.fillGaps((split(tm.surah, tm.ayahs) + tm.parts.filter { !$0.rakah }.flatMap { split($0.surah, $0.ayahs) } + fat).sorted { $0.at < $1.at })
             if l.count < 2 { l = [] } else { l[0] = Chapter(surah: l[0].surah, at: 0, end: l[0].end, from: l[0].from, to: l[0].to) }   // the opening belongs to the first surah
             self.cache[t.id] = l
             if self.id == t.id { self.list = l }
