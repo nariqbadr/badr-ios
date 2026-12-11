@@ -47,6 +47,21 @@ r "readsr/2/255" "--es theme default --es tj 1 --ef rsize 1.3" baqarah-tj 16
 r "readsr/112/1" "--es theme light --es tj 0 --ef rsize 1.5" ikhlas-large 16
 r "readsr/1/1" "--es theme default --es tj 1" fatiha-sr 16
 r "readsr/18/10" "--es theme silver --es tj 0 --ef rsize 0.7" kahf-small 16
+# 11 Dec: al-Hijr in tajweed (a word was alone on a line on a phone): several sizes, so the lines break in many places
+r "readsr/15/4" "--es theme silver --es tj 1" hijr-tj 16
+r "readsr/15/4" "--es theme silver --es tj 1 --ef rsize 0.9" hijr-tj-09 16
+r "readsr/15/4" "--es theme default --es tj 1 --ef rsize 1.1" hijr-tj-11 16
+r "readsr/15/4" "--es theme light --es tj 1 --ef rsize 1.2" hijr-tj-12 16
+r "readsr/15/4" "--es theme silver --es tj 0" hijr 16
+r "readsr/3/7" "--es theme silver --es tj 1 --ef rsize 1.0" imran-tj 14
+r "readsr/18/1" "--es theme default --es tj 1 --ef rsize 1.0" kahf-tj 14
+r "readsr/20/1" "--es theme silver --es tj 1 --ef rsize 1.2" taha-tj-12 14
+r "readsr/24/35" "--es theme light --es tj 1 --ef rsize 1.0" nur-tj 14
+r "readsr/55/1" "--es theme silver --es tj 1 --ef rsize 1.0" rahman-tj 14
+r "readsr/67/1" "--es theme default --es tj 1 --ef rsize 0.9" mulk-tj-09 14
+r "readsr/73/1" "--es theme silver --es tj 0 --ef rsize 1.0" muzzammil 14
+r "readsr/78/1" "--es theme light --es tj 1 --ef rsize 1.3" naba-tj-13 14
+r "readsr/4/1" "--es theme silver --es tj 0 --ef rsize 1.5" nisa-15 14
 # the app in other languages (the Quran text stays right to left)
 r "readplay/$T/60" "--es theme silver --es tj 0 --es lang en" hashr-en
 r "readplay/$T/60" "--es theme default --es tj 1 --es lang en --ef rsize 1.5" hashr-en-large-tj
