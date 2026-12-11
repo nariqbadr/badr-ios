@@ -120,11 +120,28 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
         if Store.shared.str("placeBy") != "gps" { Store.shared.set("placeStreet", ""); Store.shared.set("placeArea", "") }
         if !name.isEmpty { Store.shared.set("place", name); Store.shared.set("placeLang", L.code); Store.shared.set("placeFmt", "3"); rev += 1 }
     }
+    /// 11 Dec: the town a place belongs to. In Egypt's countryside the maps give the village («نزلة الشوبك») as the locality and
+    /// its markaz («مركز البدرشين») above it: people name the markaz's town (البدرشين), so the markaz is taken (as on Android).
+    static func cityOf(_ pm: CLPlacemark) -> String? {
+        let loc = pm.locality?.trimmingCharacters(in: .whitespaces), sub = pm.subAdministrativeArea?.trimmingCharacters(in: .whitespaces)
+        if let sub, !sub.isEmpty {
+            for p in ["مركز ", "Markaz ", "Center ", "Centre "] where sub.lowercased().hasPrefix(p.lowercased()) {
+                let r = String(sub.dropFirst(p.count)).trimmingCharacters(in: .whitespaces); if !r.isEmpty { return r }
+            }
+            for p in [" Center", " Centre", " Markaz"] where sub.lowercased().hasSuffix(p.lowercased()) {
+                let r = String(sub.dropLast(p.count)).trimmingCharacters(in: .whitespaces); if !r.isEmpty { return r }
+            }
+        }
+        if let loc, !loc.isEmpty { return loc }
+        if let sub, !sub.isEmpty, !sub.hasPrefix("قسم"), !sub.lowercased().hasPrefix("qism"), !sub.lowercased().hasPrefix("kism") { return sub }
+        return pm.administrativeArea
+    }
     /// The city and its country («القاهرة، مصر»); the district is kept apart for the settings.
     private func placeName(_ pm: CLPlacemark?) -> String {
         guard let pm else { return "" }
-        let city = pm.locality ?? pm.subAdministrativeArea ?? pm.administrativeArea
-        let area = pm.subLocality?.trimmingCharacters(in: .whitespaces)
+        let city = Self.cityOf(pm)
+        // the village or the district (as the maps name it) kept for the settings
+        let area = (pm.subLocality?.trimmingCharacters(in: .whitespaces)).flatMap { $0.isEmpty ? nil : $0 } ?? pm.locality?.trimmingCharacters(in: .whitespaces)
         // the city and the country on their own (the statistics), whatever the name shows
         Store.shared.set("placeCity", city ?? ""); Store.shared.set("placeCountry", pm.country ?? "")
         // the street, shown only in the settings (the card shows the district)
