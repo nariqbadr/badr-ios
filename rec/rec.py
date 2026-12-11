@@ -49,7 +49,7 @@ def prayer_time(mosque, prayer, day=None):
     day = day or dt.datetime.now(AST).date()
     lat, lon = PLACE[mosque]
     j = json.loads(get(f'https://api.aladhan.com/v1/timings/{day.strftime("%d-%m-%Y")}?latitude={lat}&longitude={lon}&method=4'))
-    hm = j['data']['timings'][{'fajr': 'Fajr', 'dhuhr': 'Dhuhr', 'asr': 'Asr', 'maghrib': 'Maghrib', 'isha': 'Isha'}[prayer]][:5]
+    hm = j['data']['timings'][{'fajr': 'Fajr', 'dhuhr': 'Dhuhr', 'jumuah': 'Dhuhr', 'asr': 'Asr', 'maghrib': 'Maghrib', 'isha': 'Isha'}[prayer]][:5]
     h, m = map(int, hm.split(':'))
     return dt.datetime.combine(day, dt.time(h, m), AST)
 

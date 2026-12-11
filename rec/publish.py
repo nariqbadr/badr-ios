@@ -17,7 +17,7 @@ SITE = os.environ.get('SITE_URL', 'https://bawazirquran.com').rstrip('/')
 MOSQUE, PRAYER = os.environ['MOSQUE'], os.environ['PRAYER']
 DATE = os.environ.get('PDATE') or dt.datetime.now(dt.timezone(dt.timedelta(hours=3))).date().isoformat()
 KEY = f'{MOSQUE}-{DATE}-{PRAYER}'
-PNAME = {'fajr': 'الفجر', 'maghrib': 'المغرب', 'isha': 'العشاء', 'dhuhr': 'الظهر', 'asr': 'العصر'}
+PNAME = {'fajr': 'الفجر', 'maghrib': 'المغرب', 'isha': 'العشاء', 'dhuhr': 'الظهر', 'asr': 'العصر', 'jumuah': 'الجمعة'}
 MNAME = {'mk': 'المسجد الحرام', 'md': 'المسجد النبوي'}
 ORD = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة']
 YT_DAY_MAX = 6

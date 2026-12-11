@@ -15,7 +15,7 @@ AST = dt.timezone(dt.timedelta(hours=3))
 MOSQUE, PRAYER = os.environ.get('MOSQUE', 'mk'), os.environ.get('PRAYER', 'fajr')
 DATE = os.environ.get('PDATE') or dt.datetime.now(AST).date().isoformat()
 SITE = os.environ.get('SITE_URL', 'https://bawazirquran.com').rstrip('/')
-IQAMA = {'fajr': 25, 'dhuhr': 20, 'asr': 20, 'maghrib': 10, 'isha': 20}
+IQAMA = {'fajr': 25, 'dhuhr': 20, 'jumuah': 25, 'asr': 20, 'maghrib': 10, 'isha': 20}
 SILENT = PRAYER in ('dhuhr', 'asr')
 DIR = '/tmp/live'
 REFS_DIR = '/tmp/rlog-live'
