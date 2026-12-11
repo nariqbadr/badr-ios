@@ -26,12 +26,8 @@ tap() { lg tap $1 $2 $4; adb shell input tap $1 $2; sleep ${3:-1.5}; lg still; }
 dump() { timeout 40 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; timeout 15 adb shell cat /sdcard/u.xml > /tmp/u.xml; cp /tmp/u.xml shots/u-$S.xml; }
 seek() { R=""; for k in 1 2 3 4 5 6 7 8 9 10 11 12; do dump; R=$(python3 f.py /tmp/u.xml text "$1" ${2:-500} ${3:-1700}); [ -n "$R" ] && return; drag 1700 ${4:-1150}; done; }
 # 6) prayer settings: the night prayer's voice, «صلِّ على محمد ﷺ», the iqama, the adhan — each played
-start set prayerSettings 16; recb 175
-seek "استماع" 700 1900; set -- $R; [ -n "$1" ] && tap $1 $2 3 qiyam
-seek "صلِّ على محمد ﷺ" 500 1200; dump; r=$(python3 f.py /tmp/u.xml text "استماع" 600 2050); set -- $r; [ -n "$1" ] && tap $1 $2 3 salawat
-seek "تنبيه وقت الإقامة" 500 1500; set -- $R; dump; if [ "$(python3 f.py /tmp/u.xml has 'صوت الإقامة')" = no ] && [ -n "$2" ]; then tap 120 $2 1.5 iqon; fi
-seek "صوت الإقامة" 400 900; dump; r=$(python3 f.py /tmp/u.xml after "صوت الإقامة"); set -- $r; [ -n "$1" ] && tap $1 $2 4 iqama
-seek "صوت الأذان" 400 900; dump; r=$(python3 f.py /tmp/u.xml after "صوت الأذان"); set -- $r; [ -n "$1" ] && tap $1 $2 5 adhan
+start set prayerSettings 16; recb 120
+seek "صوت الأذان" 300 1300 1000; dump; r=$(python3 f.py /tmp/u.xml after "صوت الأذان"); echo "adhan-btn $r" >> $LOG; set -- $r; [ -n "$1" ] && tap $1 $2 12 adhan
 rece
 adb shell "ls -la /data/data/$P/files/adhan" > shots/adhan-ls.txt 2>&1
 adb shell "tar -cf /sdcard/adhan.tar -C /data/data/$P/files adhan"; adb pull /sdcard/adhan.tar shots/adhan.tar
