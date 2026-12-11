@@ -20,12 +20,13 @@ rec() { adb shell screenrecord --time-limit $2 --bit-rate 10000000 /sdcard/r.mp4
 # warm (data + the track) once
 op "readplay/track-mxiv0lxgg6gr/180" "--es theme silver --es tj 0"; sleep 25
 # 1) the band and the word's mark — sizes, themes, tajweed; Al-Najm, Al-Hashr, At-Taghabun
-sh() { rec $1 3; }
-op "readplay/track-mx93da4hxj9j/362" "--es theme silver --es tj 0"; sleep 12; sh najm-silver; sleep 3; sh najm-silver-b
-op "readplay/track-mxiv0lxgg6gr/60" "--es theme silver --es tj 0"; sleep 12; sh hashr-silver; sleep 4; sh hashr-silver-b
+sh() { rec $1 12; }
+op "readplay/track-mx93da4hxj9j/362" "--es theme silver --es tj 0"; sleep 12; sh najm-silver
+op "readplay/track-mxiv0lxgg6gr/60" "--es theme silver --es tj 0"; sleep 12; sh hashr-silver
 op "readplay/track-mxiv0lxgg6gr/60" "--es theme default --es tj 1"; sleep 12; sh hashr-default-tj
 op "readplay/track-mxiv0lxgg6gr/60" "--es theme silver --es tj 0 --ef rsize 0.7"; sleep 12; sh hashr-small
 op "readplay/track-mxiv0lxgg6gr/60" "--es theme silver --es tj 0 --ef rsize 1.5"; sleep 12; sh hashr-large
-op "readplay/track-mxiv0lxgg6gr/250" "--es theme silver --es tj 0"; sleep 12; sh tagh-silver; sleep 6; sh tagh-silver-b; sleep 6; sh tagh-silver-c
+op "readplay/track-mxiv0lxgg6gr/250" "--es theme silver --es tj 0"; sleep 12; sh tagh-silver
 op "readplay/track-mxiv0lxgg6gr/250" "--es theme light --es tj 1 --ef rsize 1.3"; sleep 12; sh tagh-light-tj
+op "readplay/track-mxiv0lxgg6gr/100" "--es theme silver --es tj 0"; sleep 10; timeout 40 adb shell "am start -W -n $P/.MainActivity $X --es theme silver --es open player" > /dev/null; sleep 6; rec player 3
 timeout 20 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
