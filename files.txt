@@ -1,0 +1,18 @@
+v/prayer-720-offset.txt
+v/prayer-720-from-iqama.mp4
+r/audio.m4a
+r:
+total 18412
+drwxr-xr-x 2 runner runner     4096 Dec 11 10:41 .
+drwxr-xr-x 5 runner runner     4096 Dec 11 10:41 ..
+-rw-r--r-- 1 runner runner 18842347 Dec 11 10:41 audio.m4a
+
+v:
+total 431960
+drwxr-xr-x 2 runner runner      4096 Dec 11 10:41 .
+drwxr-xr-x 5 runner runner      4096 Dec 11 10:41 ..
+-rw-r--r-- 1 runner runner 442314693 Dec 11 10:41 prayer-720-from-iqama.mp4
+-rw-r--r-- 1 runner runner         8 Dec 11 10:41 prayer-720-offset.txt
+stream|width=1280|height=720
+stream|
+format|duration=1907.600000
