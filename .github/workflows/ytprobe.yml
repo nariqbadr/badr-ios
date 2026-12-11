@@ -7,4 +7,4 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          for s in 60 94 106 107 109; do echo "SURAH$s $(curl -s -A 'Mozilla/5.0' "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=quran_surah&surah=$s" | base64 -w0)"; done
+          curl -s -A 'BadrTilawat/2.10.259 (Android 14; probe)' "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=imams_led" | python3 -c "import json,sys; d=json.load(sys.stdin); [print('LED', x) for x in d.get('items',[])]; [print('NOW', x) for x in d.get('now',[])]"
