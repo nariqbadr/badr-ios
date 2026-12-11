@@ -9,23 +9,25 @@ adb install -r app.apk > shots/install.txt 2>&1
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS 2>/dev/null
 adb shell cmd appops set $P SCHEDULE_EXACT_ALARM allow 2>/dev/null
 adb shell settings put system screen_off_timeout 15000
+adb shell locksettings set-disabled false 2>/dev/null
 X="--ez shot true --es lang ar --ez makkah true"
-st() { adb shell dumpsys audio | grep -iE "state:started|USAGE_ALARM" | head -3 | tr '\n' ' '; }
-# warm: the adhan voices fetched
-adb shell am start -W -n $P/.MainActivity $X > /dev/null; sleep 40
-for key in maghrib isha fajr; do
-  adb logcat -c
-  adb shell am force-stop $P
-  adb shell am start -W -n $P/.MainActivity $X --ei adhanin 8 --es alarmkind adhan --es alarmkey $key > /dev/null; sleep 2
-  adb shell input keyevent KEYCODE_HOME; sleep 1; adb shell input keyevent 223   # the screen off (sleep), the phone locked
-  for t in 15 30 45 60 75; do sleep 15; echo "$key t+$t: $(st)" >> shots/adhan.txt; done
-  adb logcat -d -s BZADHAN AdhanService >> shots/adhan-$key.txt
-done
-# the power button stops it
-adb logcat -c; adb shell am force-stop $P
-adb shell am start -W -n $P/.MainActivity $X --ei adhanin 8 --es alarmkind adhan --es alarmkey isha > /dev/null; sleep 2
-adb shell input keyevent KEYCODE_HOME; sleep 1; adb shell input keyevent 223
-sleep 30; echo "before power: $(st)" >> shots/adhan.txt
-adb shell input keyevent KEYCODE_POWER; sleep 4; echo "after power: $(st)" >> shots/adhan.txt
-adb logcat -d -s BZADHAN >> shots/adhan-power.txt
+playing() { adb shell dumpsys audio | grep -c "state:started attr:AudioAttributes: usage=USAGE_ALARM"; }
+adb shell am start -W -n $P/.MainActivity $X > /dev/null; sleep 40   # the adhan voices fetched
+# one case: $1 prayer, $2 state (off = locked, screen off | on = home screen, screen on | app = the app open), $3 press power at (s, 0 = never)
+one() {
+  adb logcat -c; adb shell am force-stop $P; sleep 2
+  adb shell input keyevent KEYCODE_WAKEUP; sleep 1; adb shell wm dismiss-keyguard; sleep 1
+  adb shell am start -W -n $P/.MainActivity $X --ei adhanin 10 --es alarmkind adhan --es alarmkey $1 > /dev/null; sleep 2
+  case $2 in off) adb shell input keyevent KEYCODE_HOME; sleep 1; adb shell input keyevent KEYCODE_SLEEP;; on) adb shell input keyevent KEYCODE_HOME;; app) ;; esac
+  sleep 12   # the adhan starts at 10 s
+  r="$1 $2:"
+  for t in 10 25 40 60 90; do
+    if [ "$3" != 0 ] && [ $t -ge $3 ] && [ -z "$pressed" ]; then adb shell input keyevent KEYCODE_POWER; pressed=1; sleep 3; r="$r [power]"; fi
+    sleep 10; r="$r t+$t=$(playing)"
+  done; pressed=
+  echo "$r" >> shots/adhan.txt
+  adb logcat -d -s BZADHAN | grep -v "^-" | sed "s/^/   /" >> shots/adhan.txt
+}
+for p in maghrib isha fajr; do for s in off on app; do one $p $s 0; done; done
+for s in off on app; do one isha $s 25; done
 timeout 20 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
