@@ -467,8 +467,9 @@ struct ReadView: View {
                 if ni != oi || wMoved || (np < 0) != (pos < 0) { pos = np }
                 // 11 Dec: a recording with several surahs (al-Hashr, then at-Taghabun…): when the voice goes past this part's
                 // last ayah (or back before its first), the screen goes on to the part being heard — the audio untouched (as Android)
-                if src.kind == "track", m, np >= 0, let l = items, !l.isEmpty, !hifz {
-                    let forward = np > l[l.count - 1].en + 1000, back = np < l[0].st - 1500
+                // in memorizing mode too, forward (the voice more than a second past the part's last ayah: the next surah)
+                if src.kind == "track", m, np >= 0, let l = items, !l.isEmpty {
+                    let forward = np > l[l.count - 1].en + 1000, back = !hifz && np < l[0].st - 1500
                     if forward || back, let k = Self.nextPart(tid, src.id, sn, Double(np) / 1000, Double(l[l.count - 1].en) / 1000, forward) {
                         if !ui.path.isEmpty { ui.path.removeLast() }; ui.path.append(.read("track", k)); return
                     }
@@ -659,7 +660,8 @@ struct ReadText: UIViewRepresentable {
         func wd(_ t: String) -> CGFloat { NSAttributedString(string: t, attributes: [.font: font]).size().width }
         let spw = max(1, wd("ب ب") - 2 * wd("ب"))
         var pieces: [CGFloat] = []
-        for it in items { for t in it.toks { pieces.append(wd(t)) }; pieces.append(wd(ReadText.mark(it.n.ar))) }
+        var isNum: [Bool] = []
+        for it in items { for t in it.toks { pieces.append(wd(t)); isNum.append(false) }; pieces.append(wd(ReadText.mark(it.n.ar))); isNum.append(true) }
         var ends = [Bool](repeating: false, count: pieces.count), extra = [CGFloat](repeating: 0, count: pieces.count)
         var dxs = [CGFloat](repeating: 0, count: pieces.count)
         if width > 40 {
@@ -667,6 +669,8 @@ struct ReadText: UIViewRepresentable {
             while i < pieces.count {
                 var j = i, lw = pieces[i]
                 while j + 1 < pieces.count && lw + spw + pieces[j + 1] <= avail { lw += spw + pieces[j + 1]; j += 1 }
+                // an ayah's number never starts a line alone: the line's last word goes down with it (as in the mushaf)
+                if j + 1 < pieces.count && isNum[j + 1] && j > i { lw -= spw + pieces[j]; j -= 1 }
                 ends[j] = true
                 if j + 1 < pieces.count && j > i { let e = (avail - lw) / CGFloat(j - i); for k in i ..< j { extra[k] = e } }
                 var off: CGFloat = 0
