@@ -7,9 +7,4 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          curl -s -A "Mozilla/5.0" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data" -o d.json
-          id=$(python3 -c "import json;d=json.load(open('d.json'));d=d.get('data',d);print([t['id'] for t in d['recitations'] if 'النمل' in t.get('title','') and 'الطبلاوي' in t.get('title','')][0])")
-          echo "ID $id"
-          curl -s -A "WhatsApp/2.23.20.0" "https://bawazirquran.com/track/$id" | grep -o '<meta[^>]*\(og:\|twitter:\)[^>]*>' | head -20
-          img=$(curl -s -A "WhatsApp/2.23.20.0" "https://bawazirquran.com/track/$id" | grep -o 'og:image" content="[^"]*' | cut -d'"' -f3)
-          echo "IMG $img"; curl -s -o /dev/null -w "%{http_code} %{content_type} %{size_download}\n" -A "WhatsApp/2.23.20.0" "$img"
+          for s in 60 94 106 107 109; do echo "SURAH$s $(curl -s -A 'Mozilla/5.0' "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=quran_surah&surah=$s" | base64 -w0)"; done
