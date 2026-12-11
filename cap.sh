@@ -16,11 +16,11 @@ adb shell am broadcast -a com.android.systemui.demo -e command notifications -e 
 X="--ez shot true --es lang ar --es theme silver --es tj 1 --ez makkah true --es uname 'عبدالرحمن بدر'"
 T=track-mx93da4hxj9j
 op() { adb shell am force-stop $P; timeout 40 adb shell "am start -W -n $P/.MainActivity $X --es open '$1'" > /dev/null; }
-op "mushafplay/$T/392"; sleep 30
+op "mushafplay/$T/370"; sleep 30
 # the Tajweed mushaf following Sheikh Khalid's al-Najm to the end of the surah (its player under it)
-adb logcat -c; op "mushafplay/$T/393"; sleep 5
+adb logcat -c; op "mushafplay/$T/371"; sleep 5
 adb shell cat /proc/uptime > shots/up-k.txt
-adb shell screenrecord --time-limit 112 --bit-rate 16000000 /sdcard/m.mp4; sleep 2; adb pull /sdcard/m.mp4 shots/K.mp4; adb shell rm /sdcard/m.mp4
+adb shell screenrecord --time-limit 95 --bit-rate 16000000 /sdcard/m.mp4; sleep 2; adb pull /sdcard/m.mp4 shots/K.mp4; adb shell rm /sdcard/m.mp4
 adb logcat -d -s BZRD > shots/bzrd-k.txt
 # the full player with his recitation
 op "mushafplay/$T/430"; sleep 8; timeout 40 adb shell "am start -W -n $P/.MainActivity $X --es open player" > /dev/null; sleep 5
