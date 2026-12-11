@@ -127,6 +127,10 @@ jobs:
             RDL track-mxiv0lxgg6gr 100 light true 1.5; sleep 10; RDS hashr-15-tj
             RDL track-mx93da4hxj9j 362 silver false; sleep 9; RDS najm-1; sleep 4; RDS najm-2
             RDL track-mx93da4hxj9j 362 default true 1.5; sleep 9; RDS najm-15-tj
+            RDL track-mx93da4hxj9j 362 silver true 0.9; sleep 9; RDS najm-09-tj
+            RDL track-mx93da4hxj9j 362 silver true 1.1; sleep 9; RDS najm-11-tj
+            RDL track-mxiv0lxgg6gr 100 default true 1.2; sleep 9; RDS hashr-12-tj
+            RDL track-mxiv0lxgg6gr 250 silver true 1.0; sleep 9; RDS tagh-tj
             RDLANG=en; RDL track-mxiv0lxgg6gr 250 silver false; sleep 10; RDS tagh-en; RDLANG=ar
             RDLANG=ur; RDL track-mxiv0lxgg6gr 250 light true 1.3; sleep 10; RDS tagh-ur; RDLANG=ar
             RDL track-mxiv0lxgg6gr 240 silver false 1.5; sleep 10; RDS tagh-15

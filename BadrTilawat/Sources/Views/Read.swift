@@ -227,7 +227,9 @@ struct ReadView: View {
     @State private var failed = false
     @State private var pos = -1
     @State private var size: CGFloat = CGFloat(Double(ProcessInfo.processInfo.environment["BZ_RSIZE"] ?? "") ?? 1)   // (tests: BZ_RSIZE)
-    @AppStorage("readWords") private var words = true
+    // 11 Dec: no word-by-word following — the ayah is followed as in the mushaf (the word times exist for few recitations,
+    // and «تتبّع الكلمة» did nothing on the others)
+    private let words = false
     @AppStorage("readFollow") private var follow = true
     // «التجويد»: the same switch as the mushaf's; each ayah's colours worked out away from the screen
     @AppStorage("tajweed") private var tajweed = false
@@ -384,7 +386,6 @@ struct ReadView: View {
                 }
                 FlowLayout(spacing: 6) {
                     Pill(title: playing ? tr("إيقاف") : tr("استمع"), on: true) { playPause() }
-                    Pill(title: tr("تتبّع الكلمة"), on: words) { words.toggle() }
                     Pill(title: tr("تمرير تلقائي"), on: follow) { follow.toggle() }
                     Pill(title: tr("وضع الحفظ"), on: hifz) { hifz.toggle(); rep = 0; round = 0 }
                     Pill(title: tr("التجويد"), on: tajweed) { tajweed.toggle() }
