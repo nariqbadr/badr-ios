@@ -28,6 +28,6 @@ one() {
   echo "$r" >> shots/adhan.txt
   adb logcat -d -s BZADHAN | grep -v "^-" | sed "s/^/   /" >> shots/adhan.txt
 }
-for p in maghrib isha fajr; do for s in off on app; do one $p $s 0; done; done
-for s in off on app; do one isha $s 25; done
+for p in dhuhr asr; do for s in off on app; do one $p $s 0; done; done
+for s in off on app; do one asr $s 25; done
 timeout 20 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
