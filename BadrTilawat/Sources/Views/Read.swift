@@ -467,9 +467,9 @@ struct ReadView: View {
                 if ni != oi || wMoved || (np < 0) != (pos < 0) { pos = np }
                 // 11 Dec: a recording with several surahs (al-Hashr, then at-Taghabun…): when the voice goes past this part's
                 // last ayah (or back before its first), the screen goes on to the part being heard — the audio untouched (as Android)
-                if let s0 = src, s0.kind == "track", m, np >= 0, let l = items, !l.isEmpty, !hifz {
+                if src.kind == "track", m, np >= 0, let l = items, !l.isEmpty, !hifz {
                     let forward = np > l[l.count - 1].en + 1000, back = np < l[0].st - 1500
-                    if forward || back, let k = Self.nextPart(tid, s0.id, sn, Double(np) / 1000, Double(l[l.count - 1].en) / 1000, forward) {
+                    if forward || back, let k = Self.nextPart(tid, src.id, sn, Double(np) / 1000, Double(l[l.count - 1].en) / 1000, forward) {
                         if !ui.path.isEmpty { ui.path.removeLast() }; ui.path.append(.read("track", k)); return
                     }
                 }
