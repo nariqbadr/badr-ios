@@ -26,6 +26,8 @@ enum Push {
         Task {
             var req = URLRequest(url: URL(string: Repo.ajax + "?action=bz&do=apns_reg")!)
             req.httpMethod = "POST"
+            // the app's own User-Agent (its version and iOS): the dashboard names this phone when sending to one device
+            req.setValue(Repo.ua, forHTTPHeaderField: "User-Agent")
             req.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
             req.httpBody = "token=\(tok)&lang=\(L.code)&imams=\(imams)".data(using: .utf8)
             guard let (data, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200,
