@@ -101,12 +101,14 @@ jobs:
           # [rd] (11 Dec): «اقرأ واستمع» following a recitation — the ayah's band and the word's on the letters, with and without
           # the tajweed colours, silver and light; three moments each; then stop
           if [ "$RD" = true ]; then
-            RDL() { SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_NOWN=1 SIMCTL_CHILD_BZ_SET="theme=$3,tajweed=$4" SIMCTL_CHILD_BZ_ROUTE=readplay SIMCTL_CHILD_BZ_TRACK=$1 SIMCTL_CHILD_BZ_AT=$2 T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "rd $1 launch hung" >> shots/runs.txt; }
+            RDL() { SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_NOWN=1 SIMCTL_CHILD_BZ_SET="theme=$3,tajweed=$4" SIMCTL_CHILD_BZ_ROUTE=readplay SIMCTL_CHILD_BZ_TRACK=$1 SIMCTL_CHILD_BZ_AT=$2 T 60 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "rd $1 launch hung" >> shots/runs.txt; }
             RDS() { T 20 xcrun simctl io "$UDID" screenshot /tmp/r.png >/dev/null 2>&1 && sips -Z 1300 -s format jpeg -s formatOptions 82 /tmp/r.png --out "shots/RD-$1.jpg" >/dev/null 2>&1 || echo "rd $1 no shot" >> shots/runs.txt; }
             # the band on the letters: Al-Najm (Sheikh Khalid) and Al-Hashr (Sheikh Badr), silver and light, with and without tajweed
+            RDL track-mxiv0lxgg6gr 60 silver false; sleep 20   # a first launch (the first hung)
             RDL track-mx93da4hxj9j 362 silver false; sleep 9; RDS najm-silver-1; sleep 6; RDS najm-silver-2
             RDL track-mx93da4hxj9j 362 silver true; sleep 9; RDS najm-silver-tj
             RDL track-mxiv0lxgg6gr 60 default true; sleep 9; RDS hashr-light-tj-1; sleep 6; RDS hashr-light-tj-2
+            RDL track-mxiv0lxgg6gr 240 silver false; sleep 9; RDS tagh-silver-1; sleep 7; RDS tagh-silver-2; sleep 7; RDS tagh-silver-3
             # the next surah of the same recording: Al-Hashr's last ayah (to 192 s), then At-Taghabun 14 (from 232 s)
             RDL track-mxiv0lxgg6gr 180 silver false; sleep 9; RDS next-1-hashr; sleep 12; RDS next-2-after; sleep 14; RDS next-3; sleep 14; RDS next-4-taghabun
             exit 0

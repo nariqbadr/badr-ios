@@ -550,7 +550,17 @@ struct ReadText: UIViewRepresentable {
                     // line by line: the part of the ayah on each line, its letters' own extent (boundingRect, right to left as drawn)
                     enumerateLineFragments(forGlyphRange: g) { lf, _, _, lineRange, _ in
                         let part = NSIntersectionRange(lineRange, g); if part.length == 0 { return }
-                        let box = self.boundingRect(forGlyphRange: part, in: tc)
+                        // the part's letters one by one (a range's boundingRect in right-to-left text reached over to the line's
+                        // other end: the band took «إنما» and the number of the ayah before, the word's mark two words)
+                        var box = CGRect.null
+                        let str = ts.string as NSString
+                        for gi in part.location ..< NSMaxRange(part) {
+                            let ci = self.characterIndexForGlyph(at: gi)
+                            if ci < str.length, let u = UnicodeScalar(str.character(at: ci)), CharacterSet.whitespacesAndNewlines.contains(u) { continue }
+                            let r = self.boundingRect(forGlyphRange: NSRange(location: gi, length: 1), in: tc)
+                            if r.width > 0.01 { box = box.union(r) }
+                        }
+                        if box.isNull { return }
                         // the band sits on the line's letters: from the baseline up by the letters' height and down by their marks
                         // (the line's box is taller than its letters — its spacing is above them — so a band on it showed shifted up)
                         let base = lf.minY + self.location(forGlyphAt: part.location).y
