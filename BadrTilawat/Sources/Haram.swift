@@ -90,7 +90,39 @@ enum Haram {
         for o in live?["imams"]["overrides"].array ?? [] where o["date"].str == d && (o["mosque"].str == "md" ? "md" : "mk") == k {
             out[o["prayer"].str] = (o["imam"].str, o["backup"].str)
         }
+        // who leads as the recorder heard him at the prayer's start (another imam than the timetable's): his name and photo
+        for (key, im) in ledNow {
+            let x = key.split(separator: "|").map(String.init)
+            guard x.count == 3, x[0] == k, x[1] == d else { continue }
+            let pr = x[2] == "dhuhr" && ksaCal.component(.weekday, from: day) == 6 ? "jumuah" : x[2]
+            let was = out[pr]?.imam ?? ""
+            out[pr] = (im, was != im ? was : (out[pr]?.backup ?? ""))
+        }
         return out
+    }
+    /// 11 Dec: «يتقدم الآن» — the imam the recorder knew by his voice as the prayer started (mosque|date|prayer → imam), from the
+    /// site: Badr al-Turki led Maghrib in as-Sudais's place, the alert said so and the live card still showed as-Sudais.
+    @MainActor static var ledNow: [String: String] = [:]
+    @MainActor private static var ledAt = Date.distantPast
+    @MainActor static func refreshLed(force: Bool = false) async {
+        if !force && Date().timeIntervalSince(ledAt) < 45 { return }
+        ledAt = Date()
+        guard let url = URL(string: Repo.ajax + "?action=bz&do=imams_led"),
+              let (d, r) = try? await URLSession.shared.data(from: url), (r as? HTTPURLResponse)?.statusCode == 200 else { return }
+        let j = J(data: d)
+        guard j["ok"].bool() else { return }
+        var m: [String: String] = [:]
+        for x in j["now"].array where x["how"].str == "voice" && !x["imam"].str.isEmpty && !x["date"].str.isEmpty {
+            m[(x["mosque"].str == "md" ? "md" : "mk") + "|" + x["date"].str + "|" + x["prayer"].str] = x["imam"].str
+        }
+        if m != ledNow { ledNow = m }
+    }
+    /// From the adhan to the prayer's end: who leads asked each minute (the views showing the live card)
+    @MainActor static func watchLed(_ k: String) async {
+        while !Task.isCancelled {
+            if state(k).kind != "next" { await refreshLed() }
+            try? await Task.sleep(nanoseconds: 60_000_000_000)
+        }
     }
     /// A week published ahead of time, before it starts (the server gives it as «next»; an older server leaves it as the main week).
     @MainActor static func upcoming(_ k: String) -> (from: String, to: String, slots: [String: (imam: String, backup: String)])? {

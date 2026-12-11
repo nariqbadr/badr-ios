@@ -871,7 +871,8 @@ struct HaramBar: View {
     let mosque: String
     var showCount = true
     @Environment(\.pal) private var c
-    var body: some View {
+    var body: some View { bar.task(id: mosque) { await Haram.watchLed(mosque) } }
+    @ViewBuilder private var bar: some View {
         TimelineView(.periodic(from: .now, by: 1)) { tl in
             let now = tl.date, st = Haram.state(mosque, now), n = Haram.next(mosque, now), m = Haram.mosque(mosque)
             HStack(spacing: 10) {

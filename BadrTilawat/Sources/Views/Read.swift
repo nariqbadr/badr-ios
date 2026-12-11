@@ -451,7 +451,7 @@ struct ReadView: View {
             // the simulator's screenshots (BZ_HIFZ=until …): memorizing mode on with that hiding, playing from the first ayah
             if RootView.shot != nil, let h = ProcessInfo.processInfo.environment["BZ_HIFZ"], !h.isEmpty, items != nil {
                 hifz = true; hide = h; hifzOpen = false
-                try? await Task.sleep(nanoseconds: 1_500_000_000); playPause()
+                try? await Task.sleep(nanoseconds: 1_500_000_000); if !playing { playPause() }
             }
         }
         .task(id: tid) {
@@ -542,6 +542,24 @@ struct ReadText: UIViewRepresentable {
     /// a word or an ayah's number as laid out by build(): its characters, and its place on its line counted from the
     /// line's right edge (the app fills the lines itself, so it knows where each piece is)
     struct Piece { let r: NSRange; let dx: CGFloat; let w: CGFloat }
+    /// the places in a word (UTF-16) where a tatweel can go, the last first: after a letter that joins the next one
+    /// (with its marks), before a letter it joins — never before lam-alef's alef
+    static func joints(_ w: String) -> [Int] {
+        let u = Array(w.utf16), n = u.count
+        let dual: Set<UInt16> = [0x0628, 0x062A, 0x062B, 0x062C, 0x062D, 0x062E, 0x0633, 0x0634, 0x0635, 0x0636, 0x0637, 0x0638, 0x0639, 0x063A, 0x0641, 0x0642, 0x0643, 0x0644, 0x0645, 0x0646, 0x0647, 0x064A, 0x0626, 0x0649]
+        let alef: Set<UInt16> = [0x0627, 0x0623, 0x0625, 0x0622, 0x0671, 0x0672, 0x0673]
+        func mark(_ c: UInt16) -> Bool { (0x064B ... 0x065F).contains(c) || c == 0x0670 || (0x06D6 ... 0x06ED).contains(c) || (0x0610 ... 0x061A).contains(c) || (0x08D3 ... 0x08FF).contains(c) }
+        func letter(_ c: UInt16) -> Bool { ((0x0620 ... 0x064A).contains(c) && c != 0x0621 && c != 0x0640) || (0x0671 ... 0x06D3).contains(c) }
+        var r: [Int] = []
+        var x = 0
+        while x < n {
+            let c = u[x]; var e = x + 1
+            while e < n && mark(u[e]) { e += 1 }
+            if dual.contains(c), e < n, letter(u[e]), !(c == 0x0644 && alef.contains(u[e])) { r.append(e) }
+            x = e
+        }
+        return r.reversed()
+    }
     final class BandLayout: NSLayoutManager {
         var pieces: [Piece] = []
         override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {
@@ -658,21 +676,68 @@ struct ReadText: UIViewRepresentable {
         // 11 Dec: the lines filled to the edge here (each word measured, the spaces of a full line widened alike): TextKit's own
         // justification moved the words but its places for them were a word off, and the band fell beside the words
         func wd(_ t: String) -> CGFloat { NSAttributedString(string: t, attributes: [.font: font]).size().width }
-        let spw = max(1, wd("ب ب") - 2 * wd("ب"))
-        var pieces: [CGFloat] = []
-        var isNum: [Bool] = []
-        for it in items { for t in it.toks { pieces.append(wd(t)); isNum.append(false) }; pieces.append(wd(ReadText.mark(it.n.ar))); isNum.append(true) }
+        let spw = max(1, wd("ب ب") - 2 * wd("ب")), fs = 25 * size
+        var texts: [String] = [], isNum: [Bool] = []
+        for it in items { for t in it.toks { texts.append(t); isNum.append(false) }; texts.append(ReadText.mark(it.n.ar)); isNum.append(true) }
+        var pieces = texts.map(wd)
         var ends = [Bool](repeating: false, count: pieces.count), extra = [CGFloat](repeating: 0, count: pieces.count)
         var dxs = [CGFloat](repeating: 0, count: pieces.count)
+        // the tatweels put in each word: (the place in the word, how many) — the mushaf's kashida
+        var tats = [[(Int, Int)]](repeating: [], count: pieces.count)
         if width > 40 {
-            let avail = width - 2; var i = 0
+            let avail = width - 2, tw = max(1, wd("ـ")), maxSp = fs * 0.35
+            func with(_ t: String, _ ins: [(Int, Int)]) -> String {
+                var u = Array(t.utf16)
+                for (p, n) in ins.sorted(by: { $0.0 > $1.0 }) { u.insert(contentsOf: Array(repeating: UInt16(0x0640), count: n), at: p) }
+                return String(utf16CodeUnits: u, count: u.count)
+            }
+            var i = 0
             while i < pieces.count {
                 var j = i, lw = pieces[i]
                 while j + 1 < pieces.count && lw + spw + pieces[j + 1] <= avail { lw += spw + pieces[j + 1]; j += 1 }
-                // an ayah's number never starts a line alone: the line's last word goes down with it (as in the mushaf)
-                if j + 1 < pieces.count && isNum[j + 1] && j > i { lw -= spw + pieces[j]; j -= 1 }
+                // an ayah's number never starts a line alone: first the line's spaces a little tighter to keep it; if it still
+                // does not fit, the line's last word goes down with it (as in the mushaf)
+                if j + 1 < pieces.count && isNum[j + 1] {
+                    let gaps = CGFloat(j - i + 1)
+                    if lw + spw + pieces[j + 1] - gaps * spw * 0.4 <= avail { lw += spw + pieces[j + 1]; j += 1 }
+                    else if j > i { lw -= spw + pieces[j]; j -= 1 }
+                }
                 ends[j] = true
-                if j + 1 < pieces.count && j > i { let e = (avail - lw) / CGFloat(j - i); for k in i ..< j { extra[k] = e } }
+                let gaps = j - i
+                if j + 1 < pieces.count {
+                    var slack = avail - lw
+                    // the spaces grow a little; the rest goes into the words (tatweels), spread over the line's words
+                    let rest = slack - min(max(slack, 0), CGFloat(gaps) * maxSp)
+                    var n = rest > tw * 0.5 ? Int((rest / tw).rounded()) : 0
+                    let ws = (i ... j).filter { !isNum[$0] && !ReadText.joints(texts[$0]).isEmpty }
+                    if n > 0 && !ws.isEmpty {
+                        var cnt = [Int: Int]()
+                        var r = 0
+                        while n > 0 { cnt[ws[r % ws.count], default: 0] += 1; r += 1; n -= 1 }
+                        func place(_ k: Int, _ c: Int) -> [(Int, Int)] {
+                            let jt = ReadText.joints(texts[k]); var m = [Int: Int]()
+                            for t in 0 ..< c { m[jt[(t / 2) % jt.count], default: 0] += 1 }   // two at its last joint, then the one before…
+                            return m.map { ($0.key, $0.value) }
+                        }
+                        // measured again with the tatweels (a ligature broken can change a word's width): never over the line
+                        while true {
+                            var nw = lw
+                            for (k, c) in cnt where c > 0 { tats[k] = place(k, c); let w2 = wd(with(texts[k], tats[k])); nw += w2 - pieces[k] }
+                            if nw - CGFloat(gaps) * spw * 0.3 <= avail || cnt.values.reduce(0, +) == 0 {
+                                for (k, c) in cnt where c > 0 { let w2 = wd(with(texts[k], tats[k])); lw += w2 - pieces[k]; pieces[k] = w2 }
+                                for (k, c) in cnt where c == 0 { tats[k] = [] }
+                                break
+                            }
+                            // one tatweel less, from the word with the most
+                            if let k = cnt.max(by: { $0.value < $1.value })?.key { cnt[k]! -= 1 }
+                        }
+                        slack = avail - lw
+                    }
+                    if gaps > 0 { let e = slack / CGFloat(gaps); for k in i ..< j { extra[k] = e } }
+                } else if lw > avail && gaps > 0 {
+                    // the last line with its number kept by tighter spaces: tighter, not over the edge
+                    let e = (avail - lw) / CGFloat(gaps); for k in i ..< j { extra[k] = e }
+                }
                 var off: CGFloat = 0
                 for k in i ... j { dxs[k] = off; off += pieces[k] + spw + extra[k] }
                 i = j + 1
@@ -689,7 +754,7 @@ struct ReadText: UIViewRepresentable {
             defer { pc += 1 }
             guard width > 40, pc < pieces.count else { return NSAttributedString(string: " ", attributes: a) }
             if ends[pc] { return NSAttributedString(string: "\n", attributes: a) }
-            var b = a; if extra[pc] > 0.01 { b[.kern] = extra[pc] }
+            var b = a; if abs(extra[pc]) > 0.01 { b[.kern] = extra[pc] }
             return NSAttributedString(string: " ", attributes: b)
         }
         var offs: [Int] = []
@@ -716,6 +781,10 @@ struct ReadText: UIViewRepresentable {
                     for x in 0..<n { if let k2 = r[safe: o + x] ?? nil { ws.addAttribute(.foregroundColor, value: Tajweed.uiColor(k2, dark: pal.dark), range: NSRange(location: x, length: 1)) } }
                 }
                 o += (w as NSString).length + 1
+                // the kashida: tatweels inside the word, in its letter's colour and with the word's own marks (key, band)
+                if pc < tats.count { for (p, n) in tats[pc].sorted(by: { $0.0 > $1.0 }) where p > 0 && p <= ws.length {
+                    ws.insert(NSAttributedString(string: String(repeating: "\u{0640}", count: n), attributes: ws.attributes(at: p - 1, effectiveRange: nil)), at: p)
+                } }
                 put(ws)
                 var sp: [NSAttributedString.Key: Any] = [.font: font, .paragraphStyle: ps]
                 if on && !h { sp[ReadText.band] = gold.withAlphaComponent(0.14) }   // the space before the ayah's number too: the number inside the band

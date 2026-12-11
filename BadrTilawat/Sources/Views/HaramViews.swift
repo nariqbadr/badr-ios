@@ -191,6 +191,7 @@ struct HaramLiveView: View {
                 }
             }.padding(16)
         }
+        .task(id: mosque) { await Haram.watchLed(mosque) }
         .onAppear { if !start.isEmpty { mosque = start; Haram.choose(start) }; if !Radio.isCurrent { AudioPlayer.shared.pause() } else if AudioPlayer.shared.playing { sound = false }; AyahPlayer.shared.stop() }
         .onReceive(NotificationCenter.default.publisher(for: .radioOn)) { _ in if sound { sound = false; ctl.js("cmd('mute')") } }
     }

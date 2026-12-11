@@ -101,18 +101,36 @@ jobs:
           # [rd] (11 Dec): «اقرأ واستمع» following a recitation — the ayah's band and the word's on the letters, with and without
           # the tajweed colours, silver and light; three moments each; then stop
           if [ "$RD" = true ]; then
-            RDL() { SIMCTL_CHILD_BZ_LANG=${RDLANG:-ar} SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_NOWN=1 SIMCTL_CHILD_BZ_SET="theme=$3,tajweed=$4" SIMCTL_CHILD_BZ_ROUTE=readplay SIMCTL_CHILD_BZ_RSIZE=${5:-1} SIMCTL_CHILD_BZ_TRACK=$1 SIMCTL_CHILD_BZ_AT=$2 T 60 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "rd $1 launch hung" >> shots/runs.txt; }
+            RDL() { SIMCTL_CHILD_BZ_LANG=${RDLANG:-ar} SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_NOWN=1 SIMCTL_CHILD_BZ_SET="theme=$3,tajweed=$4" SIMCTL_CHILD_BZ_ROUTE=readplay SIMCTL_CHILD_BZ_HIFZ=${RDH:-} SIMCTL_CHILD_BZ_RSIZE=${5:-1} SIMCTL_CHILD_BZ_TRACK=$1 SIMCTL_CHILD_BZ_AT=$2 T 60 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "rd $1 launch hung" >> shots/runs.txt; }
             RDS() { T 20 xcrun simctl io "$UDID" screenshot /tmp/r.png >/dev/null 2>&1 && sips -Z 1300 -s format jpeg -s formatOptions 82 /tmp/r.png --out "shots/RD-$1.jpg" >/dev/null 2>&1 || echo "rd $1 no shot" >> shots/runs.txt; }
-            # the band on the letters: Al-Najm (Sheikh Khalid) and Al-Hashr (Sheikh Badr), silver and light, with and without tajweed
+            # 11 Dec: everywhere — parts from the site's readable index (ayah 1 with the basmala, long ayahs, short ayahs: the middle
+            # and the end), al-Fatiha, al-Hashr's start/middle/end, sizes 0.7–1.5, tajweed on/off, three themes, ar/en/ur,
+            # memorizing with the words hidden, the word's mark at a few moments; then the next surah of the recording
             RDL track-mxiv0lxgg6gr 60 silver false; sleep 25   # a first launch (the first hung)
-            RDL track-mxiv0lxgg6gr 60 silver false; sleep 20
-            RDL track-mx93da4hxj9j 362 silver false; sleep 9; RDS najm-silver-1; sleep 6; RDS najm-silver-2
-            RDL track-mx93da4hxj9j 362 silver true; sleep 9; RDS najm-silver-tj
-            RDL track-mxiv0lxgg6gr 60 default true; sleep 9; RDS hashr-light-tj-1; sleep 6; RDS hashr-light-tj-2
-            RDL track-mxiv0lxgg6gr 240 silver false 0.7; sleep 12; RDS tagh-small
-            RDL track-mxiv0lxgg6gr 240 silver false 1.5; sleep 12; RDS tagh-large
+            T 120 python3 .github/rd_pick.py > /tmp/rd.txt 2> shots/rd-pick-err.txt; cp /tmp/rd.txt shots/rd-pick.txt
+            exec 3< /tmp/rd.txt
+            while read -u 3 nm tid at; do
+              [ -z "$tid" ] && continue
+              RDL $tid $at silver false </dev/null; sleep 11; RDS $nm-a </dev/null; sleep 4; RDS $nm-b </dev/null
+              RDL $tid $at default true 1.3 </dev/null; sleep 11; RDS $nm-tj13 </dev/null
+            done
+            exec 3<&-
+            RDL track-mxiv0lxgg6gr 8 silver false; sleep 10; RDS fatiha
+            RDL track-mxiv0lxgg6gr 41 silver false; sleep 9; RDS hashr-start
+            RDL track-mxiv0lxgg6gr 100 silver false; sleep 9; RDS hashr-mid-1; sleep 3; RDS hashr-mid-2; sleep 3; RDS hashr-mid-3
+            RDL track-mxiv0lxgg6gr 100 silver true; sleep 9; RDS hashr-mid-tj
+            RDL track-mxiv0lxgg6gr 186 light false; sleep 9; RDS hashr-end-light
+            RDL track-mxiv0lxgg6gr 100 silver false 0.7; sleep 10; RDS hashr-07
+            RDL track-mxiv0lxgg6gr 100 default true 0.7; sleep 10; RDS hashr-07-tj
+            RDL track-mxiv0lxgg6gr 100 silver false 1.3; sleep 10; RDS hashr-13
+            RDL track-mxiv0lxgg6gr 100 silver false 1.5; sleep 10; RDS hashr-15
+            RDL track-mxiv0lxgg6gr 100 light true 1.5; sleep 10; RDS hashr-15-tj
+            RDL track-mx93da4hxj9j 362 silver false; sleep 9; RDS najm-1; sleep 4; RDS najm-2
+            RDL track-mx93da4hxj9j 362 default true 1.5; sleep 9; RDS najm-15-tj
             RDLANG=en; RDL track-mxiv0lxgg6gr 250 silver false; sleep 10; RDS tagh-en; RDLANG=ar
-            RDL track-mxiv0lxgg6gr 240 silver false; sleep 9; RDS tagh-silver-1; sleep 7; RDS tagh-silver-2; sleep 7; RDS tagh-silver-3
+            RDLANG=ur; RDL track-mxiv0lxgg6gr 250 light true 1.3; sleep 10; RDS tagh-ur; RDLANG=ar
+            RDL track-mxiv0lxgg6gr 240 silver false 1.5; sleep 10; RDS tagh-15
+            RDH=until; RDL track-mxiv0lxgg6gr 60 silver false; sleep 14; RDS hifz-1; sleep 5; RDS hifz-2; RDH=
             # the next surah of the same recording: Al-Hashr's last ayah (to 192 s), then At-Taghabun 14 (from 232 s)
             RDL track-mxiv0lxgg6gr 180 silver false; sleep 9; RDS next-1-hashr; sleep 12; RDS next-2-after; sleep 14; RDS next-3; sleep 14; RDS next-4-taghabun
             exit 0

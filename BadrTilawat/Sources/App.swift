@@ -113,6 +113,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     // the adhan while the app is open: the full-screen adhan plays the whole adhan instead of the 30 s sound
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         await MainActor.run { NoticeFeed.log(notification.request.content, at: notification.date, id: notification.request.identifier) }
+        // «يتقدم الآن»: the live card shows the imam who leads at once (his name and photo), not the timetable's
+        if let o = notification.request.content.userInfo["open"] as? String, o.hasPrefix("live/") { Task { await Haram.refreshLed(force: true) } }
         // the test from the settings: shown as it arrives, with the adhan's own sound (the settings sheet stays open)
         // 2.10.203: the iqama's and the reminders' sounds while the app is open are the system's own again (2.10.200 played
         // them in the app, and then nothing stopped them — not swiping the banner away, the volume keys or locking the phone)
