@@ -513,7 +513,7 @@ struct ReadText: UIViewRepresentable {
                     guard let col = val as? UIColor else { return }
                     let g = glyphRange(forCharacterRange: r, actualCharacterRange: nil)
                     enumerateEnclosingRects(forGlyphRange: g, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: tc) { rect, _ in
-                        let h = rect.height, rr = rect.offsetBy(dx: origin.x, dy: origin.y).insetBy(dx: -h * 0.09, dy: h * 0.16)
+                        let h = rect.height, rr = rect.offsetBy(dx: origin.x, dy: origin.y + h * 0.03).insetBy(dx: -h * 0.09, dy: h * 0.035)   // the whole line's letters under it, their marks below too
                         ctx.saveGState(); col.setFill(); UIBezierPath(roundedRect: rr, cornerRadius: rr.height * 0.42).fill(); ctx.restoreGState()
                     }
                 }
