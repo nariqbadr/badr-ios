@@ -1,0 +1,32 @@
+name: clip-fetch
+on: { push: { branches: [clip-fetch] } }
+permissions: { contents: write, actions: read }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: video-mk-2026-12-11-fajr, path: v, run-id: 48696623476, github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v4
+        with: { name: rec-mk-2026-12-11-fajr, path: r, run-id: 48696623476, github-token: '${{ github.token }}' }
+      - name: clip
+        run: |
+          sudo apt-get -qq update >/dev/null && sudo apt-get -qq install -y ffmpeg >/dev/null
+          mkdir -p o; find v r -maxdepth 3 -type f | head -50 > o/files.txt; ls -la v r >> o/files.txt
+          cp $(find r -name 'report.json' | head -1) o/ 2>/dev/null || true
+          f=$(find v -name '*.mp4' | head -1); ffprobe -v error -show_entries format=duration:stream=width,height -of compact "$f" >> o/files.txt
+          python3 - "$f" <<'P'
+          import json,subprocess,sys,glob
+          f=sys.argv[1]; st=[]
+          try:
+              rp=json.load(open('o/report.json')); rk=rp.get('rakahs') or []
+              json.dump({k:rp[k] for k in rp if k in ('rakahs','fatiha_at','imam','expected')},open('o/summary.json','w'),ensure_ascii=False,indent=1)
+          except Exception as e: print(e)
+          d=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',f]).decode())
+          for i,s in enumerate([0.12,0.3,0.5,0.7]):
+              subprocess.run(['ffmpeg','-v','error','-y','-ss',str(d*s),'-i',f,'-t','25','-vf','scale=960:-2','-c:v','libx264','-crf','23','-preset','veryfast','-c:a','aac','-b:a','128k',f'o/clip{i}.mp4'])
+          P
+      - name: publish
+        run: |
+          cd o && git init -q && git checkout -q -b clip-out && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm clips
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" clip-out
