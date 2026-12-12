@@ -16,11 +16,12 @@ X="--ez shot true --es theme silver --es tj 1 --ez makkah true --es uname 'عب�
 op() { adb shell am force-stop $P; timeout 40 adb shell "am start -W -n $P/.MainActivity $X --es lang $2 --es open '$1'" > /dev/null; }
 T=track-mx93da4hxj9j
 op home ar; sleep 30
-# «فقه نفسك»: the page, then scrolled slowly
+# «فقه نفسك»: the page, then its series opened and scrolled slowly
 op fiqhtab ar; sleep 10
-(sleep 3; adb shell input swipe 540 1900 540 900 2500; sleep 1.5; adb shell input swipe 540 1900 540 1000 2500) &
-adb shell screenrecord --time-limit 10 --bit-rate 16000000 /sdcard/f.mp4; sleep 2; adb pull /sdcard/f.mp4 shots/fiqh.mp4; adb shell rm /sdcard/f.mp4
+(sleep 2.5; adb shell input tap 540 570; sleep 3.5; adb shell input swipe 540 1900 540 1100 2200) &
+adb shell screenrecord --time-limit 11 --bit-rate 16000000 /sdcard/f.mp4; sleep 2; adb pull /sdcard/f.mp4 shots/fiqh.mp4; adb shell rm /sdcard/f.mp4
 adb exec-out screencap -p > shots/fiqh-end.png
-# the full player in Arabic and in English (repeat and shuffle mirrored)
-for l in ar en; do op "readplay/$T/380" $l; sleep 10; timeout 40 adb shell "am start -W -n $P/.MainActivity $X --es lang $l --es open player" > /dev/null; sleep 5; adb exec-out screencap -p > shots/player-$l.png; done
+# the full player in English, twice (the last run showed «isn't responding» once)
+for n in 1 2; do op "readplay/$T/380" en; sleep 12; timeout 40 adb shell "am start -W -n $P/.MainActivity $X --es lang en --es open player" > /dev/null; sleep 8; adb exec-out screencap -p > shots/player-en-$n.png; done
+adb logcat -d -s ActivityManager:E | grep -i "anr" | tail -5 > shots/anr.txt
 timeout 20 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
