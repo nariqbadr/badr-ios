@@ -1,7 +1,7 @@
 name: android-check
 on:
   push:
-    branches: [android-check, android-check2]
+    branches: [android-check, android-check2, android-check3]
 permissions:
   contents: write
 jobs:
@@ -22,11 +22,11 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: timeout 9000 bash run$( [ "$GITHUB_REF_NAME" = android-check2 ] && echo B || echo A ).sh || true
+          script: timeout 9000 bash run$( [ "$GITHUB_REF_NAME" = android-check2 ] && echo B || { [ "$GITHUB_REF_NAME" = android-check3 ] && echo C || echo A; } ).sh || true
       - name: Publish (branch android-shots)
         if: always()
         run: |
           rm -rf /tmp/o && mkdir -p /tmp/o && cp -R shots/. /tmp/o/ 2>/dev/null || true
           cd /tmp/o && git init -q && git checkout -q -b out && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "shots ${GITHUB_RUN_NUMBER}" || true
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" out:$( [ "$GITHUB_REF_NAME" = android-check2 ] && echo android-shots2 || echo android-shots )
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" out:$( [ "$GITHUB_REF_NAME" = android-check2 ] && echo android-shots2 || { [ "$GITHUB_REF_NAME" = android-check3 ] && echo android-shots3 || echo android-shots; } )
