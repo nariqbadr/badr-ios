@@ -4,9 +4,25 @@ permissions: { contents: read }
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - env: { K: "${{ secrets.BZ_REC_KEY }}" }
-        run: |
-          K=$(printf %s "$K" | tr -d '\r\n')
-          curl -s -X POST -H "X-BZ-Key: $K" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz_rec&do=pushlog" | python3 -c "import json,sys; d=json.load(sys.stdin); print('OK', d.get('ok'), d.get('error')); [print('LOG', json.dumps(x, ensure_ascii=False)) for x in d.get('log',[])[:30]]"
+      - run: |
+          curl -s -A "Mozilla/5.0" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data" -o d.json
+          python3 - <<'P'
+          import json, subprocess
+          d=json.load(open('d.json')); d=d.get('data',d)
+          lv=d['site'].get('live',{}); im=lv.get('imams',{})
+          used=set()
+          for k in ('mk','md'):
+              w=im.get(k,{})
+              for p,s in (w.get('slots') or {}).items(): used.add(s.get('imam')); used.add(s.get('backup'))
+              for p,s in ((w.get('next') or {}).get('slots') or {}).items(): used.add(s.get('imam')); used.add(s.get('backup'))
+          for o in im.get('overrides',[]): used.add(o.get('imam'))
+          for p in im.get('people',[]):
+              ph=p.get('photo','')
+              u=ph if ph.startswith('http') else ('https://bawazirquran.com/'+ph.lstrip('/') if ph else '')
+              wh=''
+              if u:
+                  subprocess.run(['curl','-s','-o','i.img',u]); r=subprocess.run(['python3','-c','from PIL import Image;im=Image.open("i.img");print(im.size)'],capture_output=True,text=True); wh=r.stdout.strip() or r.stderr.strip()[-40:]
+              print('P', p.get('id'), '|', p.get('mosque'), '|', p.get('name'), '|', p.get('title',''), '|', 'used' if p.get('id') in used else '-', '|', ph[-60:], '|', wh)
+          P
