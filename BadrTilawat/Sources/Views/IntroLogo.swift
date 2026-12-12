@@ -144,6 +144,9 @@ struct IntroView: View {
     @State private var t0 = Date()
     @State private var out = false
     @State private var finished = false
+    /// 12 Dec: the background's star pattern fades in by the render server (it was drawn again on every frame of the
+    /// drawing: the opening ran at 30 frames a second with stops)
+    @State private var starOn = false
     /// screenshot runs (CI): the opening held at this second, to compare its frames with the site's and Android's
     static let frozen: Double? = ProcessInfo.processInfo.environment["BZ_INTRO_T"].flatMap(Double.init)
 
@@ -166,6 +169,13 @@ struct IntroView: View {
         let title = (site?.title).flatMap { $0.isEmpty ? nil : $0 } ?? tr("بدر التلاوات")
         let tagline = (site?.tagline).flatMap { $0.isEmpty ? nil : $0 } ?? "Badr Al Tilawat"
         let sub = site?.subtitle ?? ""
+        ZStack {
+        // what does not change through the opening stays out of the frame-by-frame drawing (12 Dec)
+        EllipticalGradient(colors: [hexC(0x13241F), hexC(0x070D0C)], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.99).ignoresSafeArea()   // CSS: ellipse, #13241f → #070d0c at 70%
+        StarPattern(tile: 110, alpha: 1, fade: true).drawingGroup()
+            .opacity(IntroView.frozen.map { IntroView.ease(min(1, max(0, ($0 - 0.3) / 2.4))) * 0.2 } ?? (starOn ? 0.2 : 0))
+            .animation(IntroView.frozen == nil ? .timingCurve(0.25, 0.1, 0.25, 1, duration: 2.4).delay(0.3) : nil, value: starOn)
+            .ignoresSafeArea().allowsHitTesting(false)
         TimelineView(.animation(paused: finished && out)) { tl in
             let t = IntroView.frozen ?? min(4, tl.date.timeIntervalSince(t0))
             // a CSS animation: [delay, duration], eased progress 0…1 («forwards»)
@@ -173,10 +183,8 @@ struct IntroView: View {
             GeometryReader { g in
                 let side = min(340, g.size.width * 0.72)
                 ZStack {
-                    EllipticalGradient(colors: [hexC(0x13241F), hexC(0x070D0C)], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.99).ignoresSafeArea()   // CSS: ellipse, #13241f → #070d0c at 70%
-                    StarPattern(tile: 110, alpha: 1, fade: true).opacity(k(0.3, 2.4, IntroView.ease) * 0.2).ignoresSafeArea()
                     VStack(spacing: 6) {
-                        mark(k: k).frame(width: side, height: side)
+                        mark(k: k).frame(width: side, height: side).drawingGroup()   // its strokes and glow drawn by the GPU
                         let w = k(1.9, 1.2, IntroView.write)
                         Text(title).font(F.amiri(26)).foregroundStyle(hexC(0xECE4D2)).multilineTextAlignment(.center)
                             .mask(GeometryReader { m in Rectangle().frame(width: m.size.width * w).frame(maxWidth: .infinity, alignment: .trailing) }.environment(\.layoutDirection, .leftToRight))
@@ -200,9 +208,10 @@ struct IntroView: View {
                 }.frame(width: g.size.width, height: g.size.height)
             }
         }
+        }
         .opacity(out ? 0 : 1)
         .environment(\.colorScheme, .dark)
-        .onAppear { t0 = Date(); if IntroView.frozen == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 3.9) { finish() } } }
+        .onAppear { t0 = Date(); starOn = true; if IntroView.frozen == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 3.9) { finish() } } }
         .onChange(of: stop) { if $0 { finish() } }
     }
 
