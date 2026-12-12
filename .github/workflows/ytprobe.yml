@@ -4,22 +4,18 @@ permissions: { contents: write }
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-        with: { ref: ytprobe }
       - run: |
-          pip install -q "rembg[cpu,cli]" pillow
-          mkdir -p /tmp/o
-          python3 - <<'P'
-          import os, time
-          from rembg import new_session, remove
-          from PIL import Image
-          for m in ['birefnet-portrait']:
-              s=new_session(m); os.makedirs('/tmp/o/'+m,exist_ok=True)
-              for f in sorted(os.listdir('imp/best')):
-                  t=time.time(); im=Image.open('imp/best/'+f).convert('RGB')
-                  if max(im.size)>1600: im.thumbnail((1600,1600))
-                  remove(im,session=s,only_mask=True).save(f'/tmp/o/{m}/'+f.replace('.jpg','.png')); print(m,f,round(time.time()-t,1))
+          mkdir p && cd p
+          curl -s -m 60 -A "Mozilla/5.0" -D h1.txt "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data" -o d.json
+          curl -s -m 60 -A "Mozilla/5.0" -D h2.txt "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data&nc=$(date +%s)" -o d2.json
+          python3 - > list.txt <<'P'
+          import json
+          for f in ('d.json','d2.json'):
+              d=json.load(open(f)); d=d.get('data',d); s=d.get('site',{})
+              print('==',f, s.get('version',''), json.dumps(s.get('live',{}).get('imams',{}).get('updated','')) )
+              for p in s['live']['imams']['people']: print(p['id'], p.get('name','')[:30], p.get('photo',''))
           P
-          cd /tmp/o && git init -q && git checkout -q -b imams-cut4 && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm cut && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-cut4
+          cat list.txt
+          rm d.json d2.json; git init -q && git checkout -q -b imams-now2 && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm now && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-now2
