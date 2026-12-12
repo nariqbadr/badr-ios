@@ -10,7 +10,7 @@ adb shell svc wifi enable; adb shell svc data enable
 for i in $(seq 1 60); do adb shell "echo | toybox nc -w 4 bawazirquran.com 443" >/dev/null 2>&1 && { echo "net ok $i" > shots/net.txt; break; }; if [ $i = 15 ] || [ $i = 35 ]; then adb shell svc wifi disable; adb shell svc data disable; sleep 4; adb shell svc wifi enable; adb shell svc data enable; fi; sleep 8; done
 [ -f shots/net.txt ] || { echo "NO NETWORK" > shots/net-fail.txt; exit 0; }
 adb shell getprop net.dns1 > shots/dns.txt; adb shell dumpsys connectivity | grep -m3 -i "NetworkAgentInfo" >> shots/dns.txt
-# the screen is the AVD profile (pixel_4: 1080x2280 at 440 dpi); wm size made the emulator stop
+# the screen is the AVD profile (pixel_5: 1080x2340 at 440 dpi); wm size made the emulator stop
 adb shell wm size > shots/size.txt
 adb install -r app.apk > shots/install.txt 2>&1
 adb shell settings put global sysui_demo_allowed 1
