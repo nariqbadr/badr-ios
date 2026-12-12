@@ -962,7 +962,7 @@ struct LiveEmbed: UIViewRepresentable {
         ctl.web = w
         if id.hasPrefix("hls:") {
             let k = String(id.dropFirst(4)), play = play
-            Task { @MainActor in let u = await Haram.Official.url(k); w.loadHTMLString(hlsPage(u, autoplay: play, muted: true, controls: false, handler: true), baseURL: URL(string: Repo.site)) }
+            Task { @MainActor in let u = await Haram.Official.url(k); w.loadHTMLString(hlsPage(u, autoplay: play, muted: true, controls: false, handler: true, mosque: k), baseURL: URL(string: Repo.site)) }
             return w
         }
         let html = """
@@ -986,8 +986,12 @@ private final class WeakYT: NSObject, WKScriptMessageHandler {
 }
 
 /// (9 Dec) an official stream (HLS) in the same page shape as the YouTube one: the same commands, the same states
-func hlsPage(_ src: String, autoplay: Bool, muted: Bool, controls: Bool, handler: Bool) -> String {
+/// 12 Dec: with what the phone shows while it plays (the lock screen, Control Centre): «الحرم المكي/المدني» · «بدر التلاوات»
+/// and the app's logo — the stream's host («kwikmotion.com») and the last recitation's picture showed before
+func hlsPage(_ src: String, autoplay: Bool, muted: Bool, controls: Bool, handler: Bool, mosque: String = "mk") -> String {
     let esc = src.replacingOccurrences(of: "\"", with: "%22")
+    let title = mosque == "md" ? "الحرم المدني" : "الحرم المكي"
+    let art = Repo.site + "wp-content/themes/bawazir-library-premium-v2/assets/img/icon-512.png"
     return """
     <html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#000;height:100%;overflow:hidden}video{width:100%;height:100%;object-fit:contain;background:#000}</style></head>
     <body><video id="v" playsinline webkit-playsinline \(autoplay ? "autoplay" : "") \(muted ? "muted" : "") \(controls ? "controls" : "") src="\(esc)"></video>
@@ -995,7 +999,9 @@ func hlsPage(_ src: String, autoplay: Bool, muted: Bool, controls: Bool, handler
     function cmd(f,a){if(f=='playVideo')v.play();else if(f=='pauseVideo')v.pause();else if(f=='mute')v.muted=true;else if(f=='unMute')v.muted=false;else if(f=='setVolume'&&a)v.volume=Math.max(0,Math.min(1,a[0]/100))}
     function st(s){\(handler ? "try{window.webkit.messageHandlers.yt.postMessage(s)}catch(x){}" : "")}
     v.addEventListener('playing',function(){st(1)});v.addEventListener('pause',function(){st(2)});v.addEventListener('waiting',function(){st(3)});
-    v.addEventListener('error',function(){setTimeout(function(){v.load();v.play()},4000)});</script></body></html>
+    v.addEventListener('error',function(){setTimeout(function(){v.load();v.play()},4000)});
+    function meta(){try{if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:'\(title)',artist:'بدر التلاوات',album:'البث المباشر',artwork:[{src:'\(art)',sizes:'512x512',type:'image/png'}]});}}catch(x){}}
+    meta();v.addEventListener('playing',meta);v.addEventListener('volumechange',meta);document.title='\(title) - بدر التلاوات';</script></body></html>
     """
 }
 

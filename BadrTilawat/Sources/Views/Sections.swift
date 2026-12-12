@@ -66,7 +66,7 @@ struct LiveEmbedFull: UIViewRepresentable {
         ctl.web = w
         if id.hasPrefix("hls:") {
             let k = String(id.dropFirst(4)), muted = ctl.sound == false
-            Task { @MainActor in let u = await Haram.Official.url(k); w.loadHTMLString(hlsPage(u, autoplay: true, muted: muted, controls: true, handler: false), baseURL: URL(string: Repo.site)) }
+            Task { @MainActor in let u = await Haram.Official.url(k); w.loadHTMLString(hlsPage(u, autoplay: true, muted: muted, controls: true, handler: false, mosque: k), baseURL: URL(string: Repo.site)) }
             return w
         }
         let html = """
