@@ -8,18 +8,29 @@ jobs:
     steps:
       - run: |
           mkdir p && cd p
-          curl -s -m 60 -A "Mozilla/5.0" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data" -o d.json
           python3 - <<'P'
-          import json, urllib.request, urllib.parse
-          d=json.load(open('d.json')); d=d.get('data',d)
-          keys={'dosari':'الدوسري','maher':'المعيقلي','sudais':'السديس','juhany':'الجهني','shamsan':'الشمسان','alsheikh':'آل الشيخ','thubaiti':'الثبيتي','humaid':'حميد','ghazzawi':'غزاوي','khayyat':'خياط','turki':'التركي','baleela':'بليلة','budair':'البدير','qasim':'القاسم','buayjan':'البعيجان','hudhaifi':'الحذيفي','muhanna':'المهنا'}
-          for r in d.get('reciters',[]):
-              n=r.get('name',''); img=r.get('image','')
-              for k,v in keys.items():
-                  if v in n and img:
-                      u=img if img.startswith('http') else 'https://bawazirquran.com/'+img.lstrip('/')
-                      fn=f"r-{k}-{r.get('id','')[:12]}.img"
-                      try: urllib.request.urlretrieve(urllib.parse.quote(u,safe=':/?=&%'), fn); print('R',k,n,fn)
-                      except Exception as e: print('E',k,n,e)
+          import re, urllib.request, urllib.parse, html
+          H={'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36','Accept-Language':'ar'}
+          pages={'alsheikh':['https://saudipedia.com/article/16152/','https://www.al-madina.com/article/1012178/'],
+                 'shamsan':['https://sabq.org/article/XujwsWn','https://sabq.org/saudia/9n73f2bjk3','https://aawsat.com/node/5067562']}
+          n=0
+          for k,us in pages.items():
+              for u in us:
+                  try:
+                      t=urllib.request.urlopen(urllib.request.Request(u,headers=H),timeout=40).read().decode('utf8','ignore')
+                  except Exception as e: print('E',k,u,e); continue
+                  imgs=re.findall(r'<meta[^>]+property=.og:image.[^>]+content=.([^"\']+)',t)+re.findall(r'(https?://[^"\'\s>]+\.(?:jpe?g|png|webp)[^"\'\s>]*)',t)
+                  seen=[]
+                  for i in imgs:
+                      i=html.unescape(i)
+                      if i in seen or 'logo' in i.lower() or 'icon' in i.lower(): continue
+                      seen.append(i)
+                  print('P',k,u,len(seen))
+                  for i in seen[:8]:
+                      n+=1
+                      try:
+                          b=urllib.request.urlopen(urllib.request.Request(urllib.parse.quote(i,safe=':/?=&%'),headers=H),timeout=40).read()
+                          if len(b)>15000: open(f'{k}-{n}.img','wb').write(b); print('D',k,n,len(b),i[:160])
+                      except Exception as e: print('E2',k,i[:120],e)
           P
-          rm d.json; git init -q && git checkout -q -b imams-rec && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm rec && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-rec
+          git init -q && git checkout -q -b imams-more && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm more --allow-empty && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-more
