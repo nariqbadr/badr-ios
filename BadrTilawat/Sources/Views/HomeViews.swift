@@ -773,10 +773,13 @@ struct LiveStage: View {
         .clipShape(RoundedRectangle(cornerRadius: 24))
         .padding(4)
         // the frame takes the stream's own colours
-        .background { RemoteImage(raw: src.poster).blur(radius: 26).saturation(1.7).overlay(Color.black.opacity(0.18)).id(mosque).transition(.opacity) }
+        // 12 Dec: the blurred poster made once as a picture (the same blur, colour and dimming), not blurred again on every
+        // frame — a tab's fade redrew it each frame and the switch to the home stuttered
+        .background { BlurredPoster(raw: src.poster).id(mosque).transition(.opacity) }
         .clipShape(RoundedRectangle(cornerRadius: 28))
         .overlay(RoundedRectangle(cornerRadius: 28).strokeBorder(Color.white.opacity(0.12)))
-        .shadow(color: .black.opacity(0.5), radius: 16, y: 10)
+        // the same shadow, drawn from the card's rounded shape (worked out from the whole card — the stream too — on every frame before)
+        .background(CardShadow(radius: 28))
         .background(GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { width = $0 } })
         .padding(.horizontal, 16).padding(.vertical, 8)
         .onChange(of: mosque) { _ in poster = true; DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { poster = false } }
@@ -1029,4 +1032,50 @@ struct AyahBar: View {
     let on: Bool
     @Environment(\.pal) private var c
     var body: some View { ProgressView(value: on ? p.value : 0).tint(c.gold) }
+}
+
+
+/// The live card's frame: the poster blurred, more saturated and a little dimmed — drawn once with the very same SwiftUI
+/// blur as before (ImageRenderer), kept for its size, and shown as a still picture. Until it is ready the live blur shows.
+struct BlurredPoster: View {
+    let raw: String?
+    @State private var out: UIImage?
+    @Environment(\.displayScale) private var scale
+    @MainActor private static var cache: [String: UIImage] = [:]
+    private static func look<V: View>(_ v: V) -> some View { v.blur(radius: 26).saturation(1.7).overlay(Color.black.opacity(0.18)) }
+    var body: some View {
+        GeometryReader { g in
+            ZStack {
+                if let out { Image(uiImage: out).resizable().frame(width: g.size.width, height: g.size.height) }
+                else { Self.look(RemoteImage(raw: raw)) }
+            }
+            .task(id: "\(raw ?? "")|\(Int(g.size.width))x\(Int(g.size.height))") { await make(g.size) }
+        }
+    }
+    @MainActor private func make(_ s: CGSize) async {
+        guard s.width > 1, s.height > 1, let u = Repo.media(raw) else { out = nil; return }
+        let k = "\(u.absoluteString)|\(Int(s.width))x\(Int(s.height))"
+        if let c = Self.cache[k] { out = c; return }
+        var img = ImageCache.shared.cached(u)
+        if img == nil { img = await ImageCache.shared.load(u) }
+        guard let img, !Task.isCancelled else { return }
+        let r = ImageRenderer(content: Self.look(Color.clear.overlay { Image(uiImage: img).resizable().aspectRatio(contentMode: .fill) }.clipped())
+            .frame(width: s.width, height: s.height))
+        r.scale = scale; r.isOpaque = false
+        if let ui = r.uiImage { Self.cache[k] = ui; out = ui }
+    }
+}
+
+/// A card's drop shadow (black 50 %, radius 16, 10 down), from its rounded shape only: nothing is drawn inside the card.
+struct CardShadow: View {
+    let radius: CGFloat
+    var body: some View {
+        GeometryReader { g in
+            RoundedRectangle(cornerRadius: radius).fill(Color.black).shadow(color: .black.opacity(0.5), radius: 16, y: 10)
+                .mask(Path { p in
+                    p.addRect(CGRect(x: -80, y: -80, width: g.size.width + 160, height: g.size.height + 160))
+                    p.addRoundedRect(in: CGRect(origin: .zero, size: g.size), cornerSize: CGSize(width: radius, height: radius), style: .continuous)
+                }.fill(style: FillStyle(eoFill: true)))
+        }
+    }
 }

@@ -430,9 +430,13 @@ enum ClipEngine {
                     let ow = p.open.size().width, dw = p.digits.size().width, hm = p.open.size().height, hd = p.digits.size().height
                     let x0 = x - it.w
                     // left to right on screen: ﴾ (opens toward the number), the digits, ﴿
-                    NSAttributedString(string: "\u{FD3E}", attributes: at).draw(at: CGPoint(x: x0, y: y + dy - hm / 2))
-                    NSAttributedString(string: seg.n.ar, attributes: ad).draw(at: CGPoint(x: x0 + ow + fs * 0.06, y: y + dy - hd / 2))
-                    NSAttributedString(string: "\u{FD3F}", attributes: at).draw(at: CGPoint(x: x0 + ow + fs * 0.12 + dw, y: y + dy - hm / 2))
+                    // 13 Dec: on the words' own baseline, as text runs (and as on the site) — centred each in its own font's
+                    // line box, the number stood too high beside the words
+                    let wTop = y + dy - NSAttributedString(string: "\u{0627}", attributes: [.font: f]).size().height / 2, base = wTop + f.ascender
+                    _ = hm; _ = hd
+                    NSAttributedString(string: "\u{FD3E}", attributes: at).draw(at: CGPoint(x: x0, y: base - nf.marks.ascender))
+                    NSAttributedString(string: seg.n.ar, attributes: ad).draw(at: CGPoint(x: x0 + ow + fs * 0.06, y: base - nf.digits.ascender))
+                    NSAttributedString(string: "\u{FD3F}", attributes: at).draw(at: CGPoint(x: x0 + ow + fs * 0.12 + dw, y: base - nf.marks.ascender))
                 } else {
                     let s = NSAttributedString(string: it.tk, attributes: attrs(col, al, f)); let h0 = s.size().height
                     if o.stroke {
