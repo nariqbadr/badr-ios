@@ -4,33 +4,22 @@ permissions: { contents: write }
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 40
     steps:
+      - uses: actions/checkout@v4
+        with: { ref: ytprobe }
       - run: |
-          mkdir p && cd p
+          pip install -q "rembg[cpu,cli]" pillow
+          mkdir -p /tmp/o
           python3 - <<'P'
-          import re, urllib.request, urllib.parse, html
-          H={'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36','Accept-Language':'ar'}
-          pages={'alsheikh':['https://saudipedia.com/article/16152/','https://www.al-madina.com/article/1012178/'],
-                 'shamsan':['https://sabq.org/article/XujwsWn','https://sabq.org/saudia/9n73f2bjk3','https://aawsat.com/node/5067562']}
-          n=0
-          for k,us in pages.items():
-              for u in us:
-                  try:
-                      t=urllib.request.urlopen(urllib.request.Request(u,headers=H),timeout=40).read().decode('utf8','ignore')
-                  except Exception as e: print('E',k,u,e); continue
-                  imgs=re.findall(r'<meta[^>]+property=.og:image.[^>]+content=.([^"\']+)',t)+re.findall(r'(https?://[^"\'\s>]+\.(?:jpe?g|png|webp)[^"\'\s>]*)',t)
-                  seen=[]
-                  for i in imgs:
-                      i=html.unescape(i)
-                      if i in seen or 'logo' in i.lower() or 'icon' in i.lower(): continue
-                      seen.append(i)
-                  print('P',k,u,len(seen))
-                  for i in seen[:8]:
-                      n+=1
-                      try:
-                          b=urllib.request.urlopen(urllib.request.Request(urllib.parse.quote(i,safe=':/?=&%'),headers=H),timeout=40).read()
-                          if len(b)>15000: open(f'{k}-{n}.img','wb').write(b); print('D',k,n,len(b),i[:160])
-                      except Exception as e: print('E2',k,i[:120],e)
+          import os, time
+          from rembg import new_session, remove
+          from PIL import Image
+          for m in ['birefnet-portrait','isnet-general-use']:
+              s=new_session(m); os.makedirs('/tmp/o/'+m,exist_ok=True)
+              for f in sorted(os.listdir('imp/best')):
+                  t=time.time(); im=Image.open('imp/best/'+f).convert('RGB')
+                  if max(im.size)>1600: im.thumbnail((1600,1600))
+                  remove(im,session=s,only_mask=True).save(f'/tmp/o/{m}/'+f.replace('.jpg','.png')); print(m,f,round(time.time()-t,1))
           P
-          git init -q && git checkout -q -b imams-more && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm more --allow-empty && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-more
+          cd /tmp/o && git init -q && git checkout -q -b imams-cut && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm cut && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-cut
