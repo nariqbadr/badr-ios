@@ -27,11 +27,10 @@ P
 
 ex() {  # $1 apk, $2 tag: install, save a 2-second clip, pull the mp4 and its log
   adb uninstall $P >/dev/null 2>&1; adb install $1 >> shots/install.txt 2>&1; adb logcat -c
-  op clipshort; sleep 20; adb exec-out screencap -p > shots/p_$2.png
+  op clipshort; sleep 4; adb exec-out screencap -p > shots/p0_$2.png; sleep 16; adb exec-out screencap -p > shots/p_$2.png
   for i in $(seq 1 60); do sleep 15; adb logcat -d -s BadrClip:* > shots/bc_$2.txt 2>&1; grep -q "export done\|export failed" shots/bc_$2.txt && break; done
   grep -q "export done" shots/bc_$2.txt || { for i in $(seq 1 40); do sleep 15; adb logcat -d -s BadrClip:* > shots/bc_$2.txt 2>&1; grep -q "export done" shots/bc_$2.txt && break; done; }
   adb shell "ls -la /data/data/$P/cache/maker-out/" >> shots/files.txt 2>&1
   f=$(adb shell "ls /data/data/$P/cache/maker-out/ | grep mp4 | tail -1" | tr -d '\r'); [ -n "$f" ] && adb pull "/data/data/$P/cache/maker-out/$f" shots/clip_$2.mp4
 }
-ex old.apk old
 ex app.apk new
