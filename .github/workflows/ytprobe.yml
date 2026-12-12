@@ -9,8 +9,17 @@ jobs:
       - run: |
           mkdir p && cd p
           curl -s -m 60 -A "Mozilla/5.0" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data" -o d.json
-          python3 -c "
-          import json; d=json.load(open('d.json')); d=d.get('data',d)
-          for p in d['site']['live']['imams']['people']: print(p['id'], p.get('photo',''))" > list.txt
-          while read id u; do case "$u" in http*) ;; *) u="https://bawazirquran.com/wp-content/uploads/bawazir-library-v2/media/$u";; esac; curl -s -m 30 -o "$id.img" "$u"; echo "$id $(stat -c %s $id.img 2>/dev/null)"; done < list.txt
-          rm d.json; git init -q && git checkout -q -b imams-now && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm now && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-now
+          python3 - <<'P'
+          import json, urllib.request, urllib.parse
+          d=json.load(open('d.json')); d=d.get('data',d)
+          keys={'dosari':'الدوسري','maher':'المعيقلي','sudais':'السديس','juhany':'الجهني','shamsan':'الشمسان','alsheikh':'آل الشيخ','thubaiti':'الثبيتي','humaid':'حميد','ghazzawi':'غزاوي','khayyat':'خياط','turki':'التركي','baleela':'بليلة','budair':'البدير','qasim':'القاسم','buayjan':'البعيجان','hudhaifi':'الحذيفي','muhanna':'المهنا'}
+          for r in d.get('reciters',[]):
+              n=r.get('name',''); img=r.get('image','')
+              for k,v in keys.items():
+                  if v in n and img:
+                      u=img if img.startswith('http') else 'https://bawazirquran.com/'+img.lstrip('/')
+                      fn=f"r-{k}-{r.get('id','')[:12]}.img"
+                      try: urllib.request.urlretrieve(urllib.parse.quote(u,safe=':/?=&%'), fn); print('R',k,n,fn)
+                      except Exception as e: print('E',k,n,e)
+          P
+          rm d.json; git init -q && git checkout -q -b imams-rec && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm rec && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-rec
