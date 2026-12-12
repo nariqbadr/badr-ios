@@ -8,7 +8,7 @@ jobs:
     steps:
       - run: |
           mkdir p && cd p
-          curl -s -m 60 -A "Mozilla/5.0" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data&nc=$(date +%s)" -o d.json
+          for t in 1 2 3; do curl -s -m 90 -A "Mozilla/5.0" -D h.txt "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data" -o d.json; head -1 h.txt; [ -s d.json ] && break; sleep 10; done; ls -la d.json
           python3 - <<'P'
           import json, re
           t=open('d.json').read(); d=json.loads(t); d=d.get('data',d)
