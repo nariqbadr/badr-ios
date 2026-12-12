@@ -184,7 +184,7 @@ private struct SunArc: View {
 // MARK: - من يؤم الآن
 
 enum HaramNow {
-    static var all: [HaramSlot] { Shared.read("w_haram", [HaramSlot].self) ?? [] }
+    static var all: [HaramSlot] { HaramLive.slots }
     static var mine: String { (Shared.d.string(forKey: "w_liveMosque") ?? "mk") == "md" ? "md" : "mk" }
     /// the mosque's prayers of the day that [at] falls in (Makkah's), in order
     static func day(_ m: String, _ at: Date) -> [HaramSlot] {

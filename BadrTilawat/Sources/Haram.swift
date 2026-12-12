@@ -115,7 +115,7 @@ enum Haram {
         for x in j["now"].array where x["how"].str == "voice" && !x["imam"].str.isEmpty && !x["date"].str.isEmpty {
             m[(x["mosque"].str == "md" ? "md" : "mk") + "|" + x["date"].str + "|" + x["prayer"].str] = x["imam"].str
         }
-        if m != ledNow { ledNow = m }
+        if m != ledNow { ledNow = m; WidgetBridge.haram() }   // the imam widget at once
     }
     /// From the adhan to the prayer's end: who leads asked each minute (the views showing the live card)
     @MainActor static func watchLed(_ k: String) async {

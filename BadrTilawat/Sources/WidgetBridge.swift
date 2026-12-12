@@ -258,6 +258,11 @@ enum WidgetBridge {
             }
         }
         put("w_haram", out)
+        // the imams' names (and their photos, below) for the widget to put in the one the recorder heard leading
+        let ppl = Haram.people()
+        d?.set(Dictionary(ppl.map { ($0.id, [$0.name, $0.nick]) }, uniquingKeysWith: { a, _ in a }), forKey: "w_people")
+        for p in ppl where !p.photo.isEmpty { faces.append((p.id, p.photo)) }
+        d?.set(Dictionary(Haram.ledNow.map { k, v in (k, v) }, uniquingKeysWith: { a, _ in a }), forKey: "w_led")
         d?.set(Haram.chosen, forKey: "w_liveMosque")
         if let data = Repo.shared.data {
             let l = data.recitations.filter { $0.isHaramPrayer && $0.isVideo }.sorted { $0.stamp > $1.stamp }

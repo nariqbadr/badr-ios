@@ -229,22 +229,53 @@ struct HijriWidget: Widget {
 /// What the app shares for it (WidgetBridge.haram): each mosque's prayers of today and tomorrow, Makkah's clock, with
 /// their imams (the photos apart: «w_imam_<id>»)
 struct HaramSlot: Codable { let m: String; let key: String; let name: String; let at: Double; let iq: Double; let end: Double; let imam: String; let nick: String; let id: String; let clock: String }
+/// 12 Dec: the slots as the app shared them, with the imam the recorder heard leading (another than the timetable's) put in:
+/// the widget asks the site itself («imams_led»), so it changes even when the app is not opened.
+enum HaramLive {
+    static func ymd(_ t: Double) -> String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "Asia/Riyadh"); f.dateFormat = "yyyy-MM-dd"; return f.string(from: Date(timeIntervalSince1970: t)) }
+    static var slots: [HaramSlot] {
+        let all = HaramLive.slots
+        let led = (Shared.d.dictionary(forKey: "w_led") as? [String: String]) ?? [:]
+        let people = (Shared.d.dictionary(forKey: "w_people") as? [String: [String]]) ?? [:]
+        if led.isEmpty { return all }
+        return all.map { s in
+            let k = s.m + "|" + ymd(s.at) + "|" + (s.key == "jumuah" ? "dhuhr" : s.key)
+            guard let id = led[k], id != s.id, let pp = people[id], let nm = pp.first, !nm.isEmpty else { return s }
+            return HaramSlot(m: s.m, key: s.key, name: s.name, at: s.at, iq: s.iq, end: s.end, imam: nm, nick: pp.count > 1 ? pp[1] : "", id: id, clock: s.clock)
+        }
+    }
+    static func refresh() async {
+        guard let u = URL(string: "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=imams_led") else { return }
+        var r = URLRequest(url: u); r.timeoutInterval = 10
+        guard let (d, resp) = try? await URLSession.shared.data(for: r), (resp as? HTTPURLResponse)?.statusCode == 200,
+              let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], (j["ok"] as? Bool) == true else { return }
+        var m: [String: String] = [:]
+        for x in (j["now"] as? [[String: Any]]) ?? [] where (x["how"] as? String) == "voice" {
+            guard let im = x["imam"] as? String, !im.isEmpty, let date = x["date"] as? String, !date.isEmpty, let pr = x["prayer"] as? String else { continue }
+            m[((x["mosque"] as? String) == "md" ? "md" : "mk") + "|" + date + "|" + pr] = im
+        }
+        Shared.d.set(m, forKey: "w_led")
+    }
+}
 struct ImamEntry: TimelineEntry { let date: Date; var pal = WPal.current }
 struct ImamProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> ImamEntry { ImamEntry(date: Date()) }
     func snapshot(for c: ColorIntent, in context: Context) async -> ImamEntry { ImamEntry(date: Date(), pal: .of(c.color?.id)) }
     func timeline(for c: ColorIntent, in context: Context) async -> Timeline<ImamEntry> {
+        await HaramLive.refresh()
         let now = Date(), pal = WPal.of(c.color?.id)
-        let all = Shared.read("w_haram", [HaramSlot].self) ?? []
+        let all = HaramLive.slots
         var ds = [now] + all.flatMap { [$0.iq, $0.end] }.map { Date(timeIntervalSince1970: $0) }.filter { $0 > now && $0 < now.addingTimeInterval(30 * 3600) }
         ds = Array(Set(ds)).sorted()
-        return Timeline(entries: ds.map { ImamEntry(date: $0, pal: pal) }, policy: .after(ds.last.map { $0.addingTimeInterval(60) } ?? now.addingTimeInterval(3600)))
+        // asked again a few minutes after the next prayer starts (when the recorder has heard who leads), else in an hour
+        let ask = all.map { Date(timeIntervalSince1970: $0.at + 6 * 60) }.filter { $0 > now }.min() ?? now.addingTimeInterval(3600)
+        return Timeline(entries: ds.filter { $0 <= ask }.map { ImamEntry(date: $0, pal: pal) }, policy: .after(min(ask, ds.last.map { $0.addingTimeInterval(60) } ?? ask)))
     }
 }
 private struct ImamCol: View {
     let m: String; let at: Date; let p: WPal; let small: Bool
     var body: some View {
-        let all = Shared.read("w_haram", [HaramSlot].self) ?? []
+        let all = HaramLive.slots
         let s = all.filter { $0.m == m }.sorted { $0.at < $1.at }.first { $0.end > at.timeIntervalSince1970 }
         let now = s.map { at.timeIntervalSince1970 >= $0.iq } ?? false
         let mosque = m == "md" ? T("المسجد النبوي") : T("المسجد الحرام")

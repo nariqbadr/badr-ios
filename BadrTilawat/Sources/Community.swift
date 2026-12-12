@@ -169,7 +169,32 @@ final class Community: ObservableObject {
      A video from the phone, in pieces (c_upload_chunk) as the site and Android send it: any size the site allows, never all
      of it in memory at once; a piece that fails is tried again (3 times), a lost start sends it all again.
      */
+    /// 12 Dec: made smaller first (720p, as the post shows it): an 18-second video from the camera is tens of MB and took
+    /// minutes to send; made smaller it is a few MB. When it cannot be done (or comes out no smaller) the original is sent.
     func uploadVideo(_ url: URL) async throws -> CMedia {
+        if let small = await shrinkVideo(url) {
+            defer { try? FileManager.default.removeItem(at: small) }
+            return try await uploadVideoRaw(small)
+        }
+        return try await uploadVideoRaw(url)
+    }
+    private func shrinkVideo(_ url: URL) async -> URL? {
+        let asset = AVURLAsset(url: url)
+        let size = ((try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? NSNumber)?.intValue ?? 0
+        guard let t = try? await asset.loadTracks(withMediaType: .video).first, let p = try? await t.load(.naturalSize, .preferredTransform) else { return nil }
+        let (n, tf) = p
+        let r = CGRect(origin: .zero, size: n).applying(tf), short = min(abs(r.width), abs(r.height))
+        let rate = (try? await t.load(.estimatedDataRate)) ?? 0
+        if short <= 720 && rate > 0 && rate <= 3_200_000 { return nil }   // already small
+        guard let ex = AVAssetExportSession(asset: asset, presetName: AVAssetExportPreset1280x720) else { return nil }
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("c-video-\(UUID().uuidString).mp4")
+        ex.outputURL = out; ex.outputFileType = .mp4; ex.shouldOptimizeForNetworkUse = true
+        await ex.export()
+        let os = ((try? FileManager.default.attributesOfItem(atPath: out.path)[.size]) as? NSNumber)?.intValue ?? 0
+        guard ex.status == .completed, os > 0, size <= 0 || os < size else { try? FileManager.default.removeItem(at: out); return nil }
+        return out
+    }
+    private func uploadVideoRaw(_ url: URL) async throws -> CMedia {
         let size = ((try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? NSNumber)?.intValue ?? 0
         if size <= 0 { throw CmError(code: "type_not_allowed", data: nil) }
         if size > videoMaxMb * 1048576 { throw CmError(code: "file_too_large", data: J(["max": videoMaxMb * 1048576])) }
