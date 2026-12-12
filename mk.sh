@@ -17,7 +17,6 @@ op home; sleep 25
 op makervideo; sleep 20; adb exec-out screencap -p > shots/mk-1.png
 adb shell wm size > shots/size.txt
 # the tab «شكل النص», then down through its settings as a person would
-adb exec-out uiautomator dump /dev/tty > shots/ui.xml 2>/dev/null || true
 for n in 2 3 4; do adb shell input swipe 540 2000 540 1300 600; sleep 2; adb exec-out screencap -p > shots/mk-$n.png; done
 adb shell input swipe 540 1300 540 2000 600; sleep 2; adb exec-out screencap -p > shots/mk-5.png
 timeout 20 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
