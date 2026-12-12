@@ -1,0 +1,36 @@
+name: android-api
+on:
+  push:
+    branches: [android-api]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [28, 30, 31, 33, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: timeout 2400 bash runD.sh || true
+      - name: Publish
+        if: always()
+        run: |
+          rm -rf /tmp/o && mkdir -p /tmp/o && cp -R shots/. /tmp/o/ 2>/dev/null || true
+          cd /tmp/o && git init -q && git checkout -q -b out && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "api ${{ matrix.api }}" || true
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" out:android-api-${{ matrix.api }}
