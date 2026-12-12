@@ -1,0 +1,27 @@
+14:23:33 [live] adhan 17:40 · listening from 17:45 · the timetable says sudais
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+14:24:01 [live] voice tools ready — 20 imams
+14:45:01 [live] listening ( aloula )
+14:45:05 [live]  s00000.wav → sudais unknown [('hudhaifi', 0.274), ('barhaji', 0.172)]
+14:45:20 [live]  s00001.wav → sudais unknown [('hudhaifi', 0.18), ('khayyat', 0.113)]
+14:45:32 [live]  s00002.wav → sudais unknown [('hudhaifi', 0.302), ('alihudhaifi', 0.169)]
+14:45:50 [live]  s00003.wav → sudais unknown [('hudhaifi', 0.162), ('khayyat', 0.13)]
+14:46:03 [live]  s00004.wav → sudais unknown [('hudhaifi', 0.257), ('barhaji', 0.152)]
+14:46:21 [live]  s00005.wav → sudais unknown [('hudhaifi', 0.25), ('sudais', 0.125)]
+14:46:30 [live]  s00006.wav → sudais unknown [('hudhaifi', 0.238), ('turki', 0.145)]
+14:46:52 [live]  s00007.wav → sudais unknown [('hudhaifi', 0.308), ('barhaji', 0.135)]
+14:47:04 [live]  s00008.wav → sudais unknown [('alihudhaifi', 0.174), ('hudhaifi', 0.172)]
+14:47:16 [live]  s00009.wav → sudais unknown [('hudhaifi', 0.287), ('turki', 0.144)]
+14:47:35 [live]  s00010.wav → sudais unknown [('hudhaifi', 0.176), ('alihudhaifi', 0.147)]
+14:47:53 [live]  s00011.wav → sudais unknown [('hudhaifi', 0.165), ('turki', 0.124)]
+14:48:05 [live]  s00012.wav → sudais unknown [('turki', 0.19), ('khayyat', 0.159)]
+14:48:20 [live]  s00013.wav → sudais unknown [('turki', 0.249), ('hudhaifi', 0.198)]
+14:48:30 [live]  s00014.wav → sudais unknown [('juhany', 0.212), ('alsheikh', 0.196)]
+14:48:51 [live]  s00015.wav → sudais unknown [('hudhaifi', 0.215), ('juhany', 0.205)]
+14:49:03 [live]  s00016.wav → sudais unknown [('buayjan', 0.192), ('alsheikh', 0.191)]
+14:49:16 [live]  s00017.wav → sudais unknown [('turki', 0.278), ('khayyat', 0.188)]
+14:49:34 [live]  s00018.wav → sudais unknown [('turki', 0.225), ('juhany', 0.185)]
+14:49:46 [live]  s00019.wav → turki voice [('turki', 0.74), ('khayyat', 0.33)]
+14:50:01 [live]  s00020.wav → turki voice [('turki', 0.796), ('khayyat', 0.369)]
+14:50:04 [live] told: turki voice → {"ok": true, "sent": 169}
+14:50:07 [live] done
