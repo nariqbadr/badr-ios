@@ -10,12 +10,13 @@ jobs:
           mkdir p && cd p
           curl -s -m 60 -A "Mozilla/5.0" -D h1.txt "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data" -o d.json
           curl -s -m 60 -A "Mozilla/5.0" -D h2.txt "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data&nc=$(date +%s)" -o d2.json
-          python3 - > list.txt <<'P'
+          head -c 300 d.json; echo; head -5 h1.txt; head -c 300 d2.json; echo
+          python3 - > list.txt <<'P' || true
           import json
           for f in ('d.json','d2.json'):
               d=json.load(open(f)); d=d.get('data',d); s=d.get('site',{})
               print('==',f, s.get('version',''), json.dumps(s.get('live',{}).get('imams',{}).get('updated','')) )
               for p in s['live']['imams']['people']: print(p['id'], p.get('name','')[:30], p.get('photo',''))
           P
-          cat list.txt
+          cat list.txt || true
           rm d.json d2.json; git init -q && git checkout -q -b imams-now2 && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm now && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-now2
