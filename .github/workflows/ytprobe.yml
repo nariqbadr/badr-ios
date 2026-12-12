@@ -4,18 +4,22 @@ permissions: { contents: write }
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 40
     steps:
+      - uses: actions/checkout@v4
+        with: { ref: ytprobe }
       - run: |
-          mkdir p && cd p
-          for t in 1 2 3; do curl -s -m 90 -A "Mozilla/5.0" -D h.txt "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data" -o d.json; head -1 h.txt; [ -s d.json ] && break; sleep 10; done; ls -la d.json
+          pip install -q "rembg[cpu,cli]" pillow
+          mkdir -p /tmp/o
           python3 - <<'P'
-          import json, re
-          t=open('d.json').read(); d=json.loads(t); d=d.get('data',d)
-          print('rev', d.get('rev'))
-          for r in d.get('reciters',[]):
-              if str(r.get('id','')).startswith('imam-'): print('REC', r.get('id'), '|', r.get('name','')[:30], '|', (r.get('image') or '')[-70:])
-          w=sorted(set(re.findall(r'https://badr-media[^"\\]+', t)))
-          print('R2 urls', len(w)); site=[x for x in w if '/site/' in x]; print('site urls', len(site), [x[-60:] for x in site[:5]]); open('r2.txt','w').write('\n'.join(site[:4]+['https://badr-media.nariqbadr.workers.dev/site/nothing-here.jpg']))
+          import os, time
+          from rembg import new_session, remove
+          from PIL import Image
+          for m in ['birefnet-portrait']:
+              s=new_session(m); os.makedirs('/tmp/o/'+m,exist_ok=True)
+              for f in sorted(os.listdir('imp/best')):
+                  t=time.time(); im=Image.open('imp/best/'+f).convert('RGB')
+                  if max(im.size)>1600: im.thumbnail((1600,1600))
+                  remove(im,session=s,only_mask=True).save(f'/tmp/o/{m}/'+f.replace('.jpg','.png')); print(m,f,round(time.time()-t,1))
           P
-          while read u; do echo "R2 $(curl -s -m 20 -o /dev/null -w '%{http_code} %{content_type}' "$u") $(echo $u | cut -c1-110)"; done < r2.txt
+          cd /tmp/o && git init -q && git checkout -q -b imams-cut5 && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm cut && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-cut5
