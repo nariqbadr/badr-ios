@@ -70,7 +70,7 @@ r "readplay/$T/250" "--es theme silver --es tj 0 --es lang ur" tagh-ur
 op "readplay/track-mxiv0lxgg6gr/100" "--es theme silver --es tj 0"; sleep 10; timeout 40 adb shell "am start -W -n $P/.MainActivity $X --es theme silver --es open player" > /dev/null; sleep 6; rec player 3
 # every surah, start to end: each full line must end at the edge (tajweed at 1.3, and plain at 1.0)
 adb logcat -G 16M || true
-for s in $(seq 1 57); do adb shell log -t BZRD "=== sweep-tj13 $s"; op "readsr/$s/1" "--es theme default --es tj 1 --ef rsize 1.3"; sleep 16; done
+for s in $(seq 1 114); do adb shell log -t BZRD "=== sweep-tj13 $s"; op "readsr/$s/1" "--es theme default --es tj 1 --ef rsize 1.3"; sleep 16; done
 timeout 20 adb logcat -d -s BZRD > shots/sweep1.txt 2>&1 || true
 timeout 20 adb logcat -d -s BZRD > shots/sweep2.txt 2>&1 || true
 op "home" "--es theme silver --es geo '29.7836,31.2791;29.8366,31.2545;29.8513,31.2744;30.0626,31.3449;29.9792,31.1342;30.0444,31.2357;30.0911,31.3225;30.0875,31.3300;21.4225,39.8262;24.7136,46.6753;31.9539,35.9106;31.1328,30.1335'"; sleep 25
