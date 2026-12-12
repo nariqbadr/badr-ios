@@ -1,13 +1,15 @@
 name: ytprobe
 on: { push: { branches: [ytprobe] } }
-permissions: { contents: write }
+permissions: { contents: read }
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 6
     steps:
-      - uses: actions/checkout@v4
       - run: |
-          pip install pillow >/dev/null 2>&1
-          cd imp && python3 dl.py
-          cd p && git init -q && git checkout -q -b imams-out && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm imams && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-out
+          curl -s -m 60 -A "Mozilla/5.0" "https://bawazirquran.com/" | grep -o "ver=2\.24\.[0-9]*" | sort | uniq -c | head -3
+          curl -s -m 60 -A "Mozilla/5.0" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data" -o d.json
+          python3 -c "
+          import json; d=json.load(open('d.json')); d=d.get('data',d)
+          for p in d['site']['live']['imams']['people']: print('P', p['id'], p.get('photo',''))"
+          for f in khayyat sudais ghazzawi; do curl -s -m 30 -o $f.jpg "https://bawazirquran.com/wp-content/themes/bawazir-library-premium-v2/assets/img/imams/$f.jpg"; python3 -c "import sys;from PIL import Image;print('S','$f',Image.open('$f.jpg').size)" 2>&1 | tail -1; done
