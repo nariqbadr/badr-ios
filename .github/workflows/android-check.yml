@@ -19,7 +19,7 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
-          profile: pixel_6
+          profile: ${{ github.ref_name == 'android-check2' && 'pixel_4' || (github.ref_name == 'android-check3' && 'Galaxy Nexus' || 'pixel_6') }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: timeout 9000 bash run$( [ "$GITHUB_REF_NAME" = android-check2 ] && echo B || { [ "$GITHUB_REF_NAME" = android-check3 ] && echo C || echo A; } ).sh || true
