@@ -7,16 +7,12 @@ jobs:
     timeout-minutes: 8
     steps:
       - run: |
-          mkdir p && cd p
-          curl -s -m 60 -A "Mozilla/5.0" -D h1.txt "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data" -o d.json
-          curl -s -m 60 -A "Mozilla/5.0" -D h2.txt "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data&nc=$(date +%s)" -o d2.json
-          head -c 300 d.json; echo; head -5 h1.txt; head -c 300 d2.json; echo
-          python3 - > list.txt <<'P' || true
-          import json
-          d=json.load(open('d2.json')); d=d.get('data',d); im=d['site']['live']['imams']
-          for m in ('mk','md'):
-              w=im.get(m,{}); n=w.get('next') or {}
-              print(m,'now',w.get('from'),w.get('to'),'next',n.get('from'),n.get('to'))
-          P
-          cat list.txt || true
-          rm d.json d2.json; git init -q && git checkout -q -b imams-now2 && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm now && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-now2
+          sudo apt-get -qq install -y ffmpeg >/dev/null 2>&1 || true
+          curl -s -m 30 -A "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=live_player&m=mk&mute=1&controls=1" -o lp.html
+          SRC=$(grep -o 'src="[^"]*m3u8[^"]*"\|src=[^,;]*m3u8[^,;"]*' lp.html | head -1); echo "SRC_RAW: $SRC" | cut -c1-200
+          python3 -c "import re;t=open('lp.html').read();m=re.search(r'src=(\"[^\"]+\")',t);print('SRC',m.group(1)[:220] if m else None)"
+          S=$(python3 -c "import re,json;t=open('lp.html').read();m=re.search(r'src=(\"[^\"]+\")',t);print(json.loads(m.group(1)) if m else '')")
+          for u in "$S" https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku/index.m3u8; do
+            echo "=== $(echo $u | cut -c1-90)"
+            timeout 40 ffprobe -v error -show_entries stream=codec_type,width,height,sample_aspect_ratio,display_aspect_ratio -of compact "$u" 2>&1 | head -12
+          done
