@@ -14,5 +14,5 @@ jobs:
           S=$(python3 -c "import re,json;t=open('lp.html').read();m=re.search(r'src=(\"[^\"]+\")',t);print(json.loads(m.group(1)) if m else '')")
           for u in "$S" https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku/index.m3u8; do
             echo "=== $(echo $u | cut -c1-90)"
-            timeout 40 ffprobe -v error -show_entries stream=codec_type,width,height,sample_aspect_ratio,display_aspect_ratio -of compact "$u" 2>&1 | head -12
+            curl -s -m 20 -A "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1" -o /dev/null -w "http %{http_code}\\n" "$u"; timeout 40 ffprobe -user_agent "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1" -v error -show_entries stream=codec_type,width,height,sample_aspect_ratio,display_aspect_ratio -of compact "$u" 2>&1 | head -12
           done
