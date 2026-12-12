@@ -83,7 +83,11 @@ enum Haram {
     @MainActor static func person(_ id: String?) -> Person? { guard let id, !id.isEmpty else { return nil }; return people().first { $0.id == id } }
     /// Who leads each prayer on a Makkah calendar day (the week's schedule, then that day's changes); nil outside the week.
     @MainActor static func slots(_ k: String, _ day: Date = Date()) -> [String: (imam: String, backup: String)]? {
-        let w = live?["imams"][k], d = ymd(day)
+        let w0 = live?["imams"][k], d = ymd(day)
+        // 12 Dec: a day of the week published ahead (tomorrow's Fajr after tonight's Isha) reads that week — it showed
+        // «لم يُعلن الإمام بعد» until the new week began
+        let nx = w0?["next"]
+        let w = (nx.map { !$0["from"].str.isEmpty && d >= $0["from"].str && d <= $0["to"].str } ?? false) ? nx : w0
         guard let w, !w["from"].str.isEmpty, d >= w["from"].str, d <= w["to"].str else { return nil }
         var out: [String: (imam: String, backup: String)] = [:]
         for (p, s) in w["slots"].dict { out[p] = (s["imam"].str, s["backup"].str) }
