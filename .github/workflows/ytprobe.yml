@@ -16,6 +16,6 @@ jobs:
           for r in d.get('reciters',[]):
               if str(r.get('id','')).startswith('imam-'): print('REC', r.get('id'), '|', r.get('name','')[:30], '|', (r.get('image') or '')[-70:])
           w=sorted(set(re.findall(r'https://badr-media[^"\\]+', t)))
-          print('R2 urls', len(w)); open('r2.txt','w').write('\n'.join(w[:3]))
+          print('R2 urls', len(w)); site=[x for x in w if '/site/' in x]; print('site urls', len(site), [x[-60:] for x in site[:5]]); open('r2.txt','w').write('\n'.join(site[:4]+['https://badr-media.nariqbadr.workers.dev/site/nothing-here.jpg']))
           P
           while read u; do echo "R2 $(curl -s -m 20 -o /dev/null -w '%{http_code} %{content_type}' "$u") $(echo $u | cut -c1-110)"; done < r2.txt
