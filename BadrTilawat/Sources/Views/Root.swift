@@ -66,8 +66,8 @@ struct RootView: View {
                             screen(k).opacity(on ? 1 : 0).allowsHitTesting(on).accessibilityHidden(!on).environment(\.tabActive, on && ui.path.isEmpty && !intro)
                         }
                     }.frame(maxHeight: .infinity)
-                    // a short cross-fade between tabs (the tab bar itself changes at once)
-                    .animation(.easeOut(duration: 0.18), value: ui.tab)
+                    // 12 Dec: no cross-fade between tabs — fading a whole tab (the home with the live card's blurred poster,
+                    // its shadow and the stream) redrew it off-screen every frame and the switch stuttered; it is instant now
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: kb ? 0 : barH) }
                 .background(Backdrop())

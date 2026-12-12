@@ -737,6 +737,8 @@ struct LiveStage: View {
     @State private var pulse = false
     @State private var mosque = Haram.chosen
     @State private var started = false
+    /// counts the tab coming and going, so a resume waiting for the home is dropped when the tab was left meanwhile
+    @State private var tabSeq = 0
     /// 12 Dec: the stream's web view is made once the opening has ended — made during it (WebKit's start is heavy work on
     /// the main thread), the logo's drawing stopped for a moment
     private func startLater(_ d: Double) {
@@ -782,7 +784,12 @@ struct LiveStage: View {
         .onChange(of: mosque) { _ in poster = true; DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { poster = false } }
         .onAppear { mosque = Haram.chosen; withAnimation(.easeInOut(duration: 0.9).repeatForever()) { pulse = true }; DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { poster = false } }
         .onChange(of: phase) { p in ctl.js(p == .active && active && !busy ? "cmd('playVideo')" : "cmd('pauseVideo')") }
-        .onChange(of: active) { a in ctl.js(a && phase == .active && !busy ? "cmd('playVideo')" : "cmd('pauseVideo')"); if a && !started { startLater(0.9) } }
+        .onChange(of: active) { a in
+            // back on the home: the stream resumes a moment after the tab is shown (resuming it at once made the switch stutter)
+            tabSeq += 1; let n = tabSeq
+            if a { DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { if tabSeq == n && phase == .active && !busy { ctl.js("cmd('playVideo')") } } }
+            else { ctl.js("cmd('pauseVideo')") }
+            if a && !started { startLater(0.9) } }
         // a recitation starts while the muted stream plays: the stream stops (its player took the sound and stopped the recitation)
         .onReceive(AudioPlayer.shared.$playing) { on in if on && !sound { ctl.js("cmd('pauseVideo')"); ctl.playing = false } }
         .onAppear { if active && !started { startLater(0.3) } }
