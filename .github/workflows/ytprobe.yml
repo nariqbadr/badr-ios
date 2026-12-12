@@ -15,11 +15,11 @@ jobs:
           import os, time
           from rembg import new_session, remove
           from PIL import Image
-          for m in ['birefnet-portrait','isnet-general-use']:
+          for m in ['birefnet-portrait']:
               s=new_session(m); os.makedirs('/tmp/o/'+m,exist_ok=True)
               for f in sorted(os.listdir('imp/best')):
                   t=time.time(); im=Image.open('imp/best/'+f).convert('RGB')
                   if max(im.size)>1600: im.thumbnail((1600,1600))
                   remove(im,session=s,only_mask=True).save(f'/tmp/o/{m}/'+f.replace('.jpg','.png')); print(m,f,round(time.time()-t,1))
           P
-          cd /tmp/o && git init -q && git checkout -q -b imams-cut && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm cut && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-cut
+          cd /tmp/o && git init -q && git checkout -q -b imams-cut2 && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm cut && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-cut2
