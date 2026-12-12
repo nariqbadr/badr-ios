@@ -143,7 +143,7 @@ struct RootView: View {
             case "mushaf": ui.tab = "quran"; ui.path = []
             case "player": if player.current != nil { ui.playerOpen = true } else { ui.go(.recitations) }
             case "play": if p.count >= 2, let t = repo.track(p[1].removingPercentEncoding ?? p[1]) { player.play(t); ui.playerOpen = true } else { ui.go(.recitations) }
-            case "ayah": if p.count >= 3, let s = Int(p[1]), let a = Int(p[2]) { ui.tab = "quran"; ui.path = [.surah(s * 1000 + a)] }
+            case "ayah": if p.count >= 3, let s = Int(p[1]), let a = Int(p[2]), (1...114).contains(s) { ui.tab = "quran"; ui.path = []; openInMushaf(s, a) }
             // the widgets of the Two Holy Mosques (7 Dec): the live stream of a mosque, a prayer to watch, their row of prayers
             case "live": ui.go(.liveAt(p.count >= 2 && p[1] == "md" ? "md" : "mk"))
             case "watchid": if p.count >= 2 { ui.openWatch(p[1].removingPercentEncoding ?? p[1]) }
@@ -277,7 +277,7 @@ struct RootView: View {
         switch r {
         case .reciter(let id): return repo.reciter(id).map { nm($0.name) } ?? tr("القارئ")
         case .collection(let id): return repo.collection(id).map { AutoTr.shared.t($0.name) } ?? tr("مجموعة")
-        case .surah(let n): return tr("سورة {0}", Quran.surahs[max(0, min(113, n - 1))])
+        case .surah(let n): return tr("سورة {0}", Quran.surahs[max(0, min(113, (n > 1000 ? n / 1000 : n) - 1))])
         case .mushaf: return tr("المصحف")
         case .search: return tr("البحث")
         case .qibla: return tr("اتجاه القبلة")

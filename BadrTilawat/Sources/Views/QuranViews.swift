@@ -25,7 +25,7 @@ struct QuranView: View {
                         QuranFullBanner().padding(.horizontal, 16).padding(.vertical, 4)
                     }
                     if last.count == 2, (1...114).contains(last[0]) {
-                        Button { ui.path.append(.surah(last[0] * 1000 + last[1])) } label: {
+                        Button { openInMushaf(last[0], last[1], light: false) } label: {
                             HStack(spacing: 10) {
                                 SiteIcon(name: "bookmark", size: 24, color: c.onGold)
                                 VStack(alignment: .leading, spacing: 0) { Text(tr("تابع القراءة")).font(F.plex(12.5, .medium)); Text(tr("سورة {0} — الآية {1}", Quran.surahs[last[0] - 1], last[1].ar)).font(F.plex(14, .semibold)) }.foregroundStyle(c.onGold)
@@ -393,4 +393,12 @@ struct MushafSearch: View {
             if !Task.isCancelled { found = r }
         }
     }
+}
+
+/// 12 Dec: an ayah opened where it is printed — the mushaf at its page, the ayah lit (the old text reader is not used for it any more)
+@MainActor func openInMushaf(_ s: Int, _ a: Int, light: Bool = true) {
+    MushafData.load()
+    let g = MushafData.gid(s, max(1, a)), p = MushafData.pageOf(g)
+    UserDefaults.standard.set(p, forKey: "mushafPage"); if light { UserDefaults.standard.set(g, forKey: "mushafHi") }
+    UIState.shared?.path.append(.mushaf)
 }

@@ -378,7 +378,7 @@ struct SearchView: View {
                                 VStack(alignment: .leading, spacing: 1) { Text(tr("سورة {0}", Quran.surahs[i])).font(F.plex(14, .semibold)).foregroundStyle(c.text); Text(tr("{0} آية — صفحة {1}", Quran.ayahs[i].ar, Quran.surahPage[i].ar)).font(F.plex(12.5)).foregroundStyle(c.muted) }
                                 Spacer()
                                 Chip(text: tr("المصحف"), icon: "book") { UserDefaults.standard.set(Quran.surahPage[i], forKey: "mushafPage"); ui.path.append(.mushaf) }
-                            }.padding(.horizontal, 18).padding(.vertical, 8).contentShape(Rectangle()).onTapGesture { ui.path.append(.surah(i + 1)) }
+                            }.padding(.horizontal, 18).padding(.vertical, 8).contentShape(Rectangle()).onTapGesture { UserDefaults.standard.set(Quran.surahPage[i], forKey: "mushafPage"); ui.path.append(.mushaf) }
                         }
                     }
                     if !ts.isEmpty { SectionHead(title: tr("التلاوات")); ForEach(ts) { TrackRow(t: $0, list: ts) } }

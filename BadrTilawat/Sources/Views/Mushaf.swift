@@ -142,6 +142,8 @@ struct MushafView: View {
         }
         .onChange(of: page) { p in
             UserDefaults.standard.set(p, forKey: "mushafPage")
+            // «تابع القراءة» on the Quran page: where the reading in the mushaf stopped (the page's first ayah)
+            if MushafData.pageStart.indices.contains(p), MushafData.pageStart[p] > 0 { let (s0, a0) = MushafData.sa(MushafData.pageStart[p]); Store.shared.set("lastRead", "\(s0):\(a0)") }
             // while the mushaf recites, the page slipping away by itself just as the ayah moves on is put back on the ayah's page
             // (a swipe by hand later is left alone)
             if ma.current > 0, Date().timeIntervalSince(turnAt) < 1.5 { let want = MushafData.pageOf(ma.current); if p != want { page = want } }

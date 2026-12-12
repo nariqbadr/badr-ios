@@ -239,7 +239,9 @@ enum Route: Hashable {
         case "track": return p.count > 1 ? (Repo.shared.track(p[1])?.isVideo == true ? .watch(p[1]) : .recitations) : .recitations
         case "reciter": return p.count > 1 ? .reciter(p[1]) : .recitations
         case "collection": return p.count > 1 ? .collection(p[1]) : .recitations
-        case "quran", "surah": return p.count > 1 ? Int(p[1]).map { .surah($0) } ?? .quran : .quran
+        case "quran", "surah":   // a surah opens in the mushaf, at its first page
+            if p.count > 1, let n = Int(p[1]), (1...114).contains(n) { UserDefaults.standard.set(Quran.surahPage[n - 1], forKey: "mushafPage"); return .mushaf }
+            return .quran
         case "mushaf": return .mushaf
         case "community": return p.count > 2 && p[1] == "p" ? Int(p[2]).map { .thread($0) } : .community
         case "read": return .readIndex
