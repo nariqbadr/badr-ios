@@ -1,28 +1,13 @@
 name: ytprobe
 on: { push: { branches: [ytprobe] } }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
       - run: |
-          for t in 1 2 3; do curl -s -m 60 -A "Mozilla/5.0" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data" -o d.json && break; sleep 5; done
-          python3 - <<'P'
-          import json, subprocess
-          d=json.load(open('d.json')); d=d.get('data',d)
-          lv=d['site'].get('live',{}); im=lv.get('imams',{})
-          used=set()
-          for k in ('mk','md'):
-              w=im.get(k,{})
-              for p,s in (w.get('slots') or {}).items(): used.add(s.get('imam')); used.add(s.get('backup'))
-              for p,s in ((w.get('next') or {}).get('slots') or {}).items(): used.add(s.get('imam')); used.add(s.get('backup'))
-          for o in im.get('overrides',[]): used.add(o.get('imam'))
-          for p in im.get('people',[]):
-              ph=p.get('photo','')
-              u=ph if ph.startswith('http') else ('https://bawazirquran.com/'+ph.lstrip('/') if ph else '')
-              wh=''
-              if u:
-                  subprocess.run(['curl','-s','-m','20','-o','i.img',u]); r=subprocess.run(['python3','-c','from PIL import Image;im=Image.open("i.img");print(im.size)'],capture_output=True,text=True); wh=r.stdout.strip() or r.stderr.strip()[-40:]
-              print('P', p.get('id'), '|', p.get('mosque'), '|', p.get('name'), '|', p.get('title',''), '|', 'used' if p.get('id') in used else '-', '|', ph[-60:], '|', wh)
-          P
+          pip install pillow >/dev/null 2>&1
+          cd imp && python3 find.py
+          cd o && git init -q && git checkout -q -b imams-out && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm imams && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-out
