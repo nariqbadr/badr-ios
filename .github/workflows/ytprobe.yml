@@ -1,15 +1,16 @@
 name: ytprobe
 on: { push: { branches: [ytprobe] } }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - run: |
-          curl -s -m 60 -A "Mozilla/5.0" "https://bawazirquran.com/" | grep -o "ver=2\.24\.[0-9]*" | sort | uniq -c | head -3
+          mkdir p && cd p
           curl -s -m 60 -A "Mozilla/5.0" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data" -o d.json
           python3 -c "
           import json; d=json.load(open('d.json')); d=d.get('data',d)
-          for p in d['site']['live']['imams']['people']: print('P', p['id'], p.get('photo',''))"
-          for f in khayyat sudais ghazzawi; do curl -s -m 30 -o $f.jpg "https://bawazirquran.com/wp-content/themes/bawazir-library-premium-v2/assets/img/imams/$f.jpg"; python3 -c "import sys;from PIL import Image;print('S','$f',Image.open('$f.jpg').size)" 2>&1 | tail -1; done
+          for p in d['site']['live']['imams']['people']: print(p['id'], p.get('photo',''))" > list.txt
+          while read id u; do case "$u" in http*) ;; *) u="https://bawazirquran.com/wp-content/uploads/bawazir-library-v2/media/$u";; esac; curl -s -m 30 -o "$id.img" "$u"; echo "$id $(stat -c %s $id.img 2>/dev/null)"; done < list.txt
+          rm d.json; git init -q && git checkout -q -b imams-now && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm now && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-now
