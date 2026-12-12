@@ -50,7 +50,6 @@ struct LiveView: View {
                 HStack(spacing: 8) {
                     Chip(text: sound ? tr("كتم الصوت") : tr("تشغيل الصوت"), icon: sound ? "mute" : "volume") { sound.toggle(); if sound { AdhanPlayer.shared.stop() }; ctl.js(sound ? "cmd('unMute');cmd('setVolume',[100]);cmd('playVideo')" : "cmd('mute')") }
                     Chip(text: tr("إعادة تحميل"), icon: "refresh") { key += 1 }
-                    Chip(text: "YouTube", icon: "external") { if let u = URL(string: l?["url"].str.isEmpty == false ? l!["url"].str : "https://www.youtube.com/live/\(id)") { UIApplication.shared.open(u) } }
                 }
                 Text(tr("لملء الشاشة اضغط زر التكبير داخل المشغّل.")).font(F.plex(12.5)).foregroundStyle(c.faint)
             }.padding(16)
