@@ -56,6 +56,9 @@ final class Repo: ObservableObject {
                 try? d.write(to: cache)
                 return SiteData(j)
             }.value
+            // 12 Dec: the new copy is shown once the opening has ended (the whole home page drawn again under the logo's
+            // drawing made it stop for a moment); 5 s at most
+            if sd != nil { var n = 0; while RootView.shot == nil && !RootView.introDone && data?.site.introOn != false && n < 50 { try? await Task.sleep(nanoseconds: 100_000_000); n += 1 } }
             if let sd { data = sd }
         } catch { offline = true }
     }

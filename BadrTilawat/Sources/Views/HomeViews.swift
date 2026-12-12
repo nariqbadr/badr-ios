@@ -737,6 +737,15 @@ struct LiveStage: View {
     @State private var pulse = false
     @State private var mosque = Haram.chosen
     @State private var started = false
+    /// 12 Dec: the stream's web view is made once the opening has ended — made during it (WebKit's start is heavy work on
+    /// the main thread), the logo's drawing stopped for a moment
+    private func startLater(_ d: Double) {
+        Task { @MainActor in
+            var n = 0
+            while RootView.shot == nil && !RootView.introDone && Repo.shared.data?.site.introOn != false && n < 60 { try? await Task.sleep(nanoseconds: 100_000_000); n += 1 }
+            try? await Task.sleep(nanoseconds: UInt64(d * 1_000_000_000)); started = true
+        }
+    }
     @State private var drag: CGFloat = 0
     @State private var axis = 0          // a drag's direction, decided once: 1 across (turns the mosque), 2 down (the page scrolls)
     @State private var width: CGFloat = 360
@@ -773,10 +782,10 @@ struct LiveStage: View {
         .onChange(of: mosque) { _ in poster = true; DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { poster = false } }
         .onAppear { mosque = Haram.chosen; withAnimation(.easeInOut(duration: 0.9).repeatForever()) { pulse = true }; DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { poster = false } }
         .onChange(of: phase) { p in ctl.js(p == .active && active && !busy ? "cmd('playVideo')" : "cmd('pauseVideo')") }
-        .onChange(of: active) { a in ctl.js(a && phase == .active && !busy ? "cmd('playVideo')" : "cmd('pauseVideo')"); if a && !started { DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { started = true } } }
+        .onChange(of: active) { a in ctl.js(a && phase == .active && !busy ? "cmd('playVideo')" : "cmd('pauseVideo')"); if a && !started { startLater(0.9) } }
         // a recitation starts while the muted stream plays: the stream stops (its player took the sound and stopped the recitation)
         .onReceive(AudioPlayer.shared.$playing) { on in if on && !sound { ctl.js("cmd('pauseVideo')"); ctl.playing = false } }
-        .onAppear { if active && !started { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { started = true } } }
+        .onAppear { if active && !started { startLater(0.3) } }
         .onDisappear { ctl.js("cmd('pauseVideo')") }
     }
 
