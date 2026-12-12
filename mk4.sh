@@ -26,9 +26,9 @@ P
 ); echo "tap '$1' -> $xy" >> shots/taps.txt; [ -n "$xy" ] && adb shell input tap $xy; }
 adb logcat -c
 op clipsave; sleep 25; adb exec-out screencap -p > shots/e1.png
-sleep 60; adb exec-out screencap -p > shots/e2.png
-sleep 90; adb exec-out screencap -p > shots/e3.png
-timeout 20 adb logcat -d > shots/all.txt 2>&1
-grep -iE "BadrClip|Transformer|ExportException|MediaCodec|codec|c2\." shots/all.txt | tail -300 > shots/clip.txt
-adb shell ls -la /sdcard/Movies /sdcard/Android/data/com.bawazirquran.app/files 2>&1 | head -20 > shots/files.txt
+for i in $(seq 1 90); do sleep 20; adb logcat -d -s BadrClip:* > shots/bc.txt 2>&1; grep -q "export done\|export failed" shots/bc.txt && break; done
+adb exec-out screencap -p > shots/e2.png
+for i in $(seq 1 60); do sleep 20; adb logcat -d -s BadrClip:* > shots/bc.txt 2>&1; grep -q "export done" shots/bc.txt && break; [ $(grep -c "export failed" shots/bc.txt) -ge 4 ] && break; done
+adb exec-out screencap -p > shots/e3.png
+timeout 30 adb logcat -d > shots/all.txt 2>&1
 timeout 20 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
