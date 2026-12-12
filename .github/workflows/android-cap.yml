@@ -22,7 +22,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: timeout 6000 bash adhan.sh || true
+          script: timeout 6000 bash langs.sh || true
       - name: Publish (branch android-cap-shots)
         if: always()
         run: |
