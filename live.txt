@@ -1,0 +1,7 @@
+--------- beginning of main
+12-12 15:28:03.750  5378  5378 I BZLIVE  : start mk sound=false volume=0.0
+12-12 15:28:09.440  5378  5378 I BZLIVE  : playing=true mk sound=false volume=0.0
+12-12 15:28:59.103  5378  5378 I BZLIVE  : start md sound=true volume=1.0
+12-12 15:29:03.580  5378  5378 I BZLIVE  : playing=true md sound=true volume=1.0
+12-12 15:29:20.950  5378  5378 I BZLIVE  : start mk sound=true volume=1.0
+12-12 15:29:23.681  5378  5378 I BZLIVE  : playing=true mk sound=true volume=1.0
