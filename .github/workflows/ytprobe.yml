@@ -9,5 +9,5 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           pip install pillow >/dev/null 2>&1
-          cd imp && python3 find.py
-          cd o && git init -q && git checkout -q -b imams-out && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm imams && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-out
+          cd imp && python3 dl.py
+          cd p && git init -q && git checkout -q -b imams-out && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm imams && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-out
