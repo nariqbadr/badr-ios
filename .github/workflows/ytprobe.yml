@@ -7,12 +7,13 @@ jobs:
     timeout-minutes: 8
     steps:
       - run: |
-          sudo apt-get -qq install -y ffmpeg >/dev/null 2>&1 || true
-          curl -s -m 30 -A "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=live_player&m=mk&mute=1&controls=1" -o lp.html
-          SRC=$(grep -o 'src="[^"]*m3u8[^"]*"\|src=[^,;]*m3u8[^,;"]*' lp.html | head -1); echo "SRC_RAW: $SRC" | cut -c1-200
-          python3 -c "import re;t=open('lp.html').read();m=re.search(r'src=(\"[^\"]+\")',t);print('SRC',m.group(1)[:220] if m else None)"
-          S=$(grep -o 'https:\\/\\/live\.kwikmotion[^"]*' lp.html | head -1 | sed 's#\\/#/#g'); echo "S=$S" | cut -c1-80
-          for u in "$S" https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku/index.m3u8; do
-            echo "=== $(echo $u | cut -c1-90)"
-            curl -s -m 20 -A "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1" -o /dev/null -w "http %{http_code}\\n" "$u"; timeout 40 ffprobe -user_agent "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1" -v error -show_entries stream=codec_type,width,height,sample_aspect_ratio,display_aspect_ratio -of compact "$u" 2>&1 | head -12
-          done
+          mkdir p && cd p
+          curl -s -m 60 -A "Mozilla/5.0" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data&nc=$(date +%s)" -o d.json
+          python3 -c "
+          import json; d=json.load(open('d.json')); d=d.get('data',d)
+          print('rev', d.get('rev'))
+          for p in d['site']['live']['imams']['people']: print(p['id'], p.get('photo',''))" > list.txt
+          head -1 list.txt
+          tail -n +2 list.txt | while read id u; do case "$u" in http*) ;; *) u="https://bawazirquran.com/wp-content/uploads/bawazir-library-v2/media/$u";; esac
+            r=$(curl -s -m 30 -A "Mozilla/5.0" -H "Referer: https://bawazirquran.com/dashboard/" -o img.bin -w '%{http_code} %{content_type} %{size_download}' "$u")
+            echo "$id | $r | $(file -b img.bin | cut -c1-60) | $(echo $u | sed 's#.*/##' | cut -c1-60)"; done
