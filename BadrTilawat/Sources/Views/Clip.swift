@@ -1066,12 +1066,10 @@ struct ClipView: View {
                     row(tr("حجم {0} · {1}٪", ILayer.label(ied), L.fs.ar)) { Slider(value: Binding(get: { Double(L.fs) }, set: { v in let k = ied; set { var x = $0.lay(k); x.fs = Int(v); $0.L[k] = x } }), in: 40...260) }
                     Text(tr("خط {0}", ILayer.label(ied))).font(F.plex(14, .bold)).foregroundStyle(c.text)
                     ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 6) {
-                        Pill(title: tr("مثل الباقي"), on: L.font.isEmpty) { let k = ied; set { var x = $0.lay(k); x.font = ""; $0.L[k] = x } }
-                        ForEach(ClipEngine.infoFonts.map { ($0.0, tr($0.1)) } + customFonts("info"), id: \.0) { f in Pill(title: f.1, on: L.font == f.0) { let k = ied; set { var x = $0.lay(k); x.font = f.0; $0.L[k] = x } } }
+                        ForEach(ClipEngine.infoFonts.map { ($0.0, tr($0.1)) } + customFonts("info"), id: \.0) { f in Pill(title: f.1, on: (L.font.isEmpty ? o.ifont : L.font) == f.0) { let k = ied; set { var x = $0.lay(k); x.font = f.0; $0.L[k] = x } } }
                     } }
                     colors(L.color.isEmpty ? o.icolor : L.color) { v in let k = ied; set { var x = $0.lay(k); x.color = v; $0.L[k] = x } }
                     Button(tr("إرجاع {0} لمكانه", ILayer.label(ied))) { let k = ied; set { var x = $0.lay(k); x.x = -1; x.y = -1; x.fs = ILayer.defFs(k); $0.L[k] = x } }.font(F.plex(13)).foregroundStyle(c.gold)
-                    Text(tr("الخط واللون والحجم المشترك للجميع")).font(F.plex(14, .bold)).foregroundStyle(c.text).padding(.top, 6)
         }
     }
     @ViewBuilder private func infoPlace() -> some View {
@@ -1093,11 +1091,15 @@ struct ClipView: View {
                     Pill(title: tr("معًا في سطر واحد"), on: !o.isplit) { set { $0.isplit = false }; if sel.hasPrefix("i_") { sel = "" } }
                     Pill(title: tr("كل واحدة في مكانها"), on: o.isplit) { set { $0.isplit = true }; if sel == "info" { sel = "" } }
                 }
-                if o.isplit { layerEditor() } else { infoPlace() }
+                // 12 Dec (as on the site): each one in its place → only «تنسيق كل واحدة» (its font, size and colour);
+                // together → the shared font, colour and size. Both showed at once and repeated each other.
+                if o.isplit { layerEditor() } else {
+                infoPlace()
                 Text(tr("الخط")).font(F.plex(14, .bold)).foregroundStyle(c.text)
                 ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 6) { ForEach(ClipEngine.infoFonts.map { ($0.0, tr($0.1)) } + customFonts("info"), id: \.0) { f in Pill(title: f.1, on: o.ifont == f.0) { set { $0.ifont = f.0 } } } } }
                 colors(o.icolor) { v in set { $0.icolor = v } }
                 row(tr("الحجم")) { Slider(value: Binding(get: { Double(o.ifs) }, set: { v in set { $0.ifs = Int(v) } }), in: 60...180) }
+                }
             }
         }
     }
