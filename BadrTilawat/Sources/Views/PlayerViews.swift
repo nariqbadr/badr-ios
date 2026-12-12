@@ -154,7 +154,7 @@ struct PlayerView: View {
                     HStack { Text(Fmt.dur(Int(v * p.duration)).isEmpty ? "0:00" : Fmt.dur(Int(v * p.duration))); Spacer(); Text(Fmt.dur(Int(p.duration)).isEmpty ? "0:00" : Fmt.dur(Int(p.duration))) }.font(F.plex(12.5)).foregroundStyle(c.muted).environment(\.layoutDirection, .leftToRight)
                     ChapterPill(at: v * p.duration) { showCh = true }
                     HStack {
-                        Button { shuffleTap(p) } label: { SiteIcon(name: "shuffle", size: 24, color: p.shuffle ? c.gold : c.muted).frame(width: 46, height: 46).background(Circle().fill(p.shuffle ? c.gold.opacity(0.2) : .clear)) }.accessibilityLabel(tr("عشوائي"))
+                        Button { repeatTap(p) } label: { ZStack { SiteIcon(name: "repeat", size: 24, color: p.repeatMode > 0 ? c.gold : c.muted); if p.repeatMode == 2 { Text(tr("١")).font(F.plex(8.5, .bold)).foregroundStyle(c.gold) } }.frame(width: 48, height: 48).background(Circle().fill(p.repeatMode > 0 || p.repN > 0 ? c.gold.opacity(0.2) : .clear)) }.accessibilityLabel(tr("تكرار"))
                         Spacer()
                         Button { p.prev() } label: { SiteIcon(name: "prev", size: 36, color: c.text).frame(width: 52, height: 52) }.accessibilityLabel(tr("السابق"))
                         Spacer()
@@ -162,7 +162,7 @@ struct PlayerView: View {
                         Spacer()
                         Button { p.next() } label: { SiteIcon(name: "next", size: 36, color: c.text).frame(width: 52, height: 52) }.accessibilityLabel(tr("التالي"))
                         Spacer()
-                        Button { repeatTap(p) } label: { ZStack { SiteIcon(name: "repeat", size: 24, color: p.repeatMode > 0 ? c.gold : c.muted); if p.repeatMode == 2 { Text(tr("١")).font(F.plex(8.5, .bold)).foregroundStyle(c.gold) } }.frame(width: 48, height: 48).background(Circle().fill(p.repeatMode > 0 || p.repN > 0 ? c.gold.opacity(0.2) : .clear)) }.accessibilityLabel(tr("تكرار"))
+                        Button { shuffleTap(p) } label: { SiteIcon(name: "shuffle", size: 24, color: p.shuffle ? c.gold : c.muted).frame(width: 46, height: 46).background(Circle().fill(p.shuffle ? c.gold.opacity(0.2) : .clear)) }.accessibilityLabel(tr("عشوائي"))
                     }.padding(.vertical, 10).environment(\.layoutDirection, .leftToRight)
                     HStack {
                         Button { p.skip(-10) } label: { Ico(name: "gobackward.10", size: 25.2).foregroundStyle(c.muted).frame(width: 44, height: 44) }.accessibilityLabel(tr("رجوع ١٠ ثوانٍ"))
