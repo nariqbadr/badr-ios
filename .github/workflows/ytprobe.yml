@@ -4,22 +4,31 @@ permissions: { contents: write }
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-        with: { ref: ytprobe }
       - run: |
-          pip install -q "rembg[cpu,cli]" pillow
-          mkdir -p /tmp/o
+          mkdir p && cd p
           python3 - <<'P'
-          import os, time
-          from rembg import new_session, remove
-          from PIL import Image
-          for m in ['birefnet-portrait']:
-              s=new_session(m); os.makedirs('/tmp/o/'+m,exist_ok=True)
-              for f in sorted(os.listdir('imp/best')):
-                  t=time.time(); im=Image.open('imp/best/'+f).convert('RGB')
-                  if max(im.size)>1600: im.thumbnail((1600,1600))
-                  remove(im,session=s,only_mask=True).save(f'/tmp/o/{m}/'+f.replace('.jpg','.png')); print(m,f,round(time.time()-t,1))
+          import json, urllib.request, urllib.parse
+          H={'User-Agent':'BadrTilawatBot/1.0 (https://bawazirquran.com)'}
+          def get(u): return json.load(urllib.request.urlopen(urllib.request.Request(u,headers=H),timeout=30))
+          Q={'maher':['Maher Al-Muaiqly','Maher Al Mueaqly','ماهر المعيقلي','Muaiqly'],'dosari':['Yasser Al-Dosari','Yasser Al Dossary','ياسر الدوسري','Dosari imam']}
+          n=0
+          for k,qs in Q.items():
+              seen=set()
+              for q in qs:
+                  try: r=get('https://commons.wikimedia.org/w/api.php?action=query&format=json&list=search&srnamespace=6&srlimit=15&srsearch='+urllib.parse.quote(q))
+                  except Exception as e: print('E',e); continue
+                  for s in r.get('query',{}).get('search',[]):
+                      t=s['title']
+                      if t in seen or not t.lower().endswith(('.jpg','.jpeg','.png','.webp')): continue
+                      seen.add(t)
+                      try:
+                          r2=get('https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=1600&titles='+urllib.parse.quote(t))
+                          ii=list(r2['query']['pages'].values())[0]['imageinfo'][0]
+                          lic=ii.get('extmetadata',{}).get('LicenseShortName',{}).get('value','')
+                          n+=1; b=urllib.request.urlopen(urllib.request.Request(ii.get('thumburl') or ii['url'],headers=H),timeout=40).read()
+                          open(f'{k}-{n}.img','wb').write(b); print('D',k,n,ii['width'],ii['height'],lic,t)
+                      except Exception as e: print('E2',t,e)
           P
-          cd /tmp/o && git init -q && git checkout -q -b imams-cut3 && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm cut && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-cut3
+          git init -q && git checkout -q -b imams-more2 && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm m --allow-empty && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-more2
