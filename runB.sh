@@ -13,6 +13,7 @@ adb shell getprop net.dns1 > shots/dns.txt; adb shell dumpsys connectivity | gre
 # the screen is the AVD profile (pixel_5: 1080x2340 at 440 dpi); wm size made the emulator stop
 adb shell wm size > shots/size.txt
 adb install -r app.apk > shots/install.txt 2>&1
+(adb logcat -v brief -s BZRD > shots/live.txt 2>&1 &)   # kept as it comes: the emulator here has stopped mid-run before
 adb shell settings put global sysui_demo_allowed 1
 adb shell am broadcast -a com.android.systemui.demo -e command enter
 adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941
@@ -76,6 +77,6 @@ for s in $(seq 1 114); do timeout 20 adb wait-for-device; adb shell log -t BZRD 
 timeout 20 adb logcat -d -s BZRD > shots/sweep1.txt 2>&1 || true
 timeout 20 adb logcat -d -s BZRD > shots/sweep2.txt 2>&1 || true
 op "home" "--es theme silver --es geo '29.7836,31.2791;29.8366,31.2545;29.8513,31.2744;30.0626,31.3449;29.9792,31.1342;30.0444,31.2357;30.0911,31.3225;30.0875,31.3300;21.4225,39.8262;24.7136,46.6753;31.9539,35.9106;31.1328,30.1335'"; sleep 25
-adb logcat -d -s BZGEO > shots/geo.txt
+timeout 20 adb logcat -d -s BZGEO > shots/geo.txt
 timeout 20 adb logcat -d -b crash > shots/crash.txt 2>&1 || true
 timeout 20 adb logcat -d -s BZRD > shots/bzrd.txt 2>&1 || true
