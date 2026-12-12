@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [26, 28, 29]
+        api: [30, 33]
     steps:
       - uses: actions/checkout@v4
       - name: KVM
