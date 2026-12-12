@@ -22,4 +22,4 @@ jobs:
                   if max(im.size)>1600: im.thumbnail((1600,1600))
                   remove(im,session=s,only_mask=True).save(f'/tmp/o/{m}/'+f.replace('.jpg','.png')); print(m,f,round(time.time()-t,1))
           P
-          cd /tmp/o && git init -q && git checkout -q -b imams-cut2 && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm cut && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-cut2
+          cd /tmp/o && git init -q && git checkout -q -b imams-cut3 && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm cut && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" imams-cut3
