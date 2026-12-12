@@ -1,0 +1,25 @@
+--------- beginning of main
+12-12 05:18:20.093 31577 31577 I BZGEO   : 29.7836,31.2791 ar: loc=نزلة الشوبك subLoc=null sub=مركز البدرشين admin=محافظة الجيزة feat=Q7MH+JGH -> البدرشين
+12-12 05:18:20.247 31577 31577 I BZGEO   : 29.7836,31.2791 en: loc=Nazlet Ash Shobak subLoc=null sub=Badrshein admin=Giza Governorate feat=Q7MH+JGH -> Badrshein
+12-12 05:18:20.357 31577 31577 I BZGEO   : 29.8366,31.2545 ar: loc=الشنباب subLoc=null sub=مركز البدرشين admin=محافظة الجيزة feat=R7P3+C99 -> البدرشين
+12-12 05:18:20.479 31577 31577 I BZGEO   : 29.8366,31.2545 en: loc=Ash Shenbab subLoc=null sub=Badrshein admin=Giza Governorate feat=R7P3+C99 -> Badrshein
+12-12 05:18:20.814 31577 31577 I BZGEO   : 29.8513,31.2744 ar: loc=مدينة البدراشين subLoc=null sub=مركز البدرشين admin=محافظة الجيزة feat=V72F+HM7 -> البدرشين
+12-12 05:18:20.898 31577 31577 I BZGEO   : 29.8513,31.2744 en: loc=Madinet Al Badrashin subLoc=null sub=Badrshein admin=Giza Governorate feat=V72F+HM7 -> Badrshein
+12-12 05:18:20.975 31577 31577 I BZGEO   : 30.0626,31.3449 ar: loc=المنطقة السادسة subLoc=null sub=مدينة نصر admin=محافظة القاهرة‬ feat=65 -> القاهرة
+12-12 05:18:21.187 31577 31577 I BZGEO   : 30.0626,31.3449 en: loc=Al Mintaqah as Sādisah subLoc=null sub=Nasr City admin=Cairo Governorate feat=65 -> Cairo
+12-12 05:18:21.584 31577 31577 I BZGEO   : 29.9792,31.1342 ar: loc=الثاني2♕ subLoc=null sub=الهرم admin=محافظة الجيزة feat=الهرم. نزلة السمان -> الجيزة
+12-12 05:18:21.699 31577 31577 I BZGEO   : 29.9792,31.1342 en: loc=الثاني2♕ subLoc=null sub=Al Haram admin=Giza Governorate feat=الهرم. نزلة السمان -> Giza
+12-12 05:18:21.789 31577 31577 I BZGEO   : 30.0444,31.2357 ar: loc=ميدان التحرير subLoc=null sub=قسم قصر النيل admin=محافظة القاهرة‬ feat=1 -> القاهرة
+12-12 05:18:21.889 31577 31577 I BZGEO   : 30.0444,31.2357 en: loc=ميدان التحرير subLoc=null sub=Qasr El Nil admin=Cairo Governorate feat=1 -> Cairo
+12-12 05:18:22.115 31577 31577 I BZGEO   : 30.0911,31.3225 ar: loc=المنتزه subLoc=null sub=قسم مصر الجديدة admin=محافظة القاهرة‬ feat=38RF+F25 -> القاهرة
+12-12 05:18:22.347 31577 31577 I BZGEO   : 30.0911,31.3225 en: loc=El-Montaza subLoc=null sub=Heliopolis admin=Cairo Governorate feat=38RF+F25 -> Cairo
+12-12 05:18:22.926 31577 31577 I BZGEO   : 30.0875,31.33 ar: loc=المنتزه subLoc=null sub=قسم مصر الجديدة admin=محافظة القاهرة‬ feat=38QH+2V3 -> القاهرة
+12-12 05:18:23.244 31577 31577 I BZGEO   : 30.0875,31.33 en: loc=El-Montaza subLoc=null sub=Heliopolis admin=Cairo Governorate feat=38QH+2V3 -> Cairo
+12-12 05:18:23.630 31577 31577 I BZGEO   : 21.4225,39.8262 ar: loc=مكة subLoc=الحرم sub=امارة منطقة مكة المكرمة admin=مكة المكرمة feat=4256 -> مكة
+12-12 05:18:24.364 31577 31577 I BZGEO   : 21.4225,39.8262 en: loc=Makkah subLoc=Al Haram sub=Makkah Principality admin=Makkah Province feat=4256 -> Makkah
+12-12 05:18:24.769 31577 31577 I BZGEO   : 24.7136,46.6753 ar: loc=الرياض subLoc=Alsahafa sub=امارة منطقة الرياض admin=منطقة الرياض feat=7250 -> الرياض
+12-12 05:18:25.361 31577 31577 I BZGEO   : 24.7136,46.6753 en: loc=Riyadh subLoc=Alsahafa sub=Riyadh Principality admin=Riyadh Province feat=7250 -> Riyadh
+12-12 05:18:25.769 31577 31577 I BZGEO   : 31.9539,35.9106 ar: loc=عمّان subLoc=زهران sub=null admin=محافظة العاصمة feat=XW36+H76 -> عمّان
+12-12 05:18:26.256 31577 31577 I BZGEO   : 31.9539,35.9106 en: loc=Amman subLoc=Zahran sub=null admin=Amman Governorate feat=XW36+H76 -> Amman
+12-12 05:18:26.415 31577 31577 I BZGEO   : 31.1328,30.1335 ar: loc=منشأة الأوقاف subLoc=null sub=قسم كفر الدوار admin=محافظة البحيرة feat=44MM+49R -> كفر الدوار
+12-12 05:18:26.853 31577 31577 I BZGEO   : 31.1328,30.1335 en: loc=Monshaat Al Awqaf subLoc=null sub=Kafr El Dawwar admin=Beheira Governorate feat=44MM+49R -> Kafr El Dawwar
