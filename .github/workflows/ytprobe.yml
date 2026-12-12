@@ -8,7 +8,7 @@ jobs:
     steps:
       - run: |
           mkdir p && cd p
-          for t in 1 2 3; do curl -s -m 90 -A "Mozilla/5.0" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data&nc=$(date +%s)" -o d.json; [ -s d.json ] && break; sleep 10; done
+          set +e; for t in 1 2 3; do curl -s -m 60 -w "home %{http_code} %{time_total}\n" -o /dev/null https://bawazirquran.com/; curl -s -m 90 -A "Mozilla/5.0" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data&nc=$(date +%s)" -o d.json; [ -s d.json ] && break; sleep 10; done
           python3 -c "
           import json; d=json.load(open('d.json')); d=d.get('data',d); print('rev', d.get('rev'))
           for p in d['site']['live']['imams']['people']:
