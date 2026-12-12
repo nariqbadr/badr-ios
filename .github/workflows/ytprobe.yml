@@ -12,7 +12,7 @@ jobs:
           python3 -c "
           import json; d=json.load(open('d.json')); d=d.get('data',d); print('rev', d.get('rev'))
           for p in d['site']['live']['imams']['people']:
-              if p['id'] in ('turki','dosari','shamsan'): print('P', p['id'], p.get('photo'))
+              if p['id'] in ('turki','dosari','shamsan'): print('P', p['id'], p.get('photo')); print('R', p['id'], ascii(p.get('photo')))
           " | tee o.txt
           grep '^P turki' o.txt | awk '{print $3}' > u.txt
           U=$(cat u.txt); echo "U=$U"
