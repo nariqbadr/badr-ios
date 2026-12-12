@@ -21,7 +21,7 @@ struct Palette: Equatable {
         case "copper": return [Color(hex: 0xFF3E2614), Color(hex: 0xFF2B1A0E), Color(hex: 0xFF1C1008)]
         case "rose": return [Color(hex: 0xFF3A2032), Color(hex: 0xFF221520), Color(hex: 0xFF160C14)]
         case "violet": return [Color(hex: 0xFF2C2846), Color(hex: 0xFF1B1A2A), Color(hex: 0xFF121120)]
-        case "azure": return [Color(hex: 0xFF1B3D52), Color(hex: 0xFF10212C), Color(hex: 0xFF0A1720)]
+        case "azure": return [Color(hex: 0xFF2E7194), Color(hex: 0xFF1B4B66), Color(hex: 0xFF133D55)]
         default: return [bg2, bg]
         }
     }
@@ -63,7 +63,7 @@ enum Themes {
         p("copper", "نحاس الصحراء", [0xFF2B1A0E, 0xFF342012, 0xFF3F2817, 0xFF4B301C, 0xFF5A3A23, 0xFFF7ECDF, 0xFFCDB39A, 0xFF977E66, 0xFFE8B77A, 0xFFF7D3A4, 0xFF2B1A0E, 0x40E8B77A, 0x14F7ECDF, 0xFFE07A5F, 0xFF7CC4A0], true),
         p("rose", "وردي غامض", [0xFF221520, 0xFF2A1A27, 0xFF2F1C29, 0xFF3A2433, 0xFF47303F, 0xFFF5E7EE, 0xFFBB9CAC, 0xFF86697A, 0xFFE8A6BF, 0xFFF6CADA, 0xFF2A1622, 0x3DE8A6BF, 0x14F5E7EE, 0xFFE07A5F, 0xFF7CC4A0], true),
         p("violet", "بنفسجي هادئ", [0xFF1B1A2A, 0xFF211F33, 0xFF262438, 0xFF302D45, 0xFF3B3854, 0xFFECE9F8, 0xFFA6A0C4, 0xFF726D92, 0xFFBDB2EE, 0xFFDCD5FA, 0xFF1E1B33, 0x3DBDB2EE, 0x14ECE9F8, 0xFFE07A5F, 0xFF7CC4A0], true),
-        p("azure", "سماوي", [0xFF10212C, 0xFF142836, 0xFF172F3E, 0xFF1E3A4C, 0xFF28485C, 0xFFE5F3FA, 0xFF93B6C8, 0xFF62869A, 0xFF8ED3F2, 0xFFBCE6F8, 0xFF0D2230, 0x388ED3F2, 0x14E5F3FA, 0xFFE07A5F, 0xFF7CC4A0], true),
+        p("azure", "سماوي", [0xFF1B4B66, 0xFF205673, 0xFF24607F, 0xFF2B6D8E, 0xFF357C9E, 0xFFF3FAFE, 0xFFBCD9E7, 0xFF93BCCF, 0xFFA5E9FF, 0xFFD2F5FF, 0xFF0C3347, 0x40A5E9FF, 0x16F3FAFE, 0xFFE07A5F, 0xFF7CC4A0], true),
     ]
     static func get(_ k: String) -> Palette { all.first { $0.key == k } ?? all[0] }
 }
