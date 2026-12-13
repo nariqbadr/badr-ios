@@ -1,0 +1,37 @@
+15:53:29 [live] adhan 19:05 · listening from 19:10 · the timetable says qarafi · backup hudhaifi
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+15:53:56 [live] voice tools ready — 20 imams
+16:10:01 [live] listening ( aloula )
+16:10:04 [live]  s00000.wav → qarafi unknown [('turki', 0.166), ('alihudhaifi', 0.138)]
+16:10:22 [live]  s00001.wav → qarafi unknown [('alihudhaifi', 0.197), ('turki', 0.126)]
+16:10:34 [live]  s00002.wav → qarafi unknown [('turki', 0.219), ('alihudhaifi', 0.136)]
+16:10:53 [live]  s00003.wav → qarafi unknown [('maghamsi', 0.237), ('alihudhaifi', 0.186)]
+16:11:05 [live]  s00004.wav → qarafi unknown [('turki', 0.207), ('alihudhaifi', 0.167)]
+16:11:23 [live]  s00005.wav → qarafi unknown [('maghamsi', 0.226), ('sudais', 0.188)]
+16:11:36 [live]  s00006.wav → qarafi unknown [('maghamsi', 0.167), ('thubaiti', 0.129)]
+16:11:51 [live]  s00007.wav → qarafi unknown [('maghamsi', 0.195), ('alihudhaifi', 0.132)]
+16:12:06 [live]  s00008.wav → qarafi unknown [('maghamsi', 0.149), ('budair', 0.143)]
+16:12:21 [live]  s00009.wav → qarafi unknown [('turki', 0.169), ('muhanna', 0.139)]
+16:12:34 [live]  s00010.wav → qarafi unknown [('maghamsi', 0.164), ('turki', 0.152)]
+16:12:52 [live]  s00011.wav → qarafi unknown [('khayyat', 0.179), ('maghamsi', 0.148)]
+16:13:04 [live]  s00012.wav → qarafi unknown [('turki', 0.175), ('maghamsi', 0.171)]
+16:13:23 [live]  s00013.wav → qarafi unknown [('ghazzawi', 0.194), ('alihudhaifi', 0.148)]
+16:13:35 [live]  s00014.wav → qarafi unknown [('budair', 0.154), ('maghamsi', 0.148)]
+16:13:53 [live]  s00015.wav → qarafi unknown [('turki', 0.264), ('khayyat', 0.248)]
+16:14:05 [live]  s00016.wav → qarafi unknown [('turki', 0.22), ('maghamsi', 0.169)]
+16:14:24 [live]  s00017.wav → qarafi unknown [('turki', 0.198), ('alihudhaifi', 0.178)]
+16:14:36 [live]  s00018.wav → qarafi unknown [('turki', 0.297), ('budair', 0.167)]
+16:14:54 [live]  s00019.wav → qarafi unknown [('turki', 0.21), ('maghamsi', 0.179)]
+16:15:01 [live]  s00020.wav → qarafi unknown [('turki', 0.217), ('alihudhaifi', 0.195)]
+16:15:13 [live]  s00021.wav → qarafi unknown [('turki', 0.218), ('maghamsi', 0.217)]
+16:15:31 [live]  s00022.wav → qarafi unknown [('maghamsi', 0.234), ('turki', 0.2)]
+16:15:49 [live]  s00023.wav → qarafi unknown [('turki', 0.204), ('budair', 0.193)]
+16:16:05 [live]  s00024.wav → qarafi unknown [('juhany', 0.216), ('muhanna', 0.136)]
+16:16:23 [live]  s00025.wav → qarafi unknown [('juhany', 0.33), ('thubaiti', 0.205)]
+16:16:32 [live]  s00026.wav → qarafi unknown [('juhany', 0.307), ('sudais', 0.163)]
+16:16:51 [live]  s00027.wav → qarafi unknown [('juhany', 0.398), ('muhanna', 0.214)]
+16:17:03 [live]  s00028.wav → qarafi unknown [('qarafi', 0.248), ('juhany', 0.169)]
+16:17:15 [live]  s00029.wav → qarafi schedule-voice [('qarafi', 0.393), ('khayyat', 0.184)]
+16:17:33 [live]  s00030.wav → qarafi schedule-voice [('qarafi', 0.491), ('alsheikh', 0.269)]
+16:17:44 [live] told: qarafi schedule-voice → {"ok": true, "sent": 189}
+16:17:47 [live] done
