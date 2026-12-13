@@ -96,9 +96,15 @@ jobs:
           # [wn]: the new What's New (2.10.215) — its top, the prayer card, the community — dark and light; then stop
           # [store]: one screen each, the look a person sees first (no intro, no «what's new»), then stop
           if [ "$STORE" = true ]; then
+            # the Pro Max is slow on the runner (its boot took ~4 min): settle first, then long waits, and a second try per screen
+            sleep 60
             for r in home mushaf recitations watch live prayer adhkar maker clip cmfeed widgets; do
-              SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_NOWN=1 SIMCTL_CHILD_BZ_DEMO=1 SIMCTL_CHILD_BZ_FEATURES=all SIMCTL_CHILD_BZ_SET="tajweed=1" SIMCTL_CHILD_BZ_ROUTE=$r T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
-              sleep 22; T 20 xcrun simctl io "$UDID" screenshot "shots/store-$r.png" >/dev/null 2>&1 || echo "store $r no shot" >> shots/runs.txt
+              for k in 1 2; do
+                SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_NOWN=1 SIMCTL_CHILD_BZ_DEMO=1 SIMCTL_CHILD_BZ_FEATURES=all SIMCTL_CHILD_BZ_SET="tajweed=1" SIMCTL_CHILD_BZ_ROUTE=$r T 90 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "store $r launch $k hung" >> shots/runs.txt
+                sleep 30
+                if T 120 xcrun simctl io "$UDID" screenshot "shots/store-$r.png" >/dev/null 2>&1 && [ -s "shots/store-$r.png" ]; then break; fi
+                echo "store $r no shot ($k)" >> shots/runs.txt; rm -f "shots/store-$r.png"
+              done
             done
             sips -g pixelWidth -g pixelHeight shots/store-home.png >> shots/runs.txt 2>&1 || true
             exit 0
