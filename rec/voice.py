@@ -85,9 +85,10 @@ def scores(v, refs):
         if sims: out[k] = round(sum(sims[:3]) / len(sims[:3]), 3)
     return out
 
-def decide(v, scheduled, refs):
-    """→ (imam_id, how, sims): how = voice (another imam's voice, clearly), schedule-voice (the schedule's imam, heard),
-    schedule (no voiceprints to tell), unknown (not the schedule's imam's voice, nor clearly anyone's — kept, to be checked)"""
+def decide(v, scheduled, refs, backup=''):
+    """→ (imam_id, how, sims): how = voice (another imam's voice, clearly — or the timetable's backup, heard), schedule-voice
+    (the schedule's imam, heard), schedule (no voiceprints to tell), unknown (not the schedule's imam's voice, nor clearly
+    anyone's — kept, to be checked)"""
     sims = scores(v, refs)
     if not sims: return scheduled, 'schedule', sims
     best = max(sims, key=sims.get); bs = sims[best]
@@ -96,6 +97,11 @@ def decide(v, scheduled, refs):
     if best == scheduled and bs >= CONFIRM: return scheduled, 'schedule-voice', sims
     if best != scheduled and bs >= OVERRIDE and bs - second >= MARGIN: return best, 'voice', sims
     if ss is not None and ss >= CONFIRM and bs - ss < MARGIN: return scheduled, 'schedule-voice', sims
+    # 13 Dec (the owner: «ياخد بعين الاعتبار الاحتياطي كمان»): the timetable's backup leads in the imam's place — heard as
+    # surely as the imam would be (Fajr in Madinah: Khalid al-Muhanna, the backup, 0.374 with only his studio prints, behind
+    # a stranger's 0.51 by 0.136 — the timetable's barhaji was told, late). Otherwise the voices decide as before.
+    sb = sims.get(backup) if backup and backup != scheduled else None
+    if sb is not None and sb >= CONFIRM and bs - sb < MARGIN: return backup, 'voice', sims
     # 7 Dec: no imam in the schedule (Maghrib in Madinah, 6 Dec: Ali al-Hudhaifi, 0.398 and 0.12 ahead — no name was
     # written): the closest voice is taken when it is clearly the closest
     if not scheduled and bs >= NOSCHED and bs - second >= NOSCHED_MARGIN: return best, 'voice', sims

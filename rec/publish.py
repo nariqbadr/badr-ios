@@ -35,6 +35,7 @@ def surah_names():
     try: return [s['name'].replace('سُورَةُ ', '').replace('سورة ', '') for s in json.loads(http('https://api.alquran.cloud/v1/meta')[1])['data']['surahs']['references']]
     except Exception: return []
 
+BACKUP = ''
 def imam_key():
     """the week's imam for this prayer from the site (a day's change first)"""
     try:
@@ -42,7 +43,10 @@ def imam_key():
         for o in im.get('overrides') or []:
             if o.get('mosque') == MOSQUE and o.get('date') == DATE and o.get('prayer') == PRAYER and o.get('imam'): return o['imam']
         w = im.get(MOSQUE) or {}
-        if w.get('from', '') <= DATE <= w.get('to', ''): return ((w.get('slots') or {}).get(PRAYER) or {}).get('imam', '')
+        if w.get('from', '') <= DATE <= w.get('to', ''):
+            sl = (w.get('slots') or {}).get(PRAYER) or {}
+            global BACKUP; BACKUP = sl.get('backup', '') or ''   # 13 Dec: the backup, heard, is named too (rec/voice.py)
+            return sl.get('imam', '')
     except Exception as e: log('imam lookup failed:', str(e)[:120])
     return ''
 
@@ -100,7 +104,7 @@ def main():
             import voice
             v = json.load(open(f'{OUT}/voice_v.json'))['v']
             refs = voice.references(os.environ.get('RECLOG', '/tmp/rlog'))
-            ik2, how, sims = voice.decide(v, ik, refs)
+            ik2, how, sims = voice.decide(v, ik, refs, BACKUP)
             top = sorted(sims.items(), key=lambda x: -x[1])[:3]
             log(f'imam: schedule {ik or "-"} -> {ik2 or "-"} ({how}); closest voices {top}')
             json.dump({'imam': ik2, 'scheduled': ik, 'how': how, 'sims': dict(top), 'v': v, 'sure': how in ('voice', 'schedule-voice') or (how == 'schedule' and bool(ik) and max(sims.values(), default=0) < 0.15)},

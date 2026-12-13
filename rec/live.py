@@ -45,6 +45,20 @@ def scheduled(d, friday):
     except Exception: pass
     return ''
 
+def backup_of(d, friday):
+    """the timetable's backup imam for this prayer (13 Dec): he leads when the imam is away"""
+    try:
+        im = d['site']['live']['imams']
+        for o in im.get('overrides') or []:
+            if o.get('mosque') == MOSQUE and o.get('date') == DATE and o.get('prayer') == PRAYER and o.get('imam'): return o.get('backup') or ''
+        w = im.get(MOSQUE) or {}
+        if w.get('from', '') <= DATE <= w.get('to', ''):
+            sl = w.get('slots') or {}
+            if friday and PRAYER == 'dhuhr' and (sl.get('jumuah') or {}).get('imam'): return sl['jumuah'].get('backup') or ''
+            return (sl.get(PRAYER) or {}).get('backup', '') or ''
+    except Exception: pass
+    return ''
+
 def iqama_min(d):
     try:
         v = int(((d['site']['live'].get('timing') or {}).get(MOSQUE) or {}).get('iqama', {}).get(PRAYER) or 0)
@@ -89,6 +103,7 @@ def main():
     adhan = rec.prayer_time(MOSQUE, PRAYER, dt.date.fromisoformat(DATE))
     friday = adhan.weekday() == 4
     ik0 = scheduled(d, friday)
+    bk0 = backup_of(d, friday)
     iq = iqama_min(d)
     # Friday's dhuhr: the khatib comes up a few minutes after the adhan; his khutbah is his voice
     # the iqama comes earlier than the timetable's minutes at times (5 Dec Fajr in Makkah: 17½ minutes after the adhan, not 25):
@@ -96,7 +111,7 @@ def main():
     begin = adhan + dt.timedelta(minutes=(3 if friday and PRAYER == 'dhuhr' else 5))
     fallback = adhan + dt.timedelta(minutes=(45 if friday and PRAYER == 'dhuhr' else iq + (2 if SILENT else 8)))
     stop = fallback + dt.timedelta(minutes=2)
-    log('adhan', adhan.strftime('%H:%M'), '· listening from', begin.strftime('%H:%M'), '· the timetable says', ik0 or '—')
+    log('adhan', adhan.strftime('%H:%M'), '· listening from', begin.strftime('%H:%M'), '· the timetable says', ik0 or '—', '· backup', bk0 or '—')
     if now > stop and not TEST: log('too late for this prayer'); return
     voice, refs = tools()
     os.makedirs(DIR, exist_ok=True)
@@ -139,7 +154,7 @@ def main():
             if len(pcm) < 16000 * 8 or float(np.sqrt((pcm ** 2).mean())) < 0.01: last = None; continue
             v = voice.embed(pcm, [(0, len(pcm) / 16000)], win=5.0)
             if not v: last = None; continue
-            ik, how, sims = voice.decide(v, ik0, refs)
+            ik, how, sims = voice.decide(v, ik0, refs, bk0)
             top = sorted(sims.items(), key=lambda x: -x[1])[:2]
             log(t_now().strftime('%H:%M:%S') if TEST else '', os.path.basename(s), '→', ik, how, [(k, round(x, 3)) for k, x in top])
             sure = how in ('voice', 'schedule-voice') and ik
