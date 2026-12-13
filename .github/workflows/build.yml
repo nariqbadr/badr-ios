@@ -58,6 +58,7 @@ jobs:
           FLIP: ${{ contains(github.event.head_commit.message, '[flip]') }}
           VT: ${{ contains(github.event.head_commit.message, '[vt]') || contains(github.event.head_commit.message, '[vtonly]') }}
           RD: ${{ contains(github.event.head_commit.message, '[rd]') }}
+          STORE: ${{ contains(github.event.head_commit.message, '[store]') }}
         continue-on-error: true
         timeout-minutes: 75
         run: |
@@ -66,14 +67,16 @@ jobs:
           xcodebuild -project BadrTilawat.xcodeproj -scheme BadrTilawat -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild ONLY_ACTIVE_ARCH=YES ARCHS=x86_64 \
             CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep -E "error:" sim.log | head -40 > shots/sim-errors.txt; exit 0; }
+          # [store] (13 Dec): the App Store's screenshots — the largest iPhone (6.9", 1320×2868), full size PNG
+          if [ "$STORE" = true ]; then export SIMPAT='iPhone \d+ Pro Max$'; fi
           UDID=$(xcrun simctl list devices available -j | python3 -c "
-          import json,sys,re
+          import json,sys,re,os
           d=json.load(sys.stdin)['devices']; best=None
           for rt,devs in d.items():
             if 'iOS' not in rt: continue
             v=tuple(int(x) for x in re.findall(r'\d+',rt.split('iOS')[-1]))
             for x in devs:
-              if re.match(r'iPhone \d+( Pro)?$',x['name']) and (best is None or v>best[0]): best=(v,x['udid'],x['name'],rt)
+              if re.match(os.environ.get('SIMPAT') or r'iPhone \d+( Pro)?$',x['name']) and (best is None or v>best[0]): best=(v,x['udid'],x['name'],rt)
           print(best[1]); print(best[2],best[3],file=sys.stderr)")
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 || true
@@ -91,6 +94,15 @@ jobs:
           # Community 2.0 (2.10.204) with the app's sample community (BZ_DEMO=1; every feature on: BZ_FEATURES=all — the live site
           # has none yet): the composer's preview before ✓ (a video, photos), the attached photos with ALT and the ring counter,
           # [wn]: the new What's New (2.10.215) — its top, the prayer card, the community — dark and light; then stop
+          # [store]: one screen each, the look a person sees first (no intro, no «what's new»), then stop
+          if [ "$STORE" = true ]; then
+            for r in home mushaf recitations watch live prayer adhkar maker clip cmfeed widgets; do
+              SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_NOWN=1 SIMCTL_CHILD_BZ_DEMO=1 SIMCTL_CHILD_BZ_FEATURES=all SIMCTL_CHILD_BZ_SET="tajweed=1" SIMCTL_CHILD_BZ_ROUTE=$r T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
+              sleep 22; T 20 xcrun simctl io "$UDID" screenshot "shots/store-$r.png" >/dev/null 2>&1 || echo "store $r no shot" >> shots/runs.txt
+            done
+            sips -g pixelWidth -g pixelHeight shots/store-home.png >> shots/runs.txt 2>&1 || true
+            exit 0
+          fi
           if [ "$WN" = true ]; then
             for th in dark default; do for r in whatsnew whatsnew2 whatsnew3; do
               SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_WX=3,24 SIMCTL_CHILD_BZ_SET="theme=$th" SIMCTL_CHILD_BZ_ROUTE=$r T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true
