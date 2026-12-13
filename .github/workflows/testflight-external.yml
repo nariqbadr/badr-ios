@@ -1,0 +1,24 @@
+name: TestFlight to the external testers
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "The build number (e.g. 297)"
+        required: true
+      version:
+        description: "Its version (e.g. 2.10.319), optional"
+        required: false
+permissions:
+  contents: read
+jobs:
+  external:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pyjwt cryptography requests
+      - run: python3 scripts/tf_external.py "${{ inputs.build }}" "${{ inputs.version }}"
