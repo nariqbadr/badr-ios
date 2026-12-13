@@ -1,0 +1,2 @@
+NOW {'key': 'mk-2026-12-13-fajr', 'mosque': 'mk', 'prayer': 'fajr', 'date': '2026-12-13', 'imam': 'maher', 'how': 'schedule-voice', 'at': '2026-12-13T02:46:35+00:00'}
+NOW {'key': 'md-2026-12-13-fajr', 'mosque': 'md', 'prayer': 'fajr', 'date': '2026-12-13', 'imam': 'barhaji', 'how': 'schedule', 'at': '2026-12-13T03:06:02+00:00'}
