@@ -43,6 +43,21 @@ if not any(x['attributes'].get('whatsNew') for x in have):
             if a['locale'] in mine: call('PATCH', f"/betaBuildLocalizations/{mine[a['locale']]}", json={'data': {'type': 'betaBuildLocalizations', 'id': mine[a['locale']], 'attributes': {'whatsNew': a['whatsNew']}}})
             else: call('POST', '/betaBuildLocalizations', json={'data': {'type': 'betaBuildLocalizations', 'attributes': {'locale': a['locale'], 'whatsNew': a['whatsNew']}, 'relationships': {'build': {'data': {'type': 'builds', 'id': bid}}}}})
         print('what to test: from build', p['attributes'].get('version'), [x['attributes']['locale'] for x in loc]); break
+# 13 Dec (the owner): when another build of this version waits for Beta App Review, wait for its approval first (up to
+# 5½ hours) — then this one goes to the testers at once, the version being reviewed; a second submission would only queue
+pv = b.get('relationships', {}).get('preReleaseVersion', {}).get('data', {}) or {}
+pvid = pv.get('id') or call('GET', f'/builds/{bid}/preReleaseVersion').json().get('data', {}).get('id')
+def ext_state(x): return call('GET', f'/builds/{x}/buildBetaDetail').json().get('data', {}).get('attributes', {}).get('externalBuildState', '')
+others = [x['id'] for x in call('GET', f'/preReleaseVersions/{pvid}/builds?limit=20').json().get('data', []) if x['id'] != bid] if pvid else []
+t0 = time.time()
+while others:
+    sts = {x: ext_state(x) for x in others}
+    print('the version\'s other builds:', sorted(set(sts.values())), flush=True)
+    if any(v in ('BETA_APPROVED', 'IN_BETA_TESTING') for v in sts.values()): print('the version is approved — on'); break
+    if any(v == 'BETA_REJECTED' for v in sts.values()): sys.exit('the other build was rejected by Beta App Review — nothing sent')
+    if not any(v in ('WAITING_FOR_BETA_REVIEW', 'IN_BETA_REVIEW') for v in sts.values()): print('no other build in review — on'); break
+    if time.time() - t0 > 5.5 * 3600: sys.exit('still in review after 5½ hours — run this again later')
+    time.sleep(120)
 # every external group
 groups = call('GET', f'/apps/{app}/betaGroups?limit=50').json().get('data', [])
 ext = [g for g in groups if not g['attributes'].get('isInternalGroup')]

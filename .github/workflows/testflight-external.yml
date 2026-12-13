@@ -13,7 +13,7 @@ permissions:
 jobs:
   external:
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 355
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
