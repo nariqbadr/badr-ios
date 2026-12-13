@@ -17,8 +17,11 @@ enum NoticeFeed {
         if u["adhan"] != nil || u["iqama"] != nil || id.hasSuffix("-test") { return }
         if c.title.isEmpty && c.body.isEmpty { return }
         var l = d.array(forKey: "pushLog") as? [[String: Any]] ?? []
-        if l.contains(where: { ($0["id"] as? String) == id }) { return }
-        l.insert(["id": id, "title": c.title, "body": c.body, "at": at.timeIntervalSince1970,
+        // 13 Dec: a notification repeated each day (the wird) keeps one identifier — it was taken as logged already and
+        // only its first day ever showed. One shown is its identifier and its moment (a minute either way: the same one)
+        let ts = at.timeIntervalSince1970
+        if l.contains(where: { (($0["rid"] as? String) ?? ($0["id"] as? String)) == id && abs(($0["at"] as? Double ?? 0) - ts) < 90 }) { return }
+        l.insert(["id": id + "@" + String(Int(ts)), "rid": id, "title": c.title, "body": c.body, "at": at.timeIntervalSince1970,
                   "track": u["track"] as? String ?? "", "open": u["open"] as? String ?? ""], at: 0)
         let cut = Date().addingTimeInterval(-30 * 86400).timeIntervalSince1970
         d.set(Array(l.filter { ($0["at"] as? Double ?? 0) > cut }.prefix(80)), forKey: "pushLog")
