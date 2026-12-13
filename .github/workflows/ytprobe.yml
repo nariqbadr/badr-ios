@@ -8,14 +8,11 @@ jobs:
     steps:
       - run: |
           mkdir p && cd p
-          set +e; for t in 1 2 3; do curl -s -m 60 -w "home %{http_code} %{time_total}\n" -o /dev/null https://bawazirquran.com/; curl -s -m 90 -A "Mozilla/5.0" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data&nc=$(date +%s)" -o d.json; [ -s d.json ] && break; sleep 10; done
-          python3 -c "
-          import json; d=json.load(open('d.json')); d=d.get('data',d); print('rev', d.get('rev'))
-          for p in d['site']['live']['imams']['people']:
-              if p['id'] in ('turki','dosari','shamsan'): print('P', p['id'], p.get('photo')); print('R', p['id'], ascii(p.get('photo')))
+          set +e; for t in 1 2 3; do curl -s -m 90 -A "Mozilla/5.0" "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=imams_led&nc=$(date +%s)" -o l.json; [ -s l.json ] && break; sleep 10; done
+          date -u; python3 -c "
+          import json; d=json.load(open('l.json'))
+          for x in d.get('now',[]): print('NOW', x)
+          for x in d.get('items',[])[-6:]: print('ITEM', x)
           " | tee o.txt
-          grep '^P turki' o.txt | awk '{print $3}' > u.txt
-          U=$(cat u.txt); echo "U=$U"
-          echo "noref: $(curl -s -m 30 -A 'Mozilla/5.0' -o a.bin -w '%{http_code} %{content_type} %{size_download}' "$U")"
-          echo "ref: $(curl -s -m 30 -A 'Mozilla/5.0' -H 'Referer: https://bawazirquran.com/dashboard/' -o b.bin -w '%{http_code} %{content_type} %{size_download}' "$U")"
-          file -b a.bin | cut -c1-80; head -c 300 a.bin | tr -cd '[:print:]' | head -c 300; echo
+      - run: |
+          cd p && git init -q && git checkout -q -b ytprobe-out && git add o.txt l.json && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm out && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ytprobe-out
