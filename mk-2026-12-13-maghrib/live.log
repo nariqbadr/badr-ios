@@ -1,0 +1,27 @@
+14:23:35 [live] adhan 17:40 · listening from 17:45 · the timetable says baleela · backup shamsan
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+14:24:03 [live] voice tools ready — 20 imams
+14:45:01 [live] listening ( aloula )
+14:45:05 [live]  s00000.wav → baleela unknown [('turki', 0.266), ('hudhaifi', 0.223)]
+14:45:24 [live]  s00001.wav → baleela unknown [('buayjan', 0.25), ('turki', 0.215)]
+14:45:34 [live]  s00002.wav → baleela unknown [('maher', 0.223), ('buayjan', 0.212)]
+14:45:53 [live]  s00003.wav → baleela unknown [('hudhaifi', 0.248), ('buayjan', 0.176)]
+14:46:04 [live]  s00004.wav → baleela unknown [('buayjan', 0.207), ('turki', 0.197)]
+14:46:23 [live]  s00005.wav → baleela unknown [('muhanna', 0.211), ('buayjan', 0.187)]
+14:46:36 [live]  s00006.wav → baleela unknown [('hudhaifi', 0.211), ('turki', 0.2)]
+14:46:52 [live]  s00007.wav → baleela unknown [('buayjan', 0.248), ('maher', 0.218)]
+14:47:05 [live]  s00008.wav → baleela unknown [('turki', 0.238), ('buayjan', 0.22)]
+14:47:24 [live]  s00009.wav → baleela unknown [('khayyat', 0.212), ('buayjan', 0.199)]
+14:47:34 [live]  s00010.wav → baleela unknown [('turki', 0.279), ('khayyat', 0.19)]
+14:47:53 [live]  s00011.wav → baleela unknown [('hudhaifi', 0.218), ('turki', 0.179)]
+14:48:06 [live]  s00012.wav → baleela unknown [('turki', 0.234), ('buayjan', 0.199)]
+14:48:23 [live]  s00013.wav → baleela unknown [('hudhaifi', 0.197), ('maher', 0.177)]
+14:48:36 [live]  s00014.wav → baleela unknown [('buayjan', 0.206), ('hudhaifi', 0.187)]
+14:48:55 [live]  s00015.wav → baleela unknown [('buayjan', 0.355), ('qarafi', 0.157)]
+14:49:05 [live]  s00016.wav → baleela unknown [('alsheikh', 0.241), ('thubaiti', 0.229)]
+14:49:24 [live]  s00017.wav → baleela unknown [('buayjan', 0.229), ('alsheikh', 0.196)]
+14:49:37 [live]  s00018.wav → baleela schedule-voice [('baleela', 0.448), ('turki', 0.341)]
+14:50:08 [live]  s00020.wav → baleela schedule-voice [('baleela', 0.539), ('budair', 0.296)]
+14:50:15 [live]  s00021.wav → baleela schedule-voice [('baleela', 0.557), ('turki', 0.303)]
+14:50:30 [live] told: baleela schedule-voice → {"ok": true, "sent": 189}
+14:50:33 [live] done
