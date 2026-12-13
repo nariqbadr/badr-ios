@@ -1,0 +1,22 @@
+14:23:38 [live] adhan 17:35 · listening from 17:40 · the timetable says hudhaifi · backup buayjan
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+14:24:12 [live] voice tools ready — 20 imams
+14:40:01 [live] listening ( aloula )
+14:40:05 [live]  s00000.wav → hudhaifi unknown [('turki', 0.178), ('maghamsi', 0.151)]
+14:40:24 [live]  s00001.wav → hudhaifi unknown [('sudais', 0.204), ('hudhaifi', 0.176)]
+14:40:35 [live]  s00002.wav → hudhaifi unknown [('turki', 0.177), ('sudais', 0.152)]
+14:40:54 [live]  s00003.wav → hudhaifi unknown [('turki', 0.162), ('maghamsi', 0.151)]
+14:41:07 [live]  s00004.wav → hudhaifi unknown [('turki', 0.179), ('khayyat', 0.156)]
+14:41:23 [live]  s00005.wav → hudhaifi unknown [('turki', 0.15), ('maghamsi', 0.14)]
+14:41:37 [live]  s00006.wav → hudhaifi unknown [('turki', 0.168), ('budair', 0.119)]
+14:41:53 [live]  s00007.wav → hudhaifi unknown [('turki', 0.166), ('maghamsi', 0.121)]
+14:42:06 [live]  s00008.wav → hudhaifi unknown [('alihudhaifi', 0.245), ('sudais', 0.202)]
+14:42:25 [live]  s00009.wav → hudhaifi unknown [('sudais', 0.337), ('turki', 0.18)]
+14:42:36 [live]  s00010.wav → hudhaifi unknown [('sudais', 0.369), ('alihudhaifi', 0.196)]
+14:42:55 [live]  s00011.wav → hudhaifi unknown [('sudais', 0.408), ('hudhaifi', 0.256)]
+14:43:08 [live]  s00012.wav → hudhaifi unknown [('turki', 0.287), ('hudhaifi', 0.259)]
+14:43:24 [live]  s00013.wav → hudhaifi unknown [('sudais', 0.384), ('hudhaifi', 0.145)]
+14:43:38 [live]  s00014.wav → hudhaifi schedule-voice [('hudhaifi', 0.447), ('buayjan', 0.215)]
+14:43:54 [live]  s00015.wav → hudhaifi schedule-voice [('hudhaifi', 0.499), ('barhaji', 0.254)]
+14:43:59 [live] told: hudhaifi schedule-voice → {"ok": true, "sent": 189}
+14:44:02 [live] done
