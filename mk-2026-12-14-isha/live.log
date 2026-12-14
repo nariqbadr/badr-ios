@@ -1,0 +1,35 @@
+15:53:32 [live] adhan 19:11 · listening from 19:16 · the timetable says shamsan · backup baleela
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+15:54:31 [live] voice tools ready — 20 imams
+16:16:01 [live] listening ( aloula )
+16:16:04 [live]  s00000.wav → shamsan unknown [('hudhaifi', 0.238), ('turki', 0.223)]
+16:16:22 [live]  s00001.wav → shamsan unknown [('turki', 0.292), ('khayyat', 0.229)]
+16:16:35 [live]  s00002.wav → shamsan unknown [('turki', 0.23), ('buayjan', 0.19)]
+16:16:53 [live]  s00003.wav → shamsan unknown [('muhanna', 0.2), ('khayyat', 0.184)]
+16:17:05 [live]  s00004.wav → shamsan unknown [('khayyat', 0.175), ('muhanna', 0.167)]
+16:17:21 [live]  s00005.wav → shamsan unknown [('muhanna', 0.191), ('khayyat', 0.14)]
+16:17:33 [live]  s00006.wav → shamsan unknown [('muhanna', 0.173), ('khayyat', 0.153)]
+16:17:51 [live]  s00007.wav → shamsan unknown [('khayyat', 0.193), ('maghamsi', 0.189)]
+16:18:03 [live]  s00008.wav → shamsan unknown [('khayyat', 0.189), ('alihudhaifi', 0.147)]
+16:18:16 [live]  s00009.wav → shamsan unknown [('ghazzawi', 0.174), ('khayyat', 0.153)]
+16:18:34 [live]  s00010.wav → shamsan unknown [('muhanna', 0.19), ('khayyat', 0.175)]
+16:18:52 [live]  s00011.wav → shamsan unknown [('khayyat', 0.177), ('ghazzawi', 0.149)]
+16:19:05 [live]  s00012.wav → shamsan unknown [('ghazzawi', 0.197), ('maghamsi', 0.186)]
+16:19:23 [live]  s00013.wav → shamsan unknown [('khayyat', 0.227), ('ghazzawi', 0.219)]
+16:19:35 [live]  s00014.wav → shamsan unknown [('khayyat', 0.201), ('maghamsi', 0.192)]
+16:19:53 [live]  s00015.wav → shamsan unknown [('muhanna', 0.168), ('khayyat', 0.159)]
+16:20:06 [live]  s00016.wav → shamsan unknown [('muhanna', 0.176), ('alihudhaifi', 0.174)]
+16:20:18 [live]  s00017.wav → shamsan unknown [('khayyat', 0.238), ('alihudhaifi', 0.19)]
+16:20:36 [live]  s00018.wav → shamsan unknown [('khayyat', 0.201), ('maghamsi', 0.173)]
+16:20:49 [live]  s00019.wav → shamsan unknown [('khayyat', 0.19), ('muhanna', 0.171)]
+16:21:04 [live]  s00020.wav → shamsan unknown [('muhanna', 0.196), ('maher', 0.162)]
+16:21:16 [live]  s00021.wav → shamsan unknown [('alihudhaifi', 0.191), ('maghamsi', 0.182)]
+16:21:31 [live]  s00022.wav → shamsan unknown [('muhanna', 0.162), ('khayyat', 0.152)]
+16:21:53 [live]  s00023.wav → shamsan unknown [('alihudhaifi', 0.246), ('sudais', 0.179)]
+16:22:02 [live]  s00024.wav → shamsan unknown [('alihudhaifi', 0.294), ('ghazzawi', 0.24)]
+16:22:17 [live]  s00025.wav → shamsan unknown [('ghazzawi', 0.219), ('dosari', 0.166)]
+16:22:33 [live]  s00026.wav → shamsan unknown [('shamsan', 0.191), ('juhany', 0.145)]
+16:22:45 [live]  s00027.wav → shamsan schedule-voice [('shamsan', 0.475), ('alsheikh', 0.287)]
+16:23:03 [live]  s00028.wav → shamsan schedule-voice [('shamsan', 0.675), ('muhanna', 0.386)]
+16:23:04 [live] told: shamsan schedule-voice → {"ok": true, "sent": 193}
+16:23:07 [live] done
