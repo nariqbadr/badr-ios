@@ -153,6 +153,19 @@ def main():
     # nobody is told before the iqama is near (14 Dec: on 7 of the 21 prayers the broadcast's recitations while waiting — a
     # recording of an imam — were taken 5–13 minutes before the prayer); the silent prayers as before
     tell_from = begin if SILENT else adhan + dt.timedelta(minutes=max(iq - 3, 6))
+    # (14 Dec, on trial: LIVE_IQAMA_WORDS=1) the iqama heard in the words — «قد قامت الصلاة», «استووا» — opens the way at
+    # once: the timetable's iqama minutes are longer than the mosque's at times (the imam told 4–6 min late on the replay)
+    words = None
+    if os.environ.get('LIVE_IQAMA_WORDS') == '1' and not SILENT:
+        try:
+            subprocess.run('pip install -q faster-whisper', shell=True, check=True, timeout=300)
+            from faster_whisper import WhisperModel
+            words = WhisperModel(os.environ.get('LIVE_WHISPER', 'base'), device='cpu', compute_type='int8', cpu_threads=2)
+            log('the iqama listened for in the words')
+        except Exception as e: log('no words model:', str(e)[:120])
+    import re as _re
+    IQ_WORDS = _re.compile(r'قامت|قامة الصلا|استو|سوو|اعتدلو|سدوا')
+    heard_iq = False
     prints = []   # every voiced piece's print with its time: the prayer's imam learns from them afterwards (rec/publish.py)
     import numpy as np
     t_now = (lambda: clock[0]) if TEST else (lambda: dt.datetime.now(AST))
@@ -186,6 +199,14 @@ def main():
             if not v: last = None; continue
             ik, how, sims = voice.decide(v, ik0, refs, bk0)
             top = sorted(sims.items(), key=lambda x: -x[1])[:2]
+            if words is not None and not heard_iq and t_now() < tell_from and t_now() >= adhan + dt.timedelta(minutes=3):
+                try:
+                    seg, _ = words.transcribe(buf[-1].astype('float32'), language='ar', beam_size=1, vad_filter=False, condition_on_previous_text=False)
+                    tx = ' '.join(x.text for x in seg)
+                    if IQ_WORDS.search(tx):
+                        heard_iq = True; tell_from = t_now(); lean_from = t_now()
+                        log('the iqama heard:', tx.strip()[:60])
+                except Exception as e: log('words failed:', str(e)[:80])
             try:
                 at = (begin + dt.timedelta(seconds=PIECE * (len(seen) - 1))) if TEST else dt.datetime.fromtimestamp(os.path.getmtime(s) - PIECE, AST)
                 prints.append({'at': at.isoformat(), 'v': [round(x, 5) for x in v]})
