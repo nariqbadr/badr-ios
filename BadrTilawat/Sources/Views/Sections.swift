@@ -305,7 +305,8 @@ private struct Wave: View {
 private struct InlineVideo: View {
     let url: URL
     @State private var p: AVPlayer?
-    var body: some View { VideoPlayer(player: p).onAppear { if p == nil { p = AVPlayer(url: url); p?.play() } }.onDisappear { p?.pause() } }
+    // 14 Dec: the player that keeps the status bar (time, battery) while it plays, as the community's
+    var body: some View { Group { if let p { KeepBarVideo(player: p) } else { Color.black } }.onAppear { if p == nil { p = AVPlayer(url: url); p?.play() } }.onDisappear { p?.pause() } }
 }
 
 /// One sheikh on «عن الشيخ»: the main one (the dashboard's page) or one beside him (about.people: Sheikh Badr…)

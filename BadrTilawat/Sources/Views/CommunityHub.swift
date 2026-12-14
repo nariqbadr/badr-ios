@@ -202,7 +202,7 @@ final class KeepBarPlayerVC: AVPlayerViewController {
     override var prefersStatusBarHidden: Bool { false }
     override var childForStatusBarHidden: UIViewController? { nil }
 }
-struct InlineVideo: UIViewControllerRepresentable {
+struct KeepBarVideo: UIViewControllerRepresentable {
     let player: AVPlayer
     func makeUIViewController(context: Context) -> KeepBarPlayerVC {
         let v = KeepBarPlayerVC(); v.player = player; v.videoGravity = .resizeAspect
@@ -226,7 +226,7 @@ struct VideoPostPlayer: View {
     var body: some View {
         ZStack {
             Color.black
-            if let p { InlineVideo(player: p).onAppear { PostVideoNow.seen() }.onDisappear { PostVideoNow.gone(p) } }
+            if let p { KeepBarVideo(player: p).onAppear { PostVideoNow.seen() }.onDisappear { PostVideoNow.gone(p) } }
             else { Button { AudioPlayer.shared.pause(); if let x = PostVideoNow.get(url) { p = x; x.play() } } label: { SiteIcon(name: "play", size: 34, color: c.onGold).frame(width: 60, height: 60).background(Circle().fill(c.goldBrush)) }.accessibilityLabel(tr("تشغيل الفيديو")) }
         }
         // the same video already playing elsewhere (the feed, before its post opened): this one shows it, going on
