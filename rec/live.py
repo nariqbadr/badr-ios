@@ -187,7 +187,7 @@ def main():
             log('the iqama listened for in the words')
         except Exception as e: log('no words model:', str(e)[:120])
     import re as _re
-    IQ_WORDS = _re.compile(r'قامت|قامة الصلا|استو|سوو|اعتدلو|سدوا')
+    IQ_WORDS = _re.compile(r'قامت|قامة الصلا|قد قا|قد قو|استو|سوو|اعتدلو|سدوا')
     heard_iq = False
     prints = []   # every voiced piece's print with its time: the prayer's imam learns from them afterwards (rec/publish.py)
     import numpy as np
