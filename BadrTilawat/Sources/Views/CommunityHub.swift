@@ -196,6 +196,29 @@ private struct ZoomImage: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { if users == 0, let p, p === player { p.pause() } }
     }
 }
+/// 14 Dec: SwiftUI's VideoPlayer took the status bar away (the time, the battery…) while a post's video played, and it
+/// stayed away; the same player in a controller that always keeps it (its full screen still hides it, as videos do)
+final class KeepBarPlayerVC: AVPlayerViewController {
+    override var prefersStatusBarHidden: Bool { false }
+    override var childForStatusBarHidden: UIViewController? { nil }
+}
+struct InlineVideo: UIViewControllerRepresentable {
+    let player: AVPlayer
+    func makeUIViewController(context: Context) -> KeepBarPlayerVC {
+        let v = KeepBarPlayerVC(); v.player = player; v.videoGravity = .resizeAspect
+        v.entersFullScreenWhenPlaybackBegins = false; v.exitsFullScreenWhenPlaybackEnds = true
+        v.view.backgroundColor = .black
+        return v
+    }
+    func updateUIViewController(_ v: KeepBarPlayerVC, context: Context) {
+        if v.player !== player { v.player = player }
+        v.setNeedsStatusBarAppearanceUpdate()
+    }
+    static func dismantleUIViewController(_ v: KeepBarPlayerVC, coordinator: ()) {
+        // leaving: the bar is asked for again, so it comes back at once
+        DispatchQueue.main.async { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.forEach { $0.setNeedsStatusBarAppearanceUpdate() } }
+    }
+}
 struct VideoPostPlayer: View {
     let url: String
     @State private var p: AVPlayer?
@@ -203,11 +226,15 @@ struct VideoPostPlayer: View {
     var body: some View {
         ZStack {
             Color.black
-            if let p { VideoPlayer(player: p).onAppear { PostVideoNow.seen() }.onDisappear { PostVideoNow.gone(p) } }
+            if let p { InlineVideo(player: p).onAppear { PostVideoNow.seen() }.onDisappear { PostVideoNow.gone(p) } }
             else { Button { AudioPlayer.shared.pause(); if let x = PostVideoNow.get(url) { p = x; x.play() } } label: { SiteIcon(name: "play", size: 34, color: c.onGold).frame(width: 60, height: 60).background(Circle().fill(c.goldBrush)) }.accessibilityLabel(tr("تشغيل الفيديو")) }
         }
         // the same video already playing elsewhere (the feed, before its post opened): this one shows it, going on
         .onAppear { if p == nil, PostVideoNow.url == url, let x = PostVideoNow.player, x.rate > 0 || x.currentTime().seconds > 0 { p = x } }
+        #if targetEnvironment(simulator)
+        // the simulator's check (BZ_CMPLAY=1): the first video of the feed plays by itself, so the status bar can be looked at
+        .onAppear { if ProcessInfo.processInfo.environment["BZ_CMPLAY"] == "1", PostVideoNow.player == nil, let x = PostVideoNow.get(url) { p = x; x.play() } }
+        #endif
         // another video began: this one goes back to its button
         .onReceive(Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()) { _ in if let x = p, x !== PostVideoNow.player { x.pause(); p = nil } }
     }

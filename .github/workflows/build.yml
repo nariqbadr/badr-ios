@@ -48,6 +48,7 @@ jobs:
           PLAY: ${{ contains(github.event.head_commit.message, '[play]') }}
           SWEEP: ${{ contains(github.event.head_commit.message, '[sweep]') }}
           CM: ${{ contains(github.event.head_commit.message, '[cm]') }}
+          CMP: ${{ contains(github.event.head_commit.message, '[cmplay]') }}
           LINKS: ${{ contains(github.event.head_commit.message, '[links]') }}
           MKV: ${{ contains(github.event.head_commit.message, '[mkv]') }}
           HEAD_MSG: ${{ github.event.head_commit.message }}
@@ -264,6 +265,16 @@ jobs:
             LK f-dark-chosen "theme=dark" silver
             LK g-marble-iconnavy "theme=marble" navy
             LK h-back-silver "theme=silver" navy
+            cat shots/runs.txt; exit 0
+          fi
+          # [cmplay] (14 Dec): a post's video playing in the feed — the status bar (time, battery) must stay; then stop
+          if [ "${CMP:-}" = true ]; then
+            SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_ROUTE=community T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || true; sleep 60
+            for th in dark silver; do
+              SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_NOWN=1 SIMCTL_CHILD_BZ_CMPLAY=1 SIMCTL_CHILD_BZ_SET="theme=$th" SIMCTL_CHILD_BZ_ROUTE=cmfeed T 40 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "cmplay $th launch hung" >> shots/runs.txt
+              for k in 1 2 3; do sleep 15; T 10 xcrun simctl io "$UDID" screenshot /tmp/p.png >/dev/null 2>&1 && sips -Z 1100 -s format jpeg -s formatOptions 75 /tmp/p.png --out "shots/CMP-$th-$k.jpg" >/dev/null 2>&1 || true; done
+              if T 20 xcrun simctl spawn "$UDID" launchctl list | grep -q UIKitApplication:com.bawazirquran.app; then echo "cmplay $th ok" >> shots/runs.txt; else echo "cmplay $th CRASHED" >> shots/runs.txt; fi
+            done
             cat shots/runs.txt; exit 0
           fi
           if [ "${CM:-}" = true ]; then cmrun; cat shots/runs.txt; exit 0; fi
