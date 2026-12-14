@@ -87,7 +87,9 @@ jobs:
           xcrun simctl privacy "$UDID" grant all com.bawazirquran.app || true
           : > shots/runs.txt
           # a first launch that downloads the site's data (the shots that follow open at once, from the saved copy)
-          SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ROUTE=home xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1; sleep 30
+          echo "installed $(date +%T)" >> shots/runs.txt
+          SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ROUTE=home perl -e 'alarm shift; exec @ARGV' 120 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1; sleep 30
+          echo "first launch $(date +%T)" >> shots/runs.txt
           # a video turned to full screen: the app must stay responsive (it froze — two pages passing the video layer to and
           # fro — and was killed in the background), then sent to the background and back
           T() { perl -e 'alarm shift; exec @ARGV' "$@"; }
@@ -99,17 +101,21 @@ jobs:
           # [wn]: the new What's New (2.10.215) — its top, the prayer card, the community — dark and light; then stop
           # [store]: one screen each, the look a person sees first (no intro, no «what's new»), then stop
           if [ "$VID" = true ]; then
-            xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularMode active --cellularBars 4 --wifiBars 3 || true
+            echo "vid: start $(date +%T)" >> shots/runs.txt
+            T 30 xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularMode active --cellularBars 4 --wifiBars 3 || echo "vid: status bar not set" >> shots/runs.txt
             sleep 45
             # each screen: opened, settled, then 14 s recorded; the list scrolls by itself (DemoScroll) 4 s into it, over 8 s
             for spec in home:700 mushafplay:0 live:650 recitations:900 player:0 fiqh:700 maker:0 cmfeed:900 prayer:500; do
               r=${spec%%:*}; px=${spec##*:}
               SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_NOWN=1 SIMCTL_CHILD_BZ_DEMO=1 SIMCTL_CHILD_BZ_FEATURES=all SIMCTL_CHILD_BZ_SET="tajweed=1" SIMCTL_CHILD_BZ_AUTOSCROLL=$px SIMCTL_CHILD_BZ_AUTOSCROLL_AFTER=26 SIMCTL_CHILD_BZ_AUTOSCROLL_SECS=8 SIMCTL_CHILD_BZ_ROUTE=$r T 90 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "vid $r launch hung" >> shots/runs.txt
               sleep 22
+              echo "vid $r: open $(date +%T)" >> shots/runs.txt
               rm -f "/tmp/v-$r.mov"; xcrun simctl io "$UDID" recordVideo --codec=h264 --force "/tmp/v-$r.mov" >/dev/null 2>&1 &
-              RP=$!; sleep 14; kill -INT $RP 2>/dev/null; wait $RP 2>/dev/null
+              RP=$!; sleep 14; kill -INT $RP 2>/dev/null
+              # (14 Dec: the first try hung for an hour somewhere here) the recorder is given 20 s to write its file, then killed
+              for w in $(seq 1 20); do kill -0 $RP 2>/dev/null || break; sleep 1; done; kill -9 $RP 2>/dev/null || true
               if [ -s "/tmp/v-$r.mov" ]; then
-                avconvert --preset Preset1920x1080 --source "/tmp/v-$r.mov" --output "shots/vid-$r.mp4" --replace >/dev/null 2>&1 || echo "vid $r not converted" >> shots/runs.txt
+                T 90 avconvert --preset Preset1920x1080 --source "/tmp/v-$r.mov" --output "shots/vid-$r.mp4" --replace >/dev/null 2>&1 || echo "vid $r not converted" >> shots/runs.txt
                 ls -la "shots/vid-$r.mp4" >> shots/runs.txt 2>&1
               else echo "vid $r nothing recorded" >> shots/runs.txt; fi
             done
