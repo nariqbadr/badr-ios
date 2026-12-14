@@ -8,7 +8,16 @@ surely (the timetable's, confirmed; or another's, clearly), the site is told (do
 «بدر الحرم — الشيخ بدر بن محمد التركي يتقدم الآن لإمامة صلاة الفجر في المسجد الحرام».
 Dhuhr and Asr are silent: when no voice was sure by a little after the iqama, the timetable's imam is told (how: schedule).
 Every failure here is quiet: the recording, the cut and the publishing go on as before. Secrets never printed."""
-import glob, json, os, subprocess, sys, time, urllib.request, datetime as dt
+import glob, json, os, socket, subprocess, sys, time, urllib.request, datetime as dt
+
+# 14 Dec, Maghrib in Makkah: Sheikh Bandar Baleela was known by his voice at the first takbir (0.52, then 0.69), and the
+# site could not be told — «Network is unreachable» ten times in 15 minutes (the address tried first had no route on the
+# runner). The site's addresses: IPv4 first.
+_gai = socket.getaddrinfo
+def _gai4(host, *a, **k):
+    r = _gai(host, *a, **k)
+    return [x for x in r if x[0] == socket.AF_INET] + [x for x in r if x[0] != socket.AF_INET]
+socket.getaddrinfo = _gai4
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 AST = dt.timezone(dt.timedelta(hours=3))
@@ -32,8 +41,10 @@ def http_json(url, body=None, headers=None, timeout=40):
     with urllib.request.urlopen(req, timeout=timeout) as r: return json.loads(r.read() or b'{}')
 
 def site_data():
-    try: return http_json(f'{SITE}/wp-admin/admin-ajax.php?action=bz&do=data', timeout=60)
-    except Exception as e: log('site data failed:', str(e)[:120]); return {}
+    for k in range(4):
+        try: return http_json(f'{SITE}/wp-admin/admin-ajax.php?action=bz&do=data', timeout=60)
+        except Exception as e: log('site data failed:', str(e)[:120]); time.sleep(10 * (k + 1))
+    return {}
 
 def scheduled(d, friday):
     """the timetable's imam for this prayer (a day's change first; Friday's dhuhr is the jumuah's)"""
@@ -77,11 +88,11 @@ def tell(ik, how):
     if TEST: log('WOULD TELL:', ik, how, 'at', clock_now[0].strftime('%H:%M:%S') if clock_now else ''); return True
     key = os.environ.get('BZ_REC_KEY', '').strip()
     if not key: log('BZ_REC_KEY missing — nobody told'); return False
-    for k in range(3):
+    for k in range(4):
         try:
             r = http_json(f'{SITE}/wp-admin/admin-ajax.php?action=bz_rec&do=imamnow', {'mosque': MOSQUE, 'prayer': PRAYER, 'date': DATE, 'imam_key': ik, 'imam_by': how}, {'X-BZ-Key': key})
             log('told:', ik, how, '→', json.dumps(r, ensure_ascii=False)[:160]); return True
-        except Exception as e: log('tell failed:', str(e)[:160]); time.sleep(5 * (k + 1))
+        except Exception as e: log('tell failed:', str(e)[:160]); time.sleep(3 * (k + 1))
     return False
 
 def tools():
