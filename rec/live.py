@@ -19,7 +19,9 @@ IQAMA = {'fajr': 25, 'dhuhr': 20, 'jumuah': 25, 'asr': 20, 'maghrib': 10, 'isha'
 SILENT = PRAYER in ('dhuhr', 'asr')
 DIR = '/tmp/live'
 # 14 Dec (the owner: «أول ما الإمام يكبّر يجيبه على طول»): shorter pieces, each judged on the last WIN seconds heard
-PIECE = int(os.environ.get('LIVE_PIECE', '15')); WIN = float(os.environ.get('LIVE_WIN', str(PIECE)))
+# tried on the 21 loud prayers kept (14 Dec): 5 s pieces judged on the last 10 s told the right imam 2–45 s after the first
+# takbir (≈20 s; 15 s pieces: ≈35 s); 3 s pieces on 6 s were never sure
+PIECE = int(os.environ.get('LIVE_PIECE', '5')); WIN = float(os.environ.get('LIVE_WIN', '10'))
 REFS_DIR = '/tmp/rlog-live'
 
 def log(*a): print(time.strftime('%H:%M:%S'), '[live]', *a, flush=True)
@@ -137,6 +139,9 @@ def main():
     # backup's) first, clearly ahead of everyone else, three pieces in a row, is taken for his, though below CONFIRM.
     LEAN = float(os.environ.get('VOICE_LEAN', '0.20')); LEAN_MARGIN = float(os.environ.get('VOICE_LEAN_MARGIN', '0.06'))
     lean_from = adhan + dt.timedelta(minutes=max(iq - 1, 3)); leaning = [None, 0]
+    # nobody is told before the iqama is near (14 Dec: on 7 of the 21 prayers the broadcast's recitations while waiting — a
+    # recording of an imam — were taken 5–13 minutes before the prayer); the silent prayers as before
+    tell_from = begin if SILENT else adhan + dt.timedelta(minutes=max(iq - 3, 6))
     prints = []   # every voiced piece's print with its time: the prayer's imam learns from them afterwards (rec/publish.py)
     import numpy as np
     t_now = (lambda: clock[0]) if TEST else (lambda: dt.datetime.now(AST))
@@ -177,7 +182,7 @@ def main():
             except Exception as e: log('print not kept:', str(e)[:80])
             log(t_now().strftime('%H:%M:%S') if TEST else '', os.path.basename(s), '→', ik, how, [(k, round(x, 3)) for k, x in top])
             sure = how in ('voice', 'schedule-voice') and ik
-            if sure and last == (ik, how):
+            if sure and last == (ik, how) and t_now() >= tell_from:
                 told = tell(ik, how); break
             last = (ik, how) if sure else None
             # the lean (14 Dec): the timetable's imam (or his backup) first and clearly ahead, after the iqama, 3 pieces running
