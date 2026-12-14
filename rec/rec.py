@@ -79,11 +79,20 @@ def pts_edge(fn, last=False):
     except Exception: return None
 
 def hls_window(url):
-    """how many seconds the media playlist keeps behind the live edge (logged: 14 Dec)"""
+    """the media playlist's segments: how many, and how many seconds they keep behind the live edge (logged: 14 Dec)"""
     try:
         txt = urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}), timeout=15).read().decode()
-        return round(sum(float(x) for x in re.findall(r'#EXTINF:([0-9.]+)', txt)), 1)
-    except Exception: return None
+        d = [float(x) for x in re.findall(r'#EXTINF:([0-9.]+)', txt)]
+        return len(d), round(sum(d), 1)
+    except Exception: return 0, 0.0
+
+def back_index(url, need=300):
+    """«-live_start_index» to start about «need» seconds behind the live edge (never hours back, if the playlist is a
+    long DVR window), or the oldest segment kept if the playlist is shorter"""
+    n, secs = hls_window(url)
+    if not n: return 0, n, secs
+    per = secs / n
+    return -min(n, max(1, int(need / per) + 1)), n, secs
 
 def list_line(p):
     """a part's line in an ffmpeg concat list: a part recorded again from behind (14 Dec) starts where the one before it ended"""
@@ -119,9 +128,13 @@ def record(a):
         if src == 'globecast' and dt.datetime.now(AST) < adhan + dt.timedelta(minutes=IQAMA_NEAR.get(a.prayer, 15)): dur = min(left, 180)
         save(parts + [{'file': fn, 'wall': t0, 'src': src, 'open': True}])
         fill = back and src == prev_src and prev_last is not None
-        if fill: log('the part before ended early: this one from the oldest kept segment; the playlist keeps', hls_window(url), 's')
+        bi = 0
+        if fill:
+            bi, ns, secs = back_index(url)
+            log(f'the part before ended early: this one from {bi} segments back (the playlist keeps {ns}, {secs} s)')
+            fill = bi < 0
         cur = {'file': fn, 'wall': t0, 'src': src}
-        pr = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-user_agent', UA, '-rw_timeout', '15000000'] + (['-live_start_index', '0'] if fill else []) + ['-i', url, '-map', '0:v:0', '-map', '0:a:0?', '-t', str(dur), '-c', 'copy', fn], stdin=subprocess.DEVNULL)
+        pr = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-user_agent', UA, '-rw_timeout', '15000000'] + (['-live_start_index', str(bi)] if fill else []) + ['-i', url, '-map', '0:v:0', '-map', '0:a:0?', '-t', str(dur), '-c', 'copy', fn], stdin=subprocess.DEVNULL)
         while pr.poll() is None:
             if fill and 'skip' not in cur and time.time() - t0 > 20 and os.path.exists(fn):
                 f0 = pts_edge(fn)
