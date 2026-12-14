@@ -18,6 +18,8 @@ SITE = os.environ.get('SITE_URL', 'https://bawazirquran.com').rstrip('/')
 IQAMA = {'fajr': 25, 'dhuhr': 20, 'jumuah': 25, 'asr': 20, 'maghrib': 10, 'isha': 20}
 SILENT = PRAYER in ('dhuhr', 'asr')
 DIR = '/tmp/live'
+# 14 Dec (the owner: «أول ما الإمام يكبّر يجيبه على طول»): shorter pieces, each judged on the last WIN seconds heard
+PIECE = int(os.environ.get('LIVE_PIECE', '15')); WIN = float(os.environ.get('LIVE_WIN', str(PIECE)))
 REFS_DIR = '/tmp/rlog-live'
 
 def log(*a): print(time.strftime('%H:%M:%S'), '[live]', *a, flush=True)
@@ -66,10 +68,11 @@ def iqama_min(d):
     except Exception: pass
     return IQAMA.get(PRAYER, 20)
 
-TEST = os.environ.get('LIVE_FILE', '')   # a past prayer's recording (from 3 min before its adhan): replayed, nobody told
+TEST = os.environ.get('LIVE_FILE', '')
+clock_now = []   # a past prayer's recording (from 3 min before its adhan): replayed, nobody told
 
 def tell(ik, how):
-    if TEST: log('WOULD TELL:', ik, how); return True
+    if TEST: log('WOULD TELL:', ik, how, 'at', clock_now[0].strftime('%H:%M:%S') if clock_now else ''); return True
     key = os.environ.get('BZ_REC_KEY', '').strip()
     if not key: log('BZ_REC_KEY missing — nobody told'); return False
     for k in range(3):
@@ -102,8 +105,8 @@ def main():
     now = dt.datetime.now(AST)
     adhan = rec.prayer_time(MOSQUE, PRAYER, dt.date.fromisoformat(DATE))
     friday = adhan.weekday() == 4
-    ik0 = scheduled(d, friday)
-    bk0 = backup_of(d, friday)
+    ik0 = os.environ.get('SCHED') if os.environ.get('SCHED') is not None else scheduled(d, friday)
+    bk0 = os.environ.get('BACKUP') if os.environ.get('BACKUP') is not None else backup_of(d, friday)
     iq = iqama_min(d)
     # Friday's dhuhr: the khatib comes up a few minutes after the adhan; his khutbah is his voice
     # the iqama comes earlier than the timetable's minutes at times (5 Dec Fajr in Makkah: 17½ minutes after the adhan, not 25):
@@ -120,14 +123,15 @@ def main():
         # the file starts 3 minutes before the adhan: its pieces from «begin», as the broadcast would have given them
         off = (begin - adhan).total_seconds() + 180
         subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-ss', str(off), '-i', TEST, '-t', str((stop - begin).total_seconds()), '-vn', '-ac', '1', '-ar', '16000',
-                        '-f', 'segment', '-segment_time', '15', f'{DIR}/s%05d.wav'], check=True)
+                        '-f', 'segment', '-segment_time', str(PIECE), f'{DIR}/s%05d.wav'], check=True)
         open(f'{DIR}/s99999.wav', 'w').close()
-        clock = [begin]
+        clock = [begin]; clock_now.append(begin)
     else:
         wait = (begin - dt.datetime.now(AST)).total_seconds()
         if wait > 0: time.sleep(wait)
     ff = None
     seen, last, told = set(), None, False
+    buf = []
     # 14 Dec (the owner: «لو الصوت أقرب لإمام الجدول ومفيش حد أقرب منه يبعت على طول»): Maghrib in Makkah, Sheikh Bandar
     # Baleela — the timetable's — led and nobody was told. After the iqama a voice that is the timetable's imam's (or his
     # backup's) first, clearly ahead of everyone else, three pieces in a row, is taken for his, though below CONFIRM.
@@ -141,13 +145,13 @@ def main():
         if not TEST and (ff is None or ff.poll() is not None):
             url, src = rec.stream_url(MOSQUE)
             ff = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-user_agent', rec.UA, '-rw_timeout', '15000000', '-i', url, '-map', '0:a:0', '-vn', '-ac', '1', '-ar', '16000',
-                                   '-f', 'segment', '-segment_time', '15', f'{DIR}/s%05d.wav'])
+                                   '-f', 'segment', '-segment_time', str(PIECE), f'{DIR}/s%05d.wav'])
             log('listening (', src, ')')
         segs = sorted(glob.glob(f'{DIR}/s*.wav'))
         for s in segs[:-1]:     # the last one is still being written
             if s in seen: continue
             seen.add(s)
-            if TEST: clock[0] = begin + dt.timedelta(seconds=15 * (len(seen)))
+            if TEST: clock[0] = begin + dt.timedelta(seconds=PIECE * (len(seen))); clock_now[:] = [clock[0]]
             if not voice or not refs: continue
             try:
                 import soundfile as sf
@@ -157,13 +161,17 @@ def main():
                     raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', s, '-f', 'f32le', '-ac', '1', '-ar', '16000', '-'], capture_output=True).stdout
                     pcm = np.frombuffer(raw, dtype=np.float32)
                 except Exception: continue
-            if len(pcm) < 16000 * 8 or float(np.sqrt((pcm ** 2).mean())) < 0.01: last = None; continue
-            v = voice.embed(pcm, [(0, len(pcm) / 16000)], win=5.0)
+            # the last WIN seconds (this piece and those just before it)
+            buf.append(pcm); keep = max(1, int(round(WIN / PIECE)))
+            del buf[:-keep]
+            pcm = np.concatenate(buf)
+            if len(pcm) < 16000 * min(8, WIN - 1) or float(np.sqrt((pcm ** 2).mean())) < 0.01: last = None; continue
+            v = voice.embed(pcm, [(0, len(pcm) / 16000)], win=min(5.0, len(pcm) / 16000))
             if not v: last = None; continue
             ik, how, sims = voice.decide(v, ik0, refs, bk0)
             top = sorted(sims.items(), key=lambda x: -x[1])[:2]
             try:
-                at = (begin + dt.timedelta(seconds=15 * (len(seen) - 1))) if TEST else dt.datetime.fromtimestamp(os.path.getmtime(s) - 15, AST)
+                at = (begin + dt.timedelta(seconds=PIECE * (len(seen) - 1))) if TEST else dt.datetime.fromtimestamp(os.path.getmtime(s) - PIECE, AST)
                 prints.append({'at': at.isoformat(), 'v': [round(x, 5) for x in v]})
                 json.dump({'mosque': MOSQUE, 'prayer': PRAYER, 'date': DATE, 'prints': prints}, open(os.path.join(rec.OUT, 'live_prints.json'), 'w'))
             except Exception as e: log('print not kept:', str(e)[:80])
