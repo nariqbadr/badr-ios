@@ -4,7 +4,9 @@ name: haram-live-test
 on:
   workflow_dispatch:
     inputs:
-      keys: { description: 'mk-2026-12-05-fajr,md-2026-12-04-isha', required: true }
+      keys: { description: 'mk-2026-12-05-fajr,md-2026-12-04-isha (or «recent»: every prayer still kept)', required: true }
+      piece: { description: 'seconds per piece', required: false, default: '15' }
+      window: { description: 'seconds each judgement hears (the piece and those just before it)', required: false, default: '15' }
 permissions: { contents: read, actions: read }
 jobs:
   replay:
@@ -13,6 +15,8 @@ jobs:
     env:
       GITHUB_TOKEN: ${{ github.token }}
       KEYS: ${{ inputs.keys }}
+      LIVE_PIECE: ${{ inputs.piece }}
+      LIVE_WIN: ${{ inputs.window }}
       SITE_URL: ${{ vars.SITE_URL || 'https://bawazirquran.com' }}
     steps:
       - uses: actions/checkout@v4
@@ -23,6 +27,12 @@ jobs:
           pip install -q numpy soundfile
       - name: replay
         run: |
+          # 14 Dec: «recent» — every loud prayer whose sound is still kept; each one's imam (rec-log voice.json) and the moment
+          # of its first takbir (report.json) are printed, so the delay to «يتقدم الآن» can be read
+          if [ "$KEYS" = recent ]; then
+            KEYS=$(curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" | python3 -c "import json,sys,re;a=json.load(sys.stdin)['artifacts'];print(','.join(sorted({x['name'][4:] for x in a if re.match(r'^rec-(mk|md)-\d{4}-\d\d-\d\d-(fajr|maghrib|isha)$',x['name']) and not x['expired']})))")
+          fi
+          git fetch -q origin rec-log
           for K in ${KEYS//,/ }; do
             id=$(curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts?name=rec-$K&per_page=1" | python3 -c "import json,sys;a=json.load(sys.stdin)['artifacts'];print(a[0]['id'] if a else '')")
             [ -n "$id" ] || { echo "no sound for $K"; continue; }
@@ -31,5 +41,14 @@ jobs:
             mkdir -p "/tmp/a/$K" && curl -fsSL -o /tmp/a.zip "$loc" && unzip -qo /tmp/a.zip -d "/tmp/a/$K"
             M=${K%%-*}; P=${K##*-}; D=${K#*-}; D=${D%-*}
             echo "================ $K"
-            MOSQUE=$M PRAYER=$P PDATE=$D LIVE_FILE=$(ls /tmp/a/$K/*.m4a | head -1) python3 rec/live.py 2>&1 | grep -v "^WARNING" | tail -60
+            git show "FETCH_HEAD:$K/voice.json" > /tmp/v.json 2>/dev/null || echo '{}' > /tmp/v.json
+            git show "FETCH_HEAD:$K/report.json" > /tmp/r.json 2>/dev/null || echo '{}' > /tmp/r.json
+            python3 -c "
+          import json,datetime as d
+          v=json.load(open('/tmp/v.json')); r=json.load(open('/tmp/r.json'))
+          rk=r.get('rakahs') or []
+          t=(d.datetime.fromisoformat(r['record_start'])+d.timedelta(seconds=rk[0]['start'])).strftime('%H:%M:%S') if rk and r.get('record_start') else '-'
+          print('EXPECT', v.get('imam','-'), v.get('how','-'), 'sure' if v.get('sure') else 'unsure', '| scheduled', v.get('scheduled','-'), '| TAKBIR', t)"
+            SCHED=$(python3 -c "import json;print(json.load(open('/tmp/v.json')).get('scheduled',''))")
+            MOSQUE=$M PRAYER=$P PDATE=$D SCHED="$SCHED" LIVE_FILE=$(ls /tmp/a/$K/*.m4a | head -1) python3 rec/live.py 2>&1 | grep -v "^WARNING" | grep -E "WOULD TELL|lean|timetable|no voice|stopped|ready" | tail -8
           done
