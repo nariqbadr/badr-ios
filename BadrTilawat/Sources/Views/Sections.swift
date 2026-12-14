@@ -14,9 +14,9 @@ struct YouTube: UIViewRepresentable {
     func updateUIView(_ w: WKWebView, context: Context) {
         let html = """
         <html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#000;height:100%}iframe{border:0;width:100%;height:100%}</style></head>
-        <body><iframe src="https://www.youtube.com/embed/\(id)\(id.contains("?") ? "&" : "?")playsinline=1&autoplay=\(autoplay ? 1 : 0)&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></body></html>
+        <body><iframe src="https://www.youtube.com/embed/\(id)\(id.contains("?") ? "&" : "?")playsinline=1&autoplay=\(autoplay ? 1 : 0)&rel=0&origin=https://bawazirquran.com" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></body></html>
         """
-        if context.coordinator.loaded != id { context.coordinator.loaded = id; w.loadHTMLString(html, baseURL: URL(string: "https://www.youtube.com")) }
+        if context.coordinator.loaded != id { context.coordinator.loaded = id; w.loadHTMLString(html, baseURL: URL(string: Repo.site)) }   // 14 Dec: YouTube now asks who embeds it — from youtube.com itself it refused («This video is unavailable», 152-4)
     }
     func makeCoordinator() -> Coord { Coord() }
     final class Coord { var loaded = "" }
