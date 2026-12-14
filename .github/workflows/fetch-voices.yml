@@ -11,7 +11,8 @@ jobs:
           curl -fsSL "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data" -o data.json
           python3 - <<'P'
           import json, urllib.parse, subprocess
-          d = json.load(open('data.json'))['data']
+          j = json.load(open('data.json')); print(list(j)[:20]); d = j.get('data', j) if isinstance(j, dict) else {}
+          d = d if isinstance(d, dict) else {}
           out = []
           for kind in ('adhans', 'iqamas'):
               for n, v in enumerate(d.get(kind) or []):
