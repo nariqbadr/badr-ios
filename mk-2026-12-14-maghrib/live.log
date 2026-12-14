@@ -1,0 +1,42 @@
+14:25:38 [live] site data failed: <urlopen error [Errno 101] Network is unreachable>
+14:25:38 [live] adhan 17:41 · listening from 17:46 · the timetable says — · backup —
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+14:26:02 [live] voice tools ready — 20 imams
+14:46:01 [live] listening ( aloula )
+14:46:08 [live]  s00000.wav →  schedule [('hudhaifi', 0.231), ('alihudhaifi', 0.123)]
+14:46:18 [live]  s00001.wav →  schedule [('hudhaifi', 0.188), ('khayyat', 0.161)]
+14:46:34 [live]  s00002.wav →  schedule [('hudhaifi', 0.228), ('muhanna', 0.127)]
+14:46:53 [live]  s00003.wav →  schedule [('hudhaifi', 0.185), ('maghamsi', 0.16)]
+14:47:03 [live]  s00004.wav →  schedule [('hudhaifi', 0.132), ('barhaji', 0.126)]
+14:47:22 [live]  s00005.wav →  schedule [('hudhaifi', 0.292), ('alihudhaifi', 0.166)]
+14:47:36 [live]  s00006.wav →  schedule [('hudhaifi', 0.245), ('alihudhaifi', 0.188)]
+14:47:52 [live]  s00007.wav →  schedule [('hudhaifi', 0.203), ('sudais', 0.163)]
+14:48:05 [live]  s00008.wav →  schedule [('hudhaifi', 0.177), ('alihudhaifi', 0.159)]
+14:48:18 [live]  s00009.wav →  schedule [('sudais', 0.114), ('alihudhaifi', 0.108)]
+14:48:37 [live]  s00010.wav →  schedule [('hudhaifi', 0.141), ('maghamsi', 0.125)]
+14:48:53 [live]  s00011.wav →  schedule [('hudhaifi', 0.128), ('khayyat', 0.116)]
+14:49:06 [live]  s00012.wav →  schedule [('barhaji', 0.203), ('hudhaifi', 0.197)]
+14:49:25 [live]  s00013.wav →  schedule [('hudhaifi', 0.175), ('khayyat', 0.17)]
+14:49:35 [live]  s00014.wav →  schedule [('muhanna', 0.247), ('alsheikh', 0.247)]
+14:49:54 [live]  s00015.wav →  schedule [('qarafi', 0.32), ('alsheikh', 0.26)]
+14:50:07 [live]  s00016.wav →  schedule [('alsheikh', 0.244), ('qarafi', 0.239)]
+14:50:17 [live]  s00017.wav →  schedule [('baleela', 0.435), ('turki', 0.401)]
+14:50:35 [live]  s00018.wav →  schedule [('muhanna', 0.245), ('sudais', 0.2)]
+14:50:48 [live]  s00019.wav → baleela voice [('baleela', 0.524), ('hudhaifi', 0.408)]
+14:51:07 [live]  s00020.wav → baleela voice [('baleela', 0.687), ('budair', 0.331)]
+14:52:28 [live] tell failed: <urlopen error [Errno 101] Network is unreachable>
+[tls @ 0x5f3cf69ca800] IO error: Connection timed out
+[https @ 0x5f3cf69c77c0] Error reading HTTP response: Connection timed out
+14:53:53 [live] tell failed: <urlopen error [Errno 101] Network is unreachable>
+14:55:23 [live] tell failed: <urlopen error [Errno 101] Network is unreachable>
+14:55:42 [live]  s00021.wav → baleela voice [('baleela', 0.537), ('qasim', 0.218)]
+14:57:02 [live] tell failed: <urlopen error [Errno 101] Network is unreachable>
+14:58:28 [live] tell failed: <urlopen error [Errno 101] Network is unreachable>
+14:59:58 [live] tell failed: <urlopen error [Errno 101] Network is unreachable>
+15:00:16 [live]  s00022.wav →  schedule [('baleela', 0.253), ('budair', 0.19)]
+15:00:18 [live]  s00023.wav → baleela voice [('baleela', 0.695), ('hudhaifi', 0.31)]
+15:00:19 [live]  s00024.wav → baleela voice [('baleela', 0.649), ('hudhaifi', 0.287)]
+15:01:39 [live] tell failed: <urlopen error [Errno 101] Network is unreachable>
+15:03:04 [live] tell failed: <urlopen error [Errno 101] Network is unreachable>
+15:04:35 [live] tell failed: <urlopen error [Errno 101] Network is unreachable>
+15:04:53 [live] done
