@@ -1,0 +1,30 @@
+name: fetch-voices
+# the site's adhan and iqama voices (their names, muezzins and files), kept as an artifact for 1 day — for the ad's sound
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir -p v && cd v
+          curl -fsSL "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data" -o data.json
+          python3 - <<'P'
+          import json, urllib.parse, subprocess
+          d = json.load(open('data.json'))['data']
+          out = []
+          for kind in ('adhans', 'iqamas'):
+              for n, v in enumerate(d.get(kind) or []):
+                  for f in ('url', 'fajr'):
+                      u = (v.get(f) or '').strip()
+                      if not u: continue
+                      if u.startswith('/'): u = 'https://bawazirquran.com' + u
+                      fn = f"{kind}-{n}-{f}.mp3"
+                      r = subprocess.run(['curl', '-fsSL', '-o', fn, urllib.parse.quote(u, safe=':/?=&%')])
+                      out.append({'file': fn, 'kind': kind, 'name': v.get('name'), 'muezzin': v.get('muezzin'), 'ok': r.returncode == 0})
+          json.dump(out, open('list.json', 'w'), ensure_ascii=False, indent=1)
+          print(json.dumps(out, ensure_ascii=False, indent=1))
+          P
+          rm -f data.json
+      - uses: actions/upload-artifact@v4
+        with: { name: voices, path: v, retention-days: 1 }
