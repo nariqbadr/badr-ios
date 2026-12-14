@@ -7,6 +7,7 @@ on:
       keys: { description: 'mk-2026-12-05-fajr,md-2026-12-04-isha (or «recent»: every prayer still kept)', required: true }
       piece: { description: 'seconds per piece', required: false, default: '5' }
       window: { description: 'seconds each judgement hears (the piece and those just before it)', required: false, default: '10' }
+      iqama_words: { description: '1: the iqama heard in the words opens the way (on trial)', required: false, default: '0' }
 permissions: { contents: read, actions: read }
 jobs:
   replay:
@@ -17,6 +18,7 @@ jobs:
       KEYS: ${{ inputs.keys }}
       LIVE_PIECE: ${{ inputs.piece }}
       LIVE_WIN: ${{ inputs.window }}
+      LIVE_IQAMA_WORDS: ${{ inputs.iqama_words }}
       SITE_URL: ${{ vars.SITE_URL || 'https://bawazirquran.com' }}
     steps:
       - uses: actions/checkout@v4
