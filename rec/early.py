@@ -78,7 +78,7 @@ def main():
         # half before it only — 2–3 min each
         trim = max(0.0, iq_abs - 90) if iq_abs is not None else 0.0
         if trim > 0:
-            open(f'{d}/list.in', 'w').write(''.join(f"file '{p_['file'].split('/')[-1]}'\n" for p_ in parts))
+            open(f'{d}/list.in', 'w').write(''.join(f"file '{p_['file'].split('/')[-1]}'\n" + (f"inpoint {p_['skip']:.3f}\n" if p_.get('skip') else '') for p_ in parts))
             subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', f'{d}/list.in', '-ss', str(trim), '-c', 'copy', '-f', 'mpegts', f'{d}/cut.ts'], check=True)
             for p_ in parts: os.remove(f"{d}/{p_['file'].split('/')[-1]}")
             os.replace(f'{d}/cut.ts', f'{d}/part00.ts')

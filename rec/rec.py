@@ -68,6 +68,27 @@ def prayer_time(mosque, prayer, day=None):
     h, m = map(int, hm.split(':'))
     return dt.datetime.combine(day, dt.time(h, m), AST)
 
+def pts_edge(fn, last=False):
+    """the first (or last) audio time stamp of a recorded part, in seconds (None if not read)"""
+    try:
+        args = ['ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_entries', 'packet=pts_time', '-of', 'csv=p=0']
+        if not last: args += ['-read_intervals', '%+#20']
+        out = [l.strip().rstrip(',') for l in subprocess.run(args + [fn], capture_output=True, text=True, timeout=120).stdout.splitlines() if l.strip()]
+        v = [float(x) for x in out if re.match(r'^-?[0-9.]+$', x)]
+        return (v[-1] if last else v[0]) if v else None
+    except Exception: return None
+
+def hls_window(url):
+    """how many seconds the media playlist keeps behind the live edge (logged: 14 Dec)"""
+    try:
+        txt = urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}), timeout=15).read().decode()
+        return round(sum(float(x) for x in re.findall(r'#EXTINF:([0-9.]+)', txt)), 1)
+    except Exception: return None
+
+def list_line(p):
+    """a part's line in an ffmpeg concat list: a part recorded again from behind (14 Dec) starts where the one before it ended"""
+    return f"file '{os.path.basename(p['file'])}'\n" + (f"inpoint {p['skip']:.3f}\n" if p.get('skip') else '')   # skip: a time stamp
+
 def record(a):
     adhan = prayer_time(a.mosque, a.prayer)
     start = dt.datetime.now(AST) if a.now else adhan - dt.timedelta(minutes=3)
@@ -76,6 +97,10 @@ def record(a):
     wait = (start - dt.datetime.now(AST)).total_seconds()
     if wait > 0: log(f'waiting {wait/60:.1f} min'); time.sleep(wait)
     parts = []; fails = 0
+    # 14 Dec: Fajr in Madinah — the official stream stalled twice and dropped at 05:58; the part after it began at the live
+    # edge, where the prayer had already ended (its last minutes were lost, the guard held it back). After a part that ended
+    # early the next one starts from the oldest segment the playlist still keeps, and what it repeats is skipped («inpoint»).
+    back = False; prev_last = None; prev_src = ''
     # 9 Dec: the parts written down as each begins (rec/early.py looks at the recording while it goes on); and a stop asked
     # for by it (out/stop: the loud rak'ahs found whole and cut right) ends the recording early
     def save(ps):
@@ -93,8 +118,19 @@ def record(a):
         dur = left
         if src == 'globecast' and dt.datetime.now(AST) < adhan + dt.timedelta(minutes=IQAMA_NEAR.get(a.prayer, 15)): dur = min(left, 180)
         save(parts + [{'file': fn, 'wall': t0, 'src': src, 'open': True}])
-        pr = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-user_agent', UA, '-rw_timeout', '15000000', '-i', url, '-map', '0:v:0', '-map', '0:a:0?', '-t', str(dur), '-c', 'copy', fn], stdin=subprocess.DEVNULL)
+        fill = back and src == prev_src and prev_last is not None
+        if fill: log('the part before ended early: this one from the oldest kept segment; the playlist keeps', hls_window(url), 's')
+        cur = {'file': fn, 'wall': t0, 'src': src}
+        pr = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-user_agent', UA, '-rw_timeout', '15000000'] + (['-live_start_index', '0'] if fill else []) + ['-i', url, '-map', '0:v:0', '-map', '0:a:0?', '-t', str(dur), '-c', 'copy', fn], stdin=subprocess.DEVNULL)
         while pr.poll() is None:
+            if fill and 'skip' not in cur and time.time() - t0 > 20 and os.path.exists(fn):
+                f0 = pts_edge(fn)
+                if f0 is not None:
+                    d = prev_last - f0
+                    # the concat list's «inpoint» is a time stamp of the file itself: the last one of the part before
+                    cur['skip'] = round(prev_last, 3) if 0 < d < 1800 else 0
+                    log('the part repeats', round(max(d, 0), 1), 's of the one before (skipped); the gap left:', round(-d, 1) if d < 0 else 0, 's')
+                    save(parts + [{**cur, 'open': True}])
             if os.path.exists(f'{OUT}/stop'):
                 log('stop asked (rec/early.py: the prayer\'s loud part is in) — the recording ends now'); stopped = True
                 pr.terminate()
@@ -103,10 +139,12 @@ def record(a):
                 break
             time.sleep(2)
         if os.path.exists(fn) and os.path.getsize(fn) > 100000:
-            parts.append({'file': fn, 'wall': t0, 'src': src}); fails = 0
+            parts.append({k: v for k, v in cur.items() if v or k != 'skip'}); fails = 0
+            prev_last = pts_edge(fn, last=True); prev_src = src
         else:
             fails += 1
             if not stopped: time.sleep(3)
+        back = not stopped and (time.time() - t0) < dur - 20
         log('part', fn, 'ended after', int(time.time() - t0), 's')
         save(parts)
     save(parts); open(f'{OUT}/rec.done', 'w').write('stopped' if stopped else 'full')
@@ -138,7 +176,7 @@ def analyze(a):
     meta = json.load(open(f'{OUT}/rec.json'))
     # one audio track for the whole recording (parts joined)
     with open(f'{OUT}/list.txt', 'w') as f:
-        for p in meta['parts']: f.write(f"file '{os.path.basename(p['file'])}'\n")
+        for p in meta['parts']: f.write(list_line(p))
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', f'{OUT}/list.txt', '-c', 'copy', f'{OUT}/all.ts'], check=True)
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', f'{OUT}/all.ts', '-ac', '1', '-ar', '16000', '-f', 's16le', f'{OUT}/a.raw'], check=True)
     pcm = np.frombuffer(open(f'{OUT}/a.raw', 'rb').read(), dtype=np.int16).astype(np.float32) / 32768
