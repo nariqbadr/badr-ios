@@ -31,6 +31,7 @@ struct BadrApp: App {
             // «تلاوة جديدة»: the next background check
             if p == .background { NewTracks.schedule() }
             if p == .active {
+                DemoScroll.startIfAsked()   // the ad's recordings only (BZ_AUTOSCROLL)
                 Push.start()   // allowed since the last time (the adhan's question): the token now
                 Task { await repo.refresh(); if let t = repo.data?.site.defaultTheme { store.applyDefaultTheme(t) }; NewTracks.seed() }
                 // the place follows the phone each time the app opens or comes back (a guess from the internet is replaced; a city chosen by hand stays)

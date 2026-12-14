@@ -59,6 +59,7 @@ jobs:
           VT: ${{ contains(github.event.head_commit.message, '[vt]') || contains(github.event.head_commit.message, '[vtonly]') }}
           RD: ${{ contains(github.event.head_commit.message, '[rd]') }}
           STORE: ${{ contains(github.event.head_commit.message, '[store]') }}
+          VID: ${{ contains(github.event.head_commit.message, '[storevid]') }}
         continue-on-error: true
         timeout-minutes: 75
         run: |
@@ -69,6 +70,8 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep -E "error:" sim.log | head -40 > shots/sim-errors.txt; exit 0; }
           # [store] (13 Dec): the App Store's screenshots — the largest iPhone (6.9", 1320×2868), full size PNG
           if [ "$STORE" = true ]; then export SIMPAT='iPhone \d+ Pro Max$'; fi
+          # [storevid] (14 Dec): the ad's iPhone screens as short videos (the Pro, lighter on the runner than the Max)
+          if [ "$VID" = true ]; then export SIMPAT='iPhone \d+ Pro$'; fi
           UDID=$(xcrun simctl list devices available -j | python3 -c "
           import json,sys,re,os
           d=json.load(sys.stdin)['devices']; best=None
@@ -95,6 +98,23 @@ jobs:
           # has none yet): the composer's preview before ✓ (a video, photos), the attached photos with ALT and the ring counter,
           # [wn]: the new What's New (2.10.215) — its top, the prayer card, the community — dark and light; then stop
           # [store]: one screen each, the look a person sees first (no intro, no «what's new»), then stop
+          if [ "$VID" = true ]; then
+            xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularMode active --cellularBars 4 --wifiBars 3 || true
+            sleep 45
+            # each screen: opened, settled, then 14 s recorded; the list scrolls by itself (DemoScroll) 4 s into it, over 8 s
+            for spec in home:700 mushafplay:0 live:650 recitations:900 player:0 fiqh:700 maker:0 cmfeed:900 prayer:500; do
+              r=${spec%%:*}; px=${spec##*:}
+              SIMCTL_CHILD_BZ_LANG=ar SIMCTL_CHILD_BZ_ONBOARDED=1 SIMCTL_CHILD_BZ_NOMAINT=1 SIMCTL_CHILD_BZ_NOWN=1 SIMCTL_CHILD_BZ_DEMO=1 SIMCTL_CHILD_BZ_FEATURES=all SIMCTL_CHILD_BZ_SET="tajweed=1" SIMCTL_CHILD_BZ_AUTOSCROLL=$px SIMCTL_CHILD_BZ_AUTOSCROLL_AFTER=26 SIMCTL_CHILD_BZ_AUTOSCROLL_SECS=8 SIMCTL_CHILD_BZ_ROUTE=$r T 90 xcrun simctl launch --terminate-running-process "$UDID" com.bawazirquran.app >/dev/null 2>&1 || echo "vid $r launch hung" >> shots/runs.txt
+              sleep 22
+              rm -f "/tmp/v-$r.mov"; xcrun simctl io "$UDID" recordVideo --codec=h264 --force "/tmp/v-$r.mov" >/dev/null 2>&1 &
+              RP=$!; sleep 14; kill -INT $RP 2>/dev/null; wait $RP 2>/dev/null
+              if [ -s "/tmp/v-$r.mov" ]; then
+                avconvert --preset Preset1920x1080 --source "/tmp/v-$r.mov" --output "shots/vid-$r.mp4" --replace >/dev/null 2>&1 || echo "vid $r not converted" >> shots/runs.txt
+                ls -la "shots/vid-$r.mp4" >> shots/runs.txt 2>&1
+              else echo "vid $r nothing recorded" >> shots/runs.txt; fi
+            done
+            exit 0
+          fi
           if [ "$STORE" = true ]; then
             # the Pro Max is slow on the runner (its boot took ~4 min): settle first, then long waits, and a second try per screen
             sleep 60
