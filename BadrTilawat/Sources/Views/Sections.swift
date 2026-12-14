@@ -636,8 +636,9 @@ private struct WidgetShow<Extra: View>: View {
         case .pic(let n):
             // 10 Dec: drawn now, in the person's theme, language and times (as on Android); the fixed picture where it can't be
             if let i = WidgetLive.image(n, theme: c.key) ?? UIImage(named: "wpv-" + n) {
-                // the pictures are drawn at 3× the widget's size in points
-                Image(uiImage: i).resizable().scaledToFit().frame(maxWidth: i.size.width / 3, maxHeight: i.size.height / 3)
+                // the pictures are drawn at 3× the widget's size in points (14 Dec: those drawn now say so in their scale —
+                // their size is already in points, and they were shown a third of it)
+                Image(uiImage: i).resizable().scaledToFit().frame(maxWidth: i.size.width * i.scale / 3, maxHeight: i.size.height * i.scale / 3)
             }
         }
     }
