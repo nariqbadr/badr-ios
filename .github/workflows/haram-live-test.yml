@@ -5,8 +5,8 @@ on:
   workflow_dispatch:
     inputs:
       keys: { description: 'mk-2026-12-05-fajr,md-2026-12-04-isha (or «recent»: every prayer still kept)', required: true }
-      piece: { description: 'seconds per piece', required: false, default: '15' }
-      window: { description: 'seconds each judgement hears (the piece and those just before it)', required: false, default: '15' }
+      piece: { description: 'seconds per piece', required: false, default: '5' }
+      window: { description: 'seconds each judgement hears (the piece and those just before it)', required: false, default: '10' }
 permissions: { contents: read, actions: read }
 jobs:
   replay:
@@ -50,5 +50,5 @@ jobs:
           t=(d.datetime.fromisoformat(r['record_start'])+d.timedelta(seconds=rk[0]['start'])).strftime('%H:%M:%S') if rk and r.get('record_start') else '-'
           print('EXPECT', v.get('imam','-'), v.get('how','-'), 'sure' if v.get('sure') else 'unsure', '| scheduled', v.get('scheduled','-'), '| TAKBIR', t)"
             SCHED=$(python3 -c "import json;print(json.load(open('/tmp/v.json')).get('scheduled',''))")
-            MOSQUE=$M PRAYER=$P PDATE=$D SCHED="$SCHED" LIVE_FILE=$(ls /tmp/a/$K/*.m4a | head -1) python3 rec/live.py 2>&1 | grep -v "^WARNING" | grep -E "WOULD TELL|lean|timetable|no voice|stopped|ready" | tail -8
+            MOSQUE=$M PRAYER=$P PDATE=$D SCHED="$SCHED" LIVE_FILE=$(ls /tmp/a/$K/*.m4a | head -1) python3 rec/live.py 2>&1 | grep -v "^WARNING" | { if [[ "$KEYS" == *,* ]]; then grep -E "WOULD TELL|lean|timetable|no voice|stopped|ready" | tail -8; else tail -200; fi; }
           done
