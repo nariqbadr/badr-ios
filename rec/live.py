@@ -102,7 +102,7 @@ def tools():
         os.makedirs(REFS_DIR, exist_ok=True)
         repo = os.environ.get('GITHUB_REPOSITORY', 'nariqbadr/badr-ios')
         subprocess.run(f'cd {REFS_DIR} && git init -q && git remote add o https://github.com/{repo}.git 2>/dev/null; '
-                       f'git -c protocol.version=2 fetch -q --depth 1 --filter=blob:none o rec-log && git sparse-checkout set --no-cone "voices/*.json" "*/voice.json" "*/live.json" && git checkout -q FETCH_HEAD',
+                       f'git -c protocol.version=2 fetch -q --depth 1 --filter=blob:none o rec-log && git sparse-checkout set --no-cone "voices/*.json" "*/voice.json" "*/live.json" "*/report.json" && git checkout -q FETCH_HEAD',
                        shell=True, check=True, timeout=300)
         import voice
         refs = voice.references(REFS_DIR)
@@ -111,6 +111,23 @@ def tools():
         return voice, refs
     except Exception as e:
         log('no voice tools:', str(e)[:200]); return None, {}
+
+def learned_iqama(adhan):
+    """14 Dec: when this mosque's prayer really began on the days before (the first takbir in rec-log's reports, the last 21
+    days, never today's) — the timetable's iqama minutes are longer than the mosque's (Isha in Madinah: 20 in the timetable,
+    the takbir 10½–13 minutes after the adhan), so the gate opened 4–6 minutes after the imam began."""
+    offs = []
+    for f in glob.glob(f'{REFS_DIR}/{MOSQUE}-*-{PRAYER}/report.json'):
+        try:
+            day = dt.date.fromisoformat(os.path.basename(os.path.dirname(f))[3:13])
+            if not (0 < (adhan.date() - day).days <= 21): continue
+            r = json.load(open(f)); rk = r.get('rakahs') or []
+            if not rk or not r.get('record_start') or not r.get('adhan'): continue
+            t = dt.datetime.fromisoformat(r['record_start']) + dt.timedelta(seconds=rk[0]['start'])
+            m = (t - dt.datetime.fromisoformat(r['adhan'])).total_seconds() / 60
+            if 3 < m < 40: offs.append(m)
+        except Exception: pass
+    return (min(offs), len(offs)) if len(offs) >= 3 else (None, len(offs))
 
 def main():
     import rec
@@ -153,6 +170,12 @@ def main():
     # nobody is told before the iqama is near (14 Dec: on 7 of the 21 prayers the broadcast's recitations while waiting — a
     # recording of an imam — were taken 5–13 minutes before the prayer); the silent prayers as before
     tell_from = begin if SILENT else adhan + dt.timedelta(minutes=max(iq - 3, 6))
+    # …or a minute and a half before the earliest takbir of the days before, when that comes sooner
+    first, n = learned_iqama(adhan)
+    if first is not None and not SILENT:
+        tell_from = min(tell_from, max(begin, adhan + dt.timedelta(minutes=first - 1.5)))
+        lean_from = min(lean_from, tell_from)
+        log(f'the days before: the takbir {first:.1f} min after the adhan at the earliest ({n} prayers) — told from', tell_from.strftime('%H:%M:%S'))
     # (14 Dec, on trial: LIVE_IQAMA_WORDS=1) the iqama heard in the words — «قد قامت الصلاة», «استووا» — opens the way at
     # once: the timetable's iqama minutes are longer than the mosque's at times (the imam told 4–6 min late on the replay)
     words = None
