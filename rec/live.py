@@ -201,9 +201,11 @@ def main():
             top = sorted(sims.items(), key=lambda x: -x[1])[:2]
             if words is not None and not heard_iq and t_now() < tell_from and t_now() >= adhan + dt.timedelta(minutes=3):
                 try:
-                    seg, _ = words.transcribe(buf[-1].astype('float32'), language='ar', beam_size=1, vad_filter=False, condition_on_previous_text=False)
+                    # the last WIN seconds: «قد قامت الصلاة» often falls across two pieces
+                    seg, _ = words.transcribe(pcm.astype('float32'), language='ar', beam_size=1, vad_filter=False, condition_on_previous_text=False)
                     tx = ' '.join(x.text for x in seg)
-                    if IQ_WORDS.search(tx):
+                    if TEST: log('   words', t_now().strftime('%H:%M:%S'), tx.strip()[:90])
+                    if IQ_WORDS.search(_re.sub('[\u064B-\u0652\u0670\u0640]', '', tx)):
                         heard_iq = True; tell_from = t_now(); lean_from = t_now()
                         log('the iqama heard:', tx.strip()[:60])
                 except Exception as e: log('words failed:', str(e)[:80])
