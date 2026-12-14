@@ -234,7 +234,7 @@ struct HaramSlot: Codable { let m: String; let key: String; let name: String; le
 enum HaramLive {
     static func ymd(_ t: Double) -> String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "Asia/Riyadh"); f.dateFormat = "yyyy-MM-dd"; return f.string(from: Date(timeIntervalSince1970: t)) }
     static var slots: [HaramSlot] {
-        let all = HaramLive.slots
+        let all = Shared.read("w_haram", [HaramSlot].self) ?? []   // 14 Dec: it read itself (HaramLive.slots) — an endless loop that closed the app on the «الويدجت» page
         let led = (Shared.d.dictionary(forKey: "w_led") as? [String: String]) ?? [:]
         let people = (Shared.d.dictionary(forKey: "w_people") as? [String: [String]]) ?? [:]
         if led.isEmpty { return all }
