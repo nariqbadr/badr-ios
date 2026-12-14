@@ -122,6 +122,20 @@ def main():
             if pv.get('imam') and (pv.get('sure') or pv.get('how') in ('voice', 'schedule-voice', 'by hand')):
                 ik = pv['imam']; how = pv.get('how') or 'voice'; log(f'imam: from the recording\'s voice check -> {ik} ({how})')
         except Exception as e: log('the recording\'s voice check not read:', str(e)[:120])
+    # 14 Dec (the owner: «تعلّم مستمر»): the live listener's short pieces heard inside the rak'ahs are kept as the imam's
+    # voice too (key/live.json) — the next prayers' first minutes are matched against pieces like them, not only whole prayers
+    try:
+        if ik and how in ('voice', 'schedule-voice', 'manual') and os.path.exists(f'{OUT}/live_prints.json') and rep.get('record_start'):
+            import datetime as _dt
+            t0 = _dt.datetime.fromisoformat(rep['record_start']).timestamp()
+            wins = [(t0 + r['start'], t0 + r['end']) for r in rep.get('rakahs', [])]
+            ps = [p['v'] for p in json.load(open(f'{OUT}/live_prints.json')).get('prints', [])
+                  if any(a <= _dt.datetime.fromisoformat(p['at']).timestamp() + 7.5 <= b for a, b in wins)]
+            if ps:
+                ps = [ps[round(i * (len(ps) - 1) / 5)] for i in range(6)] if len(ps) > 6 else ps
+                json.dump({'imam': ik, 'how': how, 'prints': ps}, open(f'{OUT}/live.json', 'w'))
+                log(f'live pieces kept as {ik}\'s voice: {len(ps)}')
+    except Exception as e: log('live pieces not kept:', str(e)[:120])
     dur = round(sum(r['end'] - max(0, r['start']) for r in rep['rakahs'])) if rep.get('rakahs') else 0
     # copies
     # 9 Dec: the 480p copy and the 720p one (R2 / the site) from one reading of the video, side by side — faster than two

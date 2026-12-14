@@ -86,7 +86,7 @@ def tools():
         os.makedirs(REFS_DIR, exist_ok=True)
         repo = os.environ.get('GITHUB_REPOSITORY', 'nariqbadr/badr-ios')
         subprocess.run(f'cd {REFS_DIR} && git init -q && git remote add o https://github.com/{repo}.git 2>/dev/null; '
-                       f'git -c protocol.version=2 fetch -q --depth 1 --filter=blob:none o rec-log && git sparse-checkout set --no-cone "voices/*.json" "*/voice.json" && git checkout -q FETCH_HEAD',
+                       f'git -c protocol.version=2 fetch -q --depth 1 --filter=blob:none o rec-log && git sparse-checkout set --no-cone "voices/*.json" "*/voice.json" "*/live.json" && git checkout -q FETCH_HEAD',
                        shell=True, check=True, timeout=300)
         import voice
         refs = voice.references(REFS_DIR)
@@ -128,6 +128,12 @@ def main():
         if wait > 0: time.sleep(wait)
     ff = None
     seen, last, told = set(), None, False
+    # 14 Dec (the owner: «لو الصوت أقرب لإمام الجدول ومفيش حد أقرب منه يبعت على طول»): Maghrib in Makkah, Sheikh Bandar
+    # Baleela — the timetable's — led and nobody was told. After the iqama a voice that is the timetable's imam's (or his
+    # backup's) first, clearly ahead of everyone else, three pieces in a row, is taken for his, though below CONFIRM.
+    LEAN = float(os.environ.get('VOICE_LEAN', '0.20')); LEAN_MARGIN = float(os.environ.get('VOICE_LEAN_MARGIN', '0.06'))
+    lean_from = adhan + dt.timedelta(minutes=max(iq - 1, 3)); leaning = [None, 0]
+    prints = []   # every voiced piece's print with its time: the prayer's imam learns from them afterwards (rec/publish.py)
     import numpy as np
     t_now = (lambda: clock[0]) if TEST else (lambda: dt.datetime.now(AST))
     while t_now() < stop and not told:
@@ -156,11 +162,24 @@ def main():
             if not v: last = None; continue
             ik, how, sims = voice.decide(v, ik0, refs, bk0)
             top = sorted(sims.items(), key=lambda x: -x[1])[:2]
+            try:
+                at = (begin + dt.timedelta(seconds=15 * (len(seen) - 1))) if TEST else dt.datetime.fromtimestamp(os.path.getmtime(s) - 15, AST)
+                prints.append({'at': at.isoformat(), 'v': [round(x, 5) for x in v]})
+                json.dump({'mosque': MOSQUE, 'prayer': PRAYER, 'date': DATE, 'prints': prints}, open(os.path.join(rec.OUT, 'live_prints.json'), 'w'))
+            except Exception as e: log('print not kept:', str(e)[:80])
             log(t_now().strftime('%H:%M:%S') if TEST else '', os.path.basename(s), '→', ik, how, [(k, round(x, 3)) for k, x in top])
             sure = how in ('voice', 'schedule-voice') and ik
             if sure and last == (ik, how):
                 told = tell(ik, how); break
             last = (ik, how) if sure else None
+            # the lean (14 Dec): the timetable's imam (or his backup) first and clearly ahead, after the iqama, 3 pieces running
+            b1 = top[0] if top else ('', 0); b2 = top[1][1] if len(top) > 1 else 0
+            if t_now() >= lean_from and b1[0] and b1[0] in (ik0, bk0) and b1[1] >= LEAN and b1[1] - b2 >= LEAN_MARGIN:
+                leaning = [b1[0], leaning[1] + 1] if leaning[0] == b1[0] else [b1[0], 1]
+                if leaning[1] >= 3:
+                    log('the lean: closest to', b1[0], 'three pieces running, nobody nearer')
+                    told = tell(b1[0], 'schedule-voice' if b1[0] == ik0 else 'voice'); break
+            else: leaning = [None, 0]
         if TEST and len(seen) >= len(segs) - 1: clock[0] = stop
         if not told and t_now() >= fallback and ik0:
             log('no voice sure by', fallback.strftime('%H:%M'), '— the timetable\'s imam')

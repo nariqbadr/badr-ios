@@ -49,6 +49,13 @@ def references(root):
             j = json.load(open(f))
             for v in j.get('prints', []): refs.setdefault(j['id'], []).append((v['v'], v.get('d', 's')))
         except Exception: pass
+    # 14 Dec: the live listener's pieces of a prayer whose imam was confirmed (key/live.json) — short, as the next ones are
+    for f in glob.glob(os.path.join(root, '*', 'live.json')):
+        try:
+            j = json.load(open(f))
+            for v in (j.get('prints') or [])[:6]:
+                if j.get('imam') and v: refs.setdefault(j['imam'], []).append((v, 'h'))
+        except Exception: pass
     for f in glob.glob(os.path.join(root, '*', 'voice.json')):
         try:
             j = json.load(open(f))
