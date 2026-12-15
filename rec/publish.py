@@ -167,8 +167,9 @@ def main():
         t0 += r['end'] - max(0, r['start'])
     desc = f"صلاة {PNAME[PRAYER]} من {MNAME[MOSQUE]} — {hj} الموافق {DATE}\n\n" + '\n'.join(chap) + "\n\nمن تطبيق «بدر التلاوات» — bawazirquran.com"
     media = {'video_size': os.path.getsize(f'{OUT}/prayer.mp4')}
-    # archive.org
-    if os.environ.get('IA_ACCESS_KEY') and os.environ.get('IA_SECRET_KEY'):
+    # archive.org — 15 Dec: off (it held every upload as spam for days and cost ~3 min a prayer; the video is on R2 and
+    # YouTube). IA_ON=1 brings it back
+    if os.environ.get('IA_ON') == '1' and os.environ.get('IA_ACCESS_KEY') and os.environ.get('IA_SECRET_KEY'):
         try:
             from internetarchive import upload
             ident = f'badr-haram-{MOSQUE}-{PRAYER}-{DATE.replace("-", "")}'
@@ -182,7 +183,7 @@ def main():
                 log('archive.org ok', ident)
             else: log('archive.org: some files failed', [r.status_code for r in rs])
         except Exception as e: log('archive.org failed:', str(e)[:200])
-    else: log('archive.org: no IA_ACCESS_KEY/IA_SECRET_KEY — skipped')
+    else: log('archive.org: off')
     # YouTube
     if all(os.environ.get(k) for k in ('YT_CLIENT_ID', 'YT_CLIENT_SECRET', 'YT_REFRESH_TOKEN')):
         # uploaded already (a try that stopped after YouTube, or haram-redo given its id): the same video, not a second one
