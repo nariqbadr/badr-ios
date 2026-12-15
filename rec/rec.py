@@ -8,6 +8,7 @@ from the takbir that starts it (takbirat al-ihram, or the takbir rising from suj
 """
 import argparse, json, os, re, subprocess, sys, time, datetime as dt, urllib.request, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import net4  # noqa: E402 (IPv4 first)
 from cut import echo_end, takbir_end_before
 
 # the official platform «الأولى» (1080p): its player API gives a signed address; the old 480p feed stays as the fallback

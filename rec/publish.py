@@ -10,6 +10,7 @@
 Secrets never printed."""
 import json, os, subprocess, sys, time, urllib.request, urllib.parse, datetime as dt
 sys.path.insert(0, os.path.dirname(__file__))
+import net4  # noqa: E402 (IPv4 first)
 import state
 
 OUT = os.environ.get('OUT', 'out')
@@ -276,7 +277,14 @@ def main():
         try:
             s, b, _ = http(f'{SITE}/wp-admin/admin-ajax.php?action=bz_rec&do=publish', json.dumps(body).encode(), {**H, 'Content-Type': 'application/json'}, 'POST')
             res = json.loads(b); log('site:', s, res.get('id'), res.get('created')); break
-        except Exception as e: log('site attempt failed:', str(e)[:150]); time.sleep(15 * (i + 1))
+        except Exception as e:
+            log('site attempt failed:', str(e)[:150])
+            # 15 Dec (Makkah Maghrib, published on YouTube and never on the site): after the 2nd failure the same call goes
+            # from a fresh runner (site-call) — the site takes a prayer once
+            if i == 1:
+                from handoff import handoff
+                if handoff('publish', body, KEY): log('handed to site-call (a fresh runner)'); res = {'handed': True}; break
+            time.sleep(15 * (i + 1))
     else: return 1
     json.dump({'key': KEY, 'site': res, **{k: v for k, v in media.items() if k != 'video_size'}}, open(f'{OUT}/publish.json', 'w'), ensure_ascii=False, indent=1)
     state.update(lambda s: s['published'].__setitem__(KEY, {'at': dt.datetime.now(dt.timezone.utc).isoformat(), 'site': res.get('id'), 'yt': media.get('youtube_id', ''), 'ia': media.get('video_url', '')}), f'published {KEY}')

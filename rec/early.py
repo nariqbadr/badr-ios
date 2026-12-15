@@ -19,6 +19,7 @@ import glob, json, os, shutil, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import net4  # noqa: E402 (IPv4 first)
 OUT = os.environ.get('OUT', 'out')
 MOSQUE, PRAYER = os.environ.get('MOSQUE', 'mk'), os.environ.get('PRAYER', 'fajr')
 # minutes after the recording starts before the first look (a little before the earliest end seen on 3–8 Dec)

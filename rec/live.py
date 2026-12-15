@@ -88,12 +88,19 @@ def tell(ik, how):
     if TEST: log('WOULD TELL:', ik, how, 'at', clock_now[0].strftime('%H:%M:%S') if clock_now else ''); return True
     key = os.environ.get('BZ_REC_KEY', '').strip()
     if not key: log('BZ_REC_KEY missing — nobody told'); return False
+    body = {'mosque': MOSQUE, 'prayer': PRAYER, 'date': DATE, 'imam_key': ik, 'imam_by': how}
     for k in range(4):
         try:
-            r = http_json(f'{SITE}/wp-admin/admin-ajax.php?action=bz_rec&do=imamnow', {'mosque': MOSQUE, 'prayer': PRAYER, 'date': DATE, 'imam_key': ik, 'imam_by': how}, {'X-BZ-Key': key})
+            r = http_json(f'{SITE}/wp-admin/admin-ajax.php?action=bz_rec&do=imamnow', body, {'X-BZ-Key': key}, timeout=8 if k == 0 else 20)
             log('told:', ik, how, '→', json.dumps(r, ensure_ascii=False)[:160]); return True
-        except Exception as e: log('tell failed:', str(e)[:160]); time.sleep(3 * (k + 1))
-    return False
+        except Exception as e:
+            log('tell failed:', str(e)[:160])
+            # 15 Dec: after the first failure the same call goes from a fresh runner too (site-call) — the site tells once
+            if k == 0:
+                from handoff import handoff
+                if handoff('imamnow', body, f'{MOSQUE}-{DATE}-{PRAYER}'): log('handed to site-call (a fresh runner)')
+            time.sleep(3 * (k + 1))
+    return 'handed' if ('imamnow', f'{MOSQUE}-{DATE}-{PRAYER}') in __import__('handoff')._done else False
 
 def tools():
     """the voice model and the imams' voiceprints, fetched while the adhan is called (a few minutes)"""
