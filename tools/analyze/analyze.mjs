@@ -4,6 +4,13 @@
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import dns from 'node:dns';
+import net from 'node:net';
+// 15 Dec: every round since the 14th ended «fetch failed — ETIMEDOUT» (each of the site's four addresses tried for a quarter of
+// a second, IPv6 first, from GitHub's runners): so the recitations sent stayed waiting. IPv4 first, one address at a time with
+// the system's own timeout (as the recorder does), and each call tried again
+dns.setDefaultResultOrder('ipv4first');
+if (net.setDefaultAutoSelectFamily) net.setDefaultAutoSelectFamily(false);
 const require = createRequire(import.meta.url);
 const SITE = (process.env.SITE_URL || 'https://bawazirquran.com').replace(/\/$/, '');
 const KEY = process.env.BZ_REC_KEY || '';
@@ -15,7 +22,11 @@ const JUZ = [[1, 1], [2, 142], [2, 253], [3, 93], [4, 24], [4, 148], [5, 82], [6
 const juzOf = (s, a) => { let j = 1; JUZ.forEach(([x, y], i) => { if (s > x || (s === x && a >= y)) j = i + 1; }); return j; };
 
 async function rec(doName, body, query = '') {
-  const r = await fetch(`${SITE}/wp-admin/admin-ajax.php?action=bz_rec&do=${doName}${query}`, { method: 'POST', headers: { 'X-BZ-Key': KEY }, body });
+  let r;
+  for (let n = 1; ; n++) {
+    try { r = await fetch(`${SITE}/wp-admin/admin-ajax.php?action=bz_rec&do=${doName}${query}`, { method: 'POST', headers: { 'X-BZ-Key': KEY }, body, signal: AbortSignal.timeout(90000) }); break; }
+    catch (e) { if (n >= 4) throw e; log(doName, 'no answer from the site — again in', 3 * n, 's:', e.cause?.code || e.message); await new Promise(f => setTimeout(f, 3000 * n)); }
+  }
   const t = await r.text(); let j; try { j = JSON.parse(t.slice(t.indexOf('{'))); } catch { throw new Error(`${doName}: ${r.status} ${t.slice(0, 200)}`); }
   if (!j.ok) throw new Error(`${doName}: ${j.error || r.status}`); return j;
 }
