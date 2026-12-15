@@ -1,0 +1,42 @@
+name: site-call
+# 15 Dec: a runner that cannot reach the site (Makkah Maghrib, 14 and 15 Dec: «Network is unreachable» to the site for
+# 15 minutes while YouTube and the stream answered — «بندر بليلة يتقدم» never sent, the prayer never published) hands its
+# call to this one: a fresh runner, another address, the same call, tried for up to 12 minutes. The site sends an alert
+# once per prayer («already»), so a call that arrives twice tells nobody twice.
+on:
+  workflow_dispatch:
+    inputs:
+      do: { description: 'the call', type: choice, options: [imamnow, publish] }
+      body: { description: 'its JSON', required: true }
+      tag: { description: 'which prayer (for the run list)', required: false, default: '' }
+run-name: "site-call ${{ inputs.do }} ${{ inputs.tag }}"
+permissions: { contents: read }
+jobs:
+  call:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - env:
+          BZ_REC_KEY: ${{ secrets.BZ_REC_KEY }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://bawazirquran.com' }}
+          DO: ${{ inputs.do }}
+          BODY: ${{ inputs.body }}
+        run: |
+          python3 - <<'P'
+          import json, os, socket, time, urllib.request
+          _g = socket.getaddrinfo
+          socket.getaddrinfo = lambda *a, **k: sorted(_g(*a, **k), key=lambda x: x[0] != socket.AF_INET)
+          body = json.loads(os.environ['BODY']).__repr__() and os.environ['BODY'].encode()
+          url = os.environ['SITE_URL'].rstrip('/') + '/wp-admin/admin-ajax.php?action=bz_rec&do=' + os.environ['DO']
+          end = time.time() + 12 * 60; n = 0
+          while True:
+              n += 1
+              try:
+                  req = urllib.request.Request(url, body, {'X-BZ-Key': os.environ['BZ_REC_KEY'].strip(), 'Content-Type': 'application/json'}, method='POST')
+                  with urllib.request.urlopen(req, timeout=120) as r: out = r.read().decode()[:300]
+                  print('try', n, '→', out); break
+              except Exception as e:
+                  print('try', n, 'failed:', str(e)[:160])
+                  if time.time() > end: raise SystemExit(1)
+                  time.sleep(min(60, 10 * n))
+          P
