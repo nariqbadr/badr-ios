@@ -487,6 +487,11 @@ function analyzeAuto(emis, NL, T, frameMs, letterClass, quran, E, hint = 0, eHop
   // (al-A'raf 45 is Hud 19 without «هم») — that is the same surah heard again, not a new one
   const held = [main, ...extra.filter(x => x.ayahs.length >= 3)];
   extra = extra.filter(x => !(x.ayahs.length <= 2 && x.ayahs.every(([n]) => held.some(h => h.surah !== x.surah && twinIn(quran, x.surah, n, h.surah)))));
+  // 15 Dec (Maghrib, Madinah, al-Hashr 18–24): «الروم 28» was written in the middle of al-Hashr — one or two ayahs of another
+  // surah heard INSIDE the time of a surah recited at length (≥ 3 ayahs) are a mishearing of that recitation, not a new surah
+  const spanOf = x => [Math.min(...x.ayahs.map(y => y[1])), Math.max(...x.ayahs.map(y => y[2]))];
+  const longs = held.filter(h => h.ayahs.length >= 3).map(h => ({ s: h.surah, ab: spanOf(h) }));
+  extra = extra.filter(x => !(x.ayahs.length <= 2 && x.ayahs.every(([, a, b]) => longs.some(L => L.s !== x.surah && a >= L.ab[0] - 1000 && b <= L.ab[1] + 1000))));
   // a surah the quick scan missed between two it heard (a whole juz: al-Mulk, [al-Qalam], al-Haqqah…): the time between
   // them is long and the surahs between them in the mushaf are not there — each one is looked for in that time on its own
   try {
