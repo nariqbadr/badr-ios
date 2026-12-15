@@ -8,7 +8,7 @@
   {
    "rakah": 1,
    "start": 983.11,
-   "end": 1199.0,
+   "end": 1208.03,
    "start_by": "whisper",
    "end_by": "hand: the takbir of ruku at 1196 (probe)",
    "len": 215.89,
@@ -18,7 +18,8 @@
    "matched": 9,
    "head": "الله عكر الله",
    "tail": "شكرا",
-   "at_in_video": 0.0
+   "at_in_video": 0.0,
+   "extended": true
   },
   {
    "rakah": 2,
@@ -33,7 +34,8 @@
    "matched": 2,
    "head": "",
    "tail": "",
-   "at_in_video": 215.89
+   "at_in_video": 224.92,
+   "extended": true
   }
  ],
  "fatiha_at": [
@@ -46,6 +48,10 @@
  "iqama_after_adhan_min": 12.7,
  "video": {
   "file": "prayer.mp4",
-  "len": 577.2
- }
+  "len": 498.0,
+  "from": "720p kept video"
+ },
+ "guard": [
+  "rak'ah 2: only 2 of the Fatiha's ayat heard at its start"
+ ]
 }
