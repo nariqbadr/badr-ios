@@ -110,11 +110,16 @@ async function main() {
     try {
       log('«' + t.title + '»', t.again ? '(again)' : '');
       // the sound, 16 kHz mono
-      const ff = spawnSync('ffmpeg', ['-loglevel', 'error', '-i', t.audio, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', '-'], { maxBuffer: 2 ** 30 });
-      if (ff.status !== 0 || !ff.stdout.length) throw new Error('audio: ' + String(ff.stderr).slice(0, 200));
+      // 16 Dec: the sound read with a limit — a download that stalls (no bytes for a minute, or the whole of it over 90 min)
+      // ends with an error, so one recitation cannot hold the watcher for hours and every other one waiting behind it.
+      // No length limit any more (the user: «أي تلاوة مهما كان طولها»): up to ~4 GB of sound in memory, about 18 hours
+      const web = /^https?:/i.test(t.audio) ? ['-rw_timeout', '60000000', '-reconnect', '1', '-reconnect_on_network_error', '1', '-reconnect_delay_max', '10'] : [];
+      const ff = spawnSync('ffmpeg', ['-loglevel', 'error', ...web, '-i', t.audio, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', '-'], { maxBuffer: 2 ** 32 - 1, timeout: 90 * 60 * 1000, killSignal: 'SIGKILL' });
+      if (ff.error && /ETIMEDOUT/.test(String(ff.error.code || ff.error))) throw new Error('audio: the download took over 90 minutes');
+      if (ff.status !== 0 || !ff.stdout.length) throw new Error('audio: ' + String(ff.stderr || ff.error || '').slice(0, 200));
       const pcm = new Float32Array(ff.stdout.buffer, ff.stdout.byteOffset, ff.stdout.length >> 2);
       const duration = Math.round(pcm.length / 16);   // ms
-      if (duration > 75 * 60 * 1000) throw new Error('too_long (over 75 minutes)');
+      log('  length', Math.round(duration / 60000), 'min');
       // the loudness every 20 ms (dB), as the dashboard's listen()
       const hopN = Math.round(SP.HOP * 16000), En = Math.ceil(duration / (SP.HOP * 1000));
       const E = new Float32Array(En).fill(-90);
