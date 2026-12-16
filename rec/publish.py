@@ -36,9 +36,30 @@ def surah_names():
     try: return [s['name'].replace('سُورَةُ ', '').replace('سورة ', '') for s in json.loads(http('https://api.alquran.cloud/v1/meta')[1])['data']['surahs']['references']]
     except Exception: return []
 
+_UP = None
+def site_up():
+    """16 Dec: can this runner reach the site at all? Each call to it used to wait up to 2 min per address before failing (the
+    sound 16 min, each publish attempt 4 min — Makkah Isha's 40 min of waiting): a connection tried for 10 s to each of its
+    IPv4 addresses, twice; when none answers the site is out of reach from here, and every step goes the other way at once
+    (sound and cover to R2, the publishing handed to a fresh runner)"""
+    global _UP
+    if _UP is not None: return _UP
+    import socket
+    host = urllib.parse.urlparse(SITE).hostname
+    for k in range(2):
+        try: ips = sorted({a[4][0] for a in socket.getaddrinfo(host, 443, socket.AF_INET, socket.SOCK_STREAM)})
+        except OSError: ips = []
+        for ip in ips:
+            try: socket.create_connection((ip, 443), timeout=10).close(); _UP = True; return True
+            except OSError: pass
+        if k == 0: time.sleep(5)
+    _UP = False; log('the site is out of reach from this runner')
+    return False
+
 BACKUP = ''
 def imam_key():
     """the week's imam for this prayer from the site (a day's change first)"""
+    if not site_up(): return ''
     try:
         d = json.loads(http(f'{SITE}/wp-admin/admin-ajax.php?action=bz&do=data', timeout=60)[1]); im = d['site']['live']['imams']
         for o in im.get('overrides') or []:
@@ -241,7 +262,9 @@ def main():
         try: u = r2_put(path, f'{MOSQUE}/{DATE}-{PRAYER}-{stamp}.{ext}', ctype); log(ext, 'on R2 (the site out of reach):', u); return u
         except Exception as e: log(ext, 'to R2 failed:', str(e)[:200]); return ''
     if not body.get('audio_url'):
-        try: body['upload_id'] = send(f'{OUT}/prayer.m4a', KEY.replace('_', '-') + '-' + stamp)
+        try:
+            if not site_up(): raise OSError('the site out of reach')
+            body['upload_id'] = send(f'{OUT}/prayer.m4a', KEY.replace('_', '-') + '-' + stamp)
         except Exception as e:
             log('sound to the site failed:', str(e)[:150])
             u = to_r2(f'{OUT}/prayer.m4a', 'm4a', 'audio/mp4')
@@ -288,7 +311,11 @@ def main():
             log('video kept on the site:', h, 'p,', body['video_size'] // 1048576, 'MB')
         except Exception as e:
             body.pop('video_upload_id', None); body.pop('video480_upload_id', None); log('video to the site failed:', str(e)[:200])
-    for i in range(4):
+    res = None
+    if not site_up():
+        from handoff import handoff
+        if handoff('publish', body, KEY): log('handed to site-call (a fresh runner)'); res = {'handed': True}
+    for i in range(0 if res else 4):
         try:
             s, b, _ = http(f'{SITE}/wp-admin/admin-ajax.php?action=bz_rec&do=publish', json.dumps(body).encode(), {**H, 'Content-Type': 'application/json'}, 'POST')
             res = json.loads(b); log('site:', s, res.get('id'), res.get('created')); break
@@ -300,7 +327,7 @@ def main():
                 from handoff import handoff
                 if handoff('publish', body, KEY): log('handed to site-call (a fresh runner)'); res = {'handed': True}; break
             time.sleep(15 * (i + 1))
-    else: return 1
+    if not res: return 1
     json.dump({'key': KEY, 'site': res, **{k: v for k, v in media.items() if k != 'video_size'}}, open(f'{OUT}/publish.json', 'w'), ensure_ascii=False, indent=1)
     state.update(lambda s: s['published'].__setitem__(KEY, {'at': dt.datetime.now(dt.timezone.utc).isoformat(), 'site': res.get('id'), 'yt': media.get('youtube_id', ''), 'ia': media.get('video_url', '')}), f'published {KEY}')
     return 0
