@@ -40,9 +40,12 @@ jobs:
           ONE: ${{ inputs.test_audio != '' && '1' || '' }}
         run: |
           if [ -n "$ONE" ]; then node analyze.mjs; exit $?; fi
-          end=$(( $(date +%s) + 300*60 ))
+          end=$(( $(date +%s) + 300*60 )); off=0
           while [ "$(date +%s)" -lt "$end" ]; do
-            node analyze.mjs || echo "this round failed — the next one in two minutes"
+            code=0; node analyze.mjs || code=$?
+            if [ "$code" = 3 ]; then off=$((off+1)); echo "the site out of reach from this runner ($off in a row)"; else off=0; [ "$code" = 0 ] || echo "this round failed — the next one in two minutes"; fi
+            # 16 Dec: three rounds in a row without the site (about six minutes) — a fresh runner (another address) takes over
+            if [ "$off" -ge 3 ]; then echo "handing over to a fresh runner"; break; fi
             sleep 120
           done
           # the next watcher (it waits for this one to end)

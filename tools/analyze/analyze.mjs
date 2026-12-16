@@ -164,4 +164,7 @@ async function main() {
     }
   }
 }
-main().catch(e => { console.error(e); process.exit(1); });
+// 16 Dec: from 14:42 to 17:30 one runner never reached the site (Connect Timeout, 57 rounds) while four recitations waited:
+// a round that cannot reach the site ends with 3, and after three of those in a row the watcher hands over to a fresh runner
+const NET = /UND_ERR_CONNECT|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|ECONNREFUSED|ECONNRESET|EAI_AGAIN|fetch failed/;
+main().catch(e => { console.error(e); process.exit(NET.test(String(e && (e.cause?.code || '') + ' ' + (e.message || e))) ? 3 : 1); });
