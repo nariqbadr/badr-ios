@@ -1,0 +1,36 @@
+{
+ "mosque": "mk",
+ "prayer": "isha",
+ "adhan": "2026-12-16T19:11:00+03:00",
+ "record_start": "2026-12-16T19:08:00.000178+03:00",
+ "iqama_at_s": 929.72,
+ "rakahs": [
+  {
+   "rakah": 1,
+   "start": 962.76,
+   "end": 1125.05,
+   "start_by": "whisper",
+   "end_by": "silence",
+   "len": 162.3,
+   "surah": 12,
+   "from": 103,
+   "to": 109,
+   "matched": 10,
+   "head": "الله أكبر",
+   "tail": "الله",
+   "at_in_video": 0.0
+  }
+ ],
+ "fatiha_at": [
+  971.4,
+  1196.08
+ ],
+ "audio_min": 50.1,
+ "expected": 2,
+ "iqama_clock": "19:23:29",
+ "iqama_after_adhan_min": 12.5,
+ "video": {
+  "file": "prayer.mp4",
+  "len": 162.3
+ }
+}
