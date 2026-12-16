@@ -8,6 +8,7 @@ from the takbir that starts it (takbirat al-ihram, or the takbir rising from suj
 """
 import argparse, json, os, re, subprocess, sys, time, datetime as dt, urllib.request, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import net4  # noqa: E402 (IPv4 first)
 from cut import echo_end, takbir_end_before
 
 # the official platform «الأولى» (1080p): its player API gives a signed address; the old 480p feed stays as the fallback
@@ -16,25 +17,40 @@ STREAMS = {'mk': 'https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_r
            'md': 'https://cdn-globecast.akamaized.net/live/eds/saudi_sunnah/hls_roku/index.m3u8'}
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36'
 
-def stream_url(mosque):
-    """the 1080p variant of the official stream (signed, fetched fresh), or the 480p fallback"""
-    try:
-        req = urllib.request.Request(f'https://aloula.faulio.com/api/v1.1/channels/{ALOULA[mosque]}/player',
-                                     headers={'User-Agent': UA, 'Accept': 'application/json', 'Referer': 'https://aloula.sba.sa/', 'Origin': 'https://aloula.sba.sa'})
-        master = json.loads(urllib.request.urlopen(req, timeout=20).read())['streams']['hls']
-        txt = urllib.request.urlopen(urllib.request.Request(master, headers={'User-Agent': UA}), timeout=20).read().decode()
-        best, bw = None, -1
-        lines = txt.splitlines()
-        for i, l in enumerate(lines):
-            if l.startswith('#EXT-X-STREAM-INF'):
-                b = int(re.search(r'BANDWIDTH=(\d+)', l).group(1)); u = lines[i + 1].strip()
-                if b > bw: bw, best = b, u
-        if best:
-            # the signed query has slashes of its own: the base is taken from the path only
-            return best if best.startswith('http') else master.split('?', 1)[0].rsplit('/', 1)[0] + '/' + best, 'aloula'
-    except Exception as e:
-        log('aloula failed:', e)
-    return STREAMS[mosque], 'globecast'
+def best_variant(master, ua=None):
+    """the highest variant of an HLS master playlist (a master given to ffmpeg with «-map 0:v:0» records its FIRST variant:
+    11 Dec, Maghrib in Makkah on the fallback came out at 240p, grey and blurred)"""
+    txt = urllib.request.urlopen(urllib.request.Request(master, headers={'User-Agent': ua or UA}), timeout=20).read().decode()
+    best, bw = None, -1
+    lines = txt.splitlines()
+    for i, l in enumerate(lines):
+        if l.startswith('#EXT-X-STREAM-INF') and i + 1 < len(lines):
+            m = re.search(r'BANDWIDTH=(\d+)', l); b = int(m.group(1)) if m else 0; u = lines[i + 1].strip()
+            if u and b > bw: bw, best = b, u
+    if not best: return master        # a media playlist already
+    # the signed query has slashes of its own: the base is taken from the path only
+    return best if best.startswith('http') else master.split('?', 1)[0].rsplit('/', 1)[0] + '/' + best
+
+def stream_url(mosque, tries=4):
+    """the 1080p variant of the official stream (signed, fetched fresh), or the fallback's best variant. 11 Dec: one «connection
+    reset» on the first ask sent the whole Maghrib in Makkah to the fallback — the official stream is asked a few times first"""
+    for k in range(tries):
+        try:
+            req = urllib.request.Request(f'https://aloula.faulio.com/api/v1.1/channels/{ALOULA[mosque]}/player',
+                                         headers={'User-Agent': UA, 'Accept': 'application/json', 'Referer': 'https://aloula.sba.sa/', 'Origin': 'https://aloula.sba.sa'})
+            master = json.loads(urllib.request.urlopen(req, timeout=20).read())['streams']['hls']
+            u = best_variant(master)
+            if u: return u, 'aloula'
+        except Exception as e:
+            log('aloula failed:', e)
+        if k + 1 < tries: time.sleep(3 * (k + 1))
+    return fallback_url(mosque), 'globecast'
+
+def fallback_url(mosque):
+    try: return best_variant(STREAMS[mosque])
+    except Exception as e: log('fallback variants not read:', e); return STREAMS[mosque]
+# minutes after the adhan from which the source is kept (the iqama a few minutes later)
+IQAMA_NEAR = {'fajr': 18, 'dhuhr': 14, 'jumuah': 2, 'asr': 14, 'maghrib': 6, 'isha': 14}
 PLACE = {'mk': (21.4225, 39.8262), 'md': (24.4672, 39.6111)}
 AST = dt.timezone(dt.timedelta(hours=3))
 OUT = os.environ.get('OUT', 'out')
@@ -49,9 +65,39 @@ def prayer_time(mosque, prayer, day=None):
     day = day or dt.datetime.now(AST).date()
     lat, lon = PLACE[mosque]
     j = json.loads(get(f'https://api.aladhan.com/v1/timings/{day.strftime("%d-%m-%Y")}?latitude={lat}&longitude={lon}&method=4'))
-    hm = j['data']['timings'][{'fajr': 'Fajr', 'dhuhr': 'Dhuhr', 'asr': 'Asr', 'maghrib': 'Maghrib', 'isha': 'Isha'}[prayer]][:5]
+    hm = j['data']['timings'][{'fajr': 'Fajr', 'dhuhr': 'Dhuhr', 'jumuah': 'Dhuhr', 'asr': 'Asr', 'maghrib': 'Maghrib', 'isha': 'Isha'}[prayer]][:5]
     h, m = map(int, hm.split(':'))
     return dt.datetime.combine(day, dt.time(h, m), AST)
+
+def pts_edge(fn, last=False):
+    """the first (or last) audio time stamp of a recorded part, in seconds (None if not read)"""
+    try:
+        args = ['ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_entries', 'packet=pts_time', '-of', 'csv=p=0']
+        if not last: args += ['-read_intervals', '%+#20']
+        out = [l.strip().rstrip(',') for l in subprocess.run(args + [fn], capture_output=True, text=True, timeout=120).stdout.splitlines() if l.strip()]
+        v = [float(x) for x in out if re.match(r'^-?[0-9.]+$', x)]
+        return (v[-1] if last else v[0]) if v else None
+    except Exception: return None
+
+def hls_window(url):
+    """the media playlist's segments: how many, and how many seconds they keep behind the live edge (logged: 14 Dec)"""
+    try:
+        txt = urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}), timeout=15).read().decode()
+        d = [float(x) for x in re.findall(r'#EXTINF:([0-9.]+)', txt)]
+        return len(d), round(sum(d), 1)
+    except Exception: return 0, 0.0
+
+def back_index(url, need=300):
+    """«-live_start_index» to start about «need» seconds behind the live edge (never hours back, if the playlist is a
+    long DVR window), or the oldest segment kept if the playlist is shorter"""
+    n, secs = hls_window(url)
+    if not n: return 0, n, secs
+    per = secs / n
+    return -min(n, max(1, int(need / per) + 1)), n, secs
+
+def list_line(p):
+    """a part's line in an ffmpeg concat list: a part recorded again from behind (14 Dec) starts where the one before it ended"""
+    return f"file '{os.path.basename(p['file'])}'\n" + (f"inpoint {p['skip']:.3f}\n" if p.get('skip') else '')   # skip: a time stamp
 
 def record(a):
     adhan = prayer_time(a.mosque, a.prayer)
@@ -61,6 +107,10 @@ def record(a):
     wait = (start - dt.datetime.now(AST)).total_seconds()
     if wait > 0: log(f'waiting {wait/60:.1f} min'); time.sleep(wait)
     parts = []; fails = 0
+    # 14 Dec: Fajr in Madinah — the official stream stalled twice and dropped at 05:58; the part after it began at the live
+    # edge, where the prayer had already ended (its last minutes were lost, the guard held it back). After a part that ended
+    # early the next one starts from the oldest segment the playlist still keeps, and what it repeats is skipped («inpoint»).
+    back = False; prev_last = None; prev_src = ''
     # 9 Dec: the parts written down as each begins (rec/early.py looks at the recording while it goes on); and a stop asked
     # for by it (out/stop: the loud rak'ahs found whole and cut right) ends the recording early
     def save(ps):
@@ -71,11 +121,30 @@ def record(a):
         fn = f'{OUT}/part{len(parts):02d}.ts'
         t0 = time.time()
         # two quick failures of the official stream in a row: the 480p fallback for this part
-        url, src = stream_url(a.mosque) if fails < 2 else (STREAMS[a.mosque], 'globecast')
+        url, src = stream_url(a.mosque) if fails < 2 else (fallback_url(a.mosque), 'globecast')
         log('source', src)
+        # 11 Dec: on the fallback before the prayer, the part is short (3 min) and the official stream asked again — once the
+        # iqama is near the source stays as it is (a prayer cut across two sources would change its picture halfway)
+        dur = left
+        if src == 'globecast' and dt.datetime.now(AST) < adhan + dt.timedelta(minutes=IQAMA_NEAR.get(a.prayer, 15)): dur = min(left, 180)
         save(parts + [{'file': fn, 'wall': t0, 'src': src, 'open': True}])
-        pr = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-user_agent', UA, '-rw_timeout', '15000000', '-i', url, '-map', '0:v:0', '-map', '0:a:0?', '-t', str(left), '-c', 'copy', fn], stdin=subprocess.DEVNULL)
+        fill = back and src == prev_src and prev_last is not None
+        bi = 0
+        if fill:
+            bi, ns, secs = back_index(url)
+            log(f'the part before ended early: this one from {bi} segments back (the playlist keeps {ns}, {secs} s)')
+            fill = bi < 0
+        cur = {'file': fn, 'wall': t0, 'src': src}
+        pr = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-user_agent', UA, '-rw_timeout', '15000000'] + (['-live_start_index', str(bi)] if fill else []) + ['-i', url, '-map', '0:v:0', '-map', '0:a:0?', '-t', str(dur), '-c', 'copy', fn], stdin=subprocess.DEVNULL)
         while pr.poll() is None:
+            if fill and 'skip' not in cur and time.time() - t0 > 20 and os.path.exists(fn):
+                f0 = pts_edge(fn)
+                if f0 is not None:
+                    d = prev_last - f0
+                    # the concat list's «inpoint» is a time stamp of the file itself: the last one of the part before
+                    cur['skip'] = round(prev_last, 3) if 0 < d < 1800 else 0
+                    log('the part repeats', round(max(d, 0), 1), 's of the one before (skipped); the gap left:', round(-d, 1) if d < 0 else 0, 's')
+                    save(parts + [{**cur, 'open': True}])
             if os.path.exists(f'{OUT}/stop'):
                 log('stop asked (rec/early.py: the prayer\'s loud part is in) — the recording ends now'); stopped = True
                 pr.terminate()
@@ -84,10 +153,12 @@ def record(a):
                 break
             time.sleep(2)
         if os.path.exists(fn) and os.path.getsize(fn) > 100000:
-            parts.append({'file': fn, 'wall': t0, 'src': src}); fails = 0
+            parts.append({k: v for k, v in cur.items() if v or k != 'skip'}); fails = 0
+            prev_last = pts_edge(fn, last=True); prev_src = src
         else:
             fails += 1
             if not stopped: time.sleep(3)
+        back = not stopped and (time.time() - t0) < dur - 20
         log('part', fn, 'ended after', int(time.time() - t0), 's')
         save(parts)
     save(parts); open(f'{OUT}/rec.done', 'w').write('stopped' if stopped else 'full')
@@ -119,7 +190,7 @@ def analyze(a):
     meta = json.load(open(f'{OUT}/rec.json'))
     # one audio track for the whole recording (parts joined)
     with open(f'{OUT}/list.txt', 'w') as f:
-        for p in meta['parts']: f.write(f"file '{os.path.basename(p['file'])}'\n")
+        for p in meta['parts']: f.write(list_line(p))
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', f'{OUT}/list.txt', '-c', 'copy', f'{OUT}/all.ts'], check=True)
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', f'{OUT}/all.ts', '-ac', '1', '-ar', '16000', '-f', 's16le', f'{OUT}/a.raw'], check=True)
     pcm = np.frombuffer(open(f'{OUT}/a.raw', 'rb').read(), dtype=np.int16).astype(np.float32) / 32768

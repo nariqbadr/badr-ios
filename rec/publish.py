@@ -10,6 +10,7 @@
 Secrets never printed."""
 import json, os, subprocess, sys, time, urllib.request, urllib.parse, datetime as dt
 sys.path.insert(0, os.path.dirname(__file__))
+import net4  # noqa: E402 (IPv4 first)
 import state
 
 OUT = os.environ.get('OUT', 'out')
@@ -17,7 +18,7 @@ SITE = os.environ.get('SITE_URL', 'https://bawazirquran.com').rstrip('/')
 MOSQUE, PRAYER = os.environ['MOSQUE'], os.environ['PRAYER']
 DATE = os.environ.get('PDATE') or dt.datetime.now(dt.timezone(dt.timedelta(hours=3))).date().isoformat()
 KEY = f'{MOSQUE}-{DATE}-{PRAYER}'
-PNAME = {'fajr': 'الفجر', 'maghrib': 'المغرب', 'isha': 'العشاء', 'dhuhr': 'الظهر', 'asr': 'العصر'}
+PNAME = {'fajr': 'الفجر', 'maghrib': 'المغرب', 'isha': 'العشاء', 'dhuhr': 'الظهر', 'asr': 'العصر', 'jumuah': 'الجمعة'}
 MNAME = {'mk': 'المسجد الحرام', 'md': 'المسجد النبوي'}
 ORD = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة']
 YT_DAY_MAX = 6
@@ -35,14 +36,39 @@ def surah_names():
     try: return [s['name'].replace('سُورَةُ ', '').replace('سورة ', '') for s in json.loads(http('https://api.alquran.cloud/v1/meta')[1])['data']['surahs']['references']]
     except Exception: return []
 
+_UP = None
+def site_up():
+    """16 Dec: can this runner reach the site at all? Each call to it used to wait up to 2 min per address before failing (the
+    sound 16 min, each publish attempt 4 min — Makkah Isha's 40 min of waiting): a connection tried for 10 s to each of its
+    IPv4 addresses, twice; when none answers the site is out of reach from here, and every step goes the other way at once
+    (sound and cover to R2, the publishing handed to a fresh runner)"""
+    global _UP
+    if _UP is not None: return _UP
+    import socket
+    host = urllib.parse.urlparse(SITE).hostname
+    for k in range(2):
+        try: ips = sorted({a[4][0] for a in socket.getaddrinfo(host, 443, socket.AF_INET, socket.SOCK_STREAM)})
+        except OSError: ips = []
+        for ip in ips:
+            try: socket.create_connection((ip, 443), timeout=10).close(); _UP = True; return True
+            except OSError: pass
+        if k == 0: time.sleep(5)
+    _UP = False; log('the site is out of reach from this runner')
+    return False
+
+BACKUP = ''
 def imam_key():
     """the week's imam for this prayer from the site (a day's change first)"""
+    if not site_up(): return ''
     try:
         d = json.loads(http(f'{SITE}/wp-admin/admin-ajax.php?action=bz&do=data', timeout=60)[1]); im = d['site']['live']['imams']
         for o in im.get('overrides') or []:
             if o.get('mosque') == MOSQUE and o.get('date') == DATE and o.get('prayer') == PRAYER and o.get('imam'): return o['imam']
         w = im.get(MOSQUE) or {}
-        if w.get('from', '') <= DATE <= w.get('to', ''): return ((w.get('slots') or {}).get(PRAYER) or {}).get('imam', '')
+        if w.get('from', '') <= DATE <= w.get('to', ''):
+            sl = (w.get('slots') or {}).get(PRAYER) or {}
+            global BACKUP; BACKUP = sl.get('backup', '') or ''   # 13 Dec: the backup, heard, is named too (rec/voice.py)
+            return sl.get('imam', '')
     except Exception as e: log('imam lookup failed:', str(e)[:120])
     return ''
 
@@ -100,7 +126,7 @@ def main():
             import voice
             v = json.load(open(f'{OUT}/voice_v.json'))['v']
             refs = voice.references(os.environ.get('RECLOG', '/tmp/rlog'))
-            ik2, how, sims = voice.decide(v, ik, refs)
+            ik2, how, sims = voice.decide(v, ik, refs, BACKUP)
             top = sorted(sims.items(), key=lambda x: -x[1])[:3]
             log(f'imam: schedule {ik or "-"} -> {ik2 or "-"} ({how}); closest voices {top}')
             json.dump({'imam': ik2, 'scheduled': ik, 'how': how, 'sims': dict(top), 'v': v, 'sure': how in ('voice', 'schedule-voice') or (how == 'schedule' and bool(ik) and max(sims.values(), default=0) < 0.15)},
@@ -118,6 +144,20 @@ def main():
             if pv.get('imam') and (pv.get('sure') or pv.get('how') in ('voice', 'schedule-voice', 'by hand')):
                 ik = pv['imam']; how = pv.get('how') or 'voice'; log(f'imam: from the recording\'s voice check -> {ik} ({how})')
         except Exception as e: log('the recording\'s voice check not read:', str(e)[:120])
+    # 14 Dec (the owner: «تعلّم مستمر»): the live listener's short pieces heard inside the rak'ahs are kept as the imam's
+    # voice too (key/live.json) — the next prayers' first minutes are matched against pieces like them, not only whole prayers
+    try:
+        if ik and how in ('voice', 'schedule-voice', 'manual') and os.path.exists(f'{OUT}/live_prints.json') and rep.get('record_start'):
+            import datetime as _dt
+            t0 = _dt.datetime.fromisoformat(rep['record_start']).timestamp()
+            wins = [(t0 + r['start'], t0 + r['end']) for r in rep.get('rakahs', [])]
+            ps = [p['v'] for p in json.load(open(f'{OUT}/live_prints.json')).get('prints', [])
+                  if any(a <= _dt.datetime.fromisoformat(p['at']).timestamp() + 7.5 <= b for a, b in wins)]
+            if ps:
+                ps = [ps[round(i * (len(ps) - 1) / 5)] for i in range(6)] if len(ps) > 6 else ps
+                json.dump({'imam': ik, 'how': how, 'prints': ps}, open(f'{OUT}/live.json', 'w'))
+                log(f'live pieces kept as {ik}\'s voice: {len(ps)}')
+    except Exception as e: log('live pieces not kept:', str(e)[:120])
     dur = round(sum(r['end'] - max(0, r['start']) for r in rep['rakahs'])) if rep.get('rakahs') else 0
     # copies
     # 9 Dec: the 480p copy and the 720p one (R2 / the site) from one reading of the video, side by side — faster than two
@@ -149,8 +189,9 @@ def main():
         t0 += r['end'] - max(0, r['start'])
     desc = f"صلاة {PNAME[PRAYER]} من {MNAME[MOSQUE]} — {hj} الموافق {DATE}\n\n" + '\n'.join(chap) + "\n\nمن تطبيق «بدر التلاوات» — bawazirquran.com"
     media = {'video_size': os.path.getsize(f'{OUT}/prayer.mp4')}
-    # archive.org
-    if os.environ.get('IA_ACCESS_KEY') and os.environ.get('IA_SECRET_KEY'):
+    # archive.org — 15 Dec: off (it held every upload as spam for days and cost ~3 min a prayer; the video is on R2 and
+    # YouTube). IA_ON=1 brings it back
+    if os.environ.get('IA_ON') == '1' and os.environ.get('IA_ACCESS_KEY') and os.environ.get('IA_SECRET_KEY'):
         try:
             from internetarchive import upload
             ident = f'badr-haram-{MOSQUE}-{PRAYER}-{DATE.replace("-", "")}'
@@ -164,7 +205,7 @@ def main():
                 log('archive.org ok', ident)
             else: log('archive.org: some files failed', [r.status_code for r in rs])
         except Exception as e: log('archive.org failed:', str(e)[:200])
-    else: log('archive.org: no IA_ACCESS_KEY/IA_SECRET_KEY — skipped')
+    else: log('archive.org: off')
     # YouTube
     if all(os.environ.get(k) for k in ('YT_CLIENT_ID', 'YT_CLIENT_SECRET', 'YT_REFRESH_TOKEN')):
         # uploaded already (a try that stopped after YouTube, or haram-redo given its id): the same video, not a second one
@@ -214,12 +255,29 @@ def main():
                     time.sleep(5 * (k + 1))
         return up
     stamp = str(int(time.time()))
+    # 16 Dec (Madinah Fajr: the site out of reach from this runner, the sound could not be sent and nothing was published):
+    # when the sound cannot reach the site it goes to R2, and the site is told its address — a call a fresh runner can make
+    def to_r2(path, ext, ctype):
+        if not os.environ.get('CLOUDFLARE_API_TOKEN', '').strip(): return ''
+        try: u = r2_put(path, f'{MOSQUE}/{DATE}-{PRAYER}-{stamp}.{ext}', ctype); log(ext, 'on R2 (the site out of reach):', u); return u
+        except Exception as e: log(ext, 'to R2 failed:', str(e)[:200]); return ''
     if not body.get('audio_url'):
-        body['upload_id'] = send(f'{OUT}/prayer.m4a', KEY.replace('_', '-') + '-' + stamp)
+        try:
+            if not site_up(): raise OSError('the site out of reach')
+            body['upload_id'] = send(f'{OUT}/prayer.m4a', KEY.replace('_', '-') + '-' + stamp)
+        except Exception as e:
+            log('sound to the site failed:', str(e)[:150])
+            u = to_r2(f'{OUT}/prayer.m4a', 'm4a', 'audio/mp4')
+            if not u: raise
+            body['audio_url'] = u
     # the cover kept on the site too (YouTube's own frame has black bands on the apps' cards)
     if not body.get('poster_url') and os.path.exists(f'{OUT}/poster.jpg'):
-        try: body['poster_upload_id'] = send(f'{OUT}/poster.jpg', 'p-' + KEY.replace('_', '-') + '-' + stamp)
-        except Exception as e: log('poster to the site failed:', str(e)[:150])
+        if body.get('upload_id'):
+            try: body['poster_upload_id'] = send(f'{OUT}/poster.jpg', 'p-' + KEY.replace('_', '-') + '-' + stamp)
+            except Exception as e: log('poster to the site failed:', str(e)[:150])
+        else:
+            u = to_r2(f'{OUT}/poster.jpg', 'jpg', 'image/jpeg')
+            if u: body['poster_url'] = u
     # 8 Dec: the video on Cloudflare R2 (served by badr-media.nariqbadr.workers.dev), 720p and 480p — the site's hosting
     # keeps the sound and the cover; if R2 fails the video goes to the site as before
     if not body.get('video_url') and os.environ.get('CLOUDFLARE_API_TOKEN', '').strip():
@@ -253,22 +311,33 @@ def main():
             log('video kept on the site:', h, 'p,', body['video_size'] // 1048576, 'MB')
         except Exception as e:
             body.pop('video_upload_id', None); body.pop('video480_upload_id', None); log('video to the site failed:', str(e)[:200])
-    for i in range(4):
+    res = None
+    if not site_up():
+        from handoff import handoff
+        if handoff('publish', body, KEY): log('handed to site-call (a fresh runner)'); res = {'handed': True}
+    for i in range(0 if res else 4):
         try:
             s, b, _ = http(f'{SITE}/wp-admin/admin-ajax.php?action=bz_rec&do=publish', json.dumps(body).encode(), {**H, 'Content-Type': 'application/json'}, 'POST')
             res = json.loads(b); log('site:', s, res.get('id'), res.get('created')); break
-        except Exception as e: log('site attempt failed:', str(e)[:150]); time.sleep(15 * (i + 1))
-    else: return 1
+        except Exception as e:
+            log('site attempt failed:', str(e)[:150])
+            # 15 Dec (Makkah Maghrib, published on YouTube and never on the site): after the 2nd failure the same call goes
+            # from a fresh runner (site-call) — the site takes a prayer once
+            if i == 1:
+                from handoff import handoff
+                if handoff('publish', body, KEY): log('handed to site-call (a fresh runner)'); res = {'handed': True}; break
+            time.sleep(15 * (i + 1))
+    if not res: return 1
     json.dump({'key': KEY, 'site': res, **{k: v for k, v in media.items() if k != 'video_size'}}, open(f'{OUT}/publish.json', 'w'), ensure_ascii=False, indent=1)
     state.update(lambda s: s['published'].__setitem__(KEY, {'at': dt.datetime.now(dt.timezone.utc).isoformat(), 'site': res.get('id'), 'yt': media.get('youtube_id', ''), 'ia': media.get('video_url', '')}), f'published {KEY}')
     return 0
 
 R2_BASE = os.environ.get('R2_PUBLIC', 'https://badr-media.nariqbadr.workers.dev').rstrip('/')
-def r2_put(path, key):
+def r2_put(path, key, ctype='video/mp4'):
     """Puts a file in the badr-videos bucket (wrangler, with CLOUDFLARE_API_TOKEN) and checks it is served whole; its URL."""
     for k in range(3):
         try:
-            sh('npx', '--yes', 'wrangler@4', 'r2', 'object', 'put', 'badr-videos/' + key, '--file', path, '--content-type', 'video/mp4',
+            sh('npx', '--yes', 'wrangler@4', 'r2', 'object', 'put', 'badr-videos/' + key, '--file', path, '--content-type', ctype,
                '--cache-control', 'public, max-age=31536000, immutable', '--remote')
             break
         except Exception:

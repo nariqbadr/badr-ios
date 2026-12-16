@@ -19,12 +19,23 @@ import glob, json, os, shutil, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import net4  # noqa: E402 (IPv4 first)
 OUT = os.environ.get('OUT', 'out')
 MOSQUE, PRAYER = os.environ.get('MOSQUE', 'mk'), os.environ.get('PRAYER', 'fajr')
 # minutes after the recording starts before the first look (a little before the earliest end seen on 3–8 Dec)
-FIRST = {'fajr': 27, 'maghrib': 16, 'isha': 18}
+FIRST = {'fajr': 27, 'maghrib': 16, 'isha': 18, 'jumuah': 32}
 
 def log(*a): print(time.strftime('%H:%M:%S'), '[early]', *a, flush=True)
+
+def rose(xs):
+    """16 Dec (Madinah Maghrib, 15 Dec: «سمع الله لمن حمده» heard as «سبيع الله الحميد», so the recording ran its whole 40 min):
+    the imam has risen from the ruku' when «ربنا (و)لك الحمد» is heard (said only then, and in no ayah), or «سمع/سميع/سبيع الله».
+    Looked for after the last cut only; tried on the 77 prayers before it: never inside a recitation."""
+    from rapidfuzz import fuzz
+    for i in range(len(xs) - 1):
+        if xs[i] in ('ربنا', 'وربنا') and i + 2 < len(xs) and xs[i + 1] in ('لك', 'ولك') and fuzz.ratio(xs[i + 2], 'الحمد') >= 70: return True
+        if xs[i] in ('سمع', 'سميع', 'سبيع') and xs[i + 1] == 'الله': return True
+    return False
 
 def accept(d):
     """[] when the cut in d is whole and right; otherwise why not"""
@@ -50,7 +61,8 @@ def accept(d):
         last = rk[-1]
         if last.get('end_by') not in ('sami', 'words'): why.append(f"the last rak'ah ends by {last.get('end_by')}")
         sw = S.settled(words)
-        if not S.has_sami([x for t, x in sw if last['end'] <= t <= last['end'] + 120]): why.append('«سمع الله لمن حمده» not heard yet after the last cut')
+        after = [x for t, x in sw if last['end'] <= t <= last['end'] + 120]
+        if not (S.has_sami(after) or rose(after)): why.append('«سمع الله لمن حمده» not heard yet after the last cut')
         if dur - last['end'] < 20: why.append(f'only {dur - last["end"]:.0f} s recorded after the cut')
     return why
 
@@ -78,7 +90,7 @@ def main():
         # half before it only — 2–3 min each
         trim = max(0.0, iq_abs - 90) if iq_abs is not None else 0.0
         if trim > 0:
-            open(f'{d}/list.in', 'w').write(''.join(f"file '{p_['file'].split('/')[-1]}'\n" for p_ in parts))
+            open(f'{d}/list.in', 'w').write(''.join(f"file '{p_['file'].split('/')[-1]}'\n" + (f"inpoint {p_['skip']:.3f}\n" if p_.get('skip') else '') for p_ in parts))
             subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', f'{d}/list.in', '-ss', str(trim), '-c', 'copy', '-f', 'mpegts', f'{d}/cut.ts'], check=True)
             for p_ in parts: os.remove(f"{d}/{p_['file'].split('/')[-1]}")
             os.replace(f'{d}/cut.ts', f'{d}/part00.ts')
