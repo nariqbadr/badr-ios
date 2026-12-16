@@ -59,10 +59,18 @@ def accept(d):
         if inner: why.append(f"a takbir inside rak'ah {r.get('rakah')} at {inner[0]['s']:.0f} s")
     if rk and not why:
         last = rk[-1]
-        if last.get('end_by') not in ('sami', 'words'): why.append(f"the last rak'ah ends by {last.get('end_by')}")
         sw = S.settled(words)
         after = [x for t, x in sw if last['end'] <= t <= last['end'] + 120]
-        if not (S.has_sami(after) or rose(after)): why.append('«سمع الله لمن حمده» not heard yet after the last cut')
+        heard = S.has_sami(after) or rose(after)
+        if not heard: why.append('«سمع الله لمن حمده» not heard yet after the last cut')
+        # 16 Dec: «the last rak'ah ends by silence» kept 10 of the 30 recordings of 9–16 Dec running their whole time. A cut by
+        # silence is taken when the rising from the ruku' is heard after it with no recitation between (only «الله أكبر»): the
+        # imam has bowed, so the loud part is over. Whether the recording stops early or not, the final cut is made the same
+        # way on the whole recording, and the guard checks it before anything is published
+        if last.get('end_by') not in ('sami', 'words'):
+            k = next((i for i in range(len(after)) if S.has_sami(after[i:i + 4]) or rose(after[i:i + 4])), None)
+            between = [x for x in after[:k] if x not in ('الله', 'اكبر', 'أكبر')] if k is not None else None
+            if between is None or len(between) > 2: why.append(f"the last rak'ah ends by {last.get('end_by')}")
         if dur - last['end'] < 20: why.append(f'only {dur - last["end"]:.0f} s recorded after the cut')
     return why
 
