@@ -27,6 +27,16 @@ FIRST = {'fajr': 27, 'maghrib': 16, 'isha': 18, 'jumuah': 32}
 
 def log(*a): print(time.strftime('%H:%M:%S'), '[early]', *a, flush=True)
 
+def rose(xs):
+    """16 Dec (Madinah Maghrib, 15 Dec: «سمع الله لمن حمده» heard as «سبيع الله الحميد», so the recording ran its whole 40 min):
+    the imam has risen from the ruku' when «ربنا (و)لك الحمد» is heard (said only then, and in no ayah), or «سمع/سميع/سبيع الله».
+    Looked for after the last cut only; tried on the 77 prayers before it: never inside a recitation."""
+    from rapidfuzz import fuzz
+    for i in range(len(xs) - 1):
+        if xs[i] in ('ربنا', 'وربنا') and i + 2 < len(xs) and xs[i + 1] in ('لك', 'ولك') and fuzz.ratio(xs[i + 2], 'الحمد') >= 70: return True
+        if xs[i] in ('سمع', 'سميع', 'سبيع') and xs[i + 1] == 'الله': return True
+    return False
+
 def accept(d):
     """[] when the cut in d is whole and right; otherwise why not"""
     import struct_ as S
@@ -51,7 +61,8 @@ def accept(d):
         last = rk[-1]
         if last.get('end_by') not in ('sami', 'words'): why.append(f"the last rak'ah ends by {last.get('end_by')}")
         sw = S.settled(words)
-        if not S.has_sami([x for t, x in sw if last['end'] <= t <= last['end'] + 120]): why.append('«سمع الله لمن حمده» not heard yet after the last cut')
+        after = [x for t, x in sw if last['end'] <= t <= last['end'] + 120]
+        if not (S.has_sami(after) or rose(after)): why.append('«سمع الله لمن حمده» not heard yet after the last cut')
         if dur - last['end'] < 20: why.append(f'only {dur - last["end"]:.0f} s recorded after the cut')
     return why
 
