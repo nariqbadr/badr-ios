@@ -1,0 +1,31 @@
+name: asc-status
+# where the app stands at App Store review (16 Dec: to know when it goes «In Review»). Reads only; prints the state alone.
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: scripts, sparse-checkout-cone-mode: true }
+      - run: pip install -q pyjwt cryptography
+      - run: |
+          python3 scripts/pem.py > /tmp/k.p8
+          python3 - <<'P'
+          import json, os, time, urllib.request, jwt
+          kid = os.environ['ASC_KEY_ID'].strip(); iss = os.environ['ASC_ISSUER_ID'].strip()
+          tok = jwt.encode({'iss': iss, 'iat': int(time.time()), 'exp': int(time.time()) + 600, 'aud': 'appstoreconnect-v1'},
+                           open('/tmp/k.p8').read(), algorithm='ES256', headers={'kid': kid, 'typ': 'JWT'})
+          def get(u):
+              r = urllib.request.Request('https://api.appstoreconnect.apple.com' + u, headers={'Authorization': 'Bearer ' + tok})
+              return json.load(urllib.request.urlopen(r, timeout=30))
+          for v in get('/v1/apps/6835216585/appStoreVersions?filter[platform]=IOS&limit=3')['data']:
+              a = v['attributes']
+              print('STATE', a.get('versionString'), a.get('appVersionState') or '-', a.get('appStoreState') or '-', a.get('createdDate', '')[:16])
+          P
+          rm -f /tmp/k.p8
