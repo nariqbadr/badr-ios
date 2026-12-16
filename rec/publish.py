@@ -234,12 +234,27 @@ def main():
                     time.sleep(5 * (k + 1))
         return up
     stamp = str(int(time.time()))
+    # 16 Dec (Madinah Fajr: the site out of reach from this runner, the sound could not be sent and nothing was published):
+    # when the sound cannot reach the site it goes to R2, and the site is told its address — a call a fresh runner can make
+    def to_r2(path, ext, ctype):
+        if not os.environ.get('CLOUDFLARE_API_TOKEN', '').strip(): return ''
+        try: u = r2_put(path, f'{MOSQUE}/{DATE}-{PRAYER}-{stamp}.{ext}', ctype); log(ext, 'on R2 (the site out of reach):', u); return u
+        except Exception as e: log(ext, 'to R2 failed:', str(e)[:200]); return ''
     if not body.get('audio_url'):
-        body['upload_id'] = send(f'{OUT}/prayer.m4a', KEY.replace('_', '-') + '-' + stamp)
+        try: body['upload_id'] = send(f'{OUT}/prayer.m4a', KEY.replace('_', '-') + '-' + stamp)
+        except Exception as e:
+            log('sound to the site failed:', str(e)[:150])
+            u = to_r2(f'{OUT}/prayer.m4a', 'm4a', 'audio/mp4')
+            if not u: raise
+            body['audio_url'] = u
     # the cover kept on the site too (YouTube's own frame has black bands on the apps' cards)
     if not body.get('poster_url') and os.path.exists(f'{OUT}/poster.jpg'):
-        try: body['poster_upload_id'] = send(f'{OUT}/poster.jpg', 'p-' + KEY.replace('_', '-') + '-' + stamp)
-        except Exception as e: log('poster to the site failed:', str(e)[:150])
+        if body.get('upload_id'):
+            try: body['poster_upload_id'] = send(f'{OUT}/poster.jpg', 'p-' + KEY.replace('_', '-') + '-' + stamp)
+            except Exception as e: log('poster to the site failed:', str(e)[:150])
+        else:
+            u = to_r2(f'{OUT}/poster.jpg', 'jpg', 'image/jpeg')
+            if u: body['poster_url'] = u
     # 8 Dec: the video on Cloudflare R2 (served by badr-media.nariqbadr.workers.dev), 720p and 480p — the site's hosting
     # keeps the sound and the cover; if R2 fails the video goes to the site as before
     if not body.get('video_url') and os.environ.get('CLOUDFLARE_API_TOKEN', '').strip():
@@ -291,11 +306,11 @@ def main():
     return 0
 
 R2_BASE = os.environ.get('R2_PUBLIC', 'https://badr-media.nariqbadr.workers.dev').rstrip('/')
-def r2_put(path, key):
+def r2_put(path, key, ctype='video/mp4'):
     """Puts a file in the badr-videos bucket (wrangler, with CLOUDFLARE_API_TOKEN) and checks it is served whole; its URL."""
     for k in range(3):
         try:
-            sh('npx', '--yes', 'wrangler@4', 'r2', 'object', 'put', 'badr-videos/' + key, '--file', path, '--content-type', 'video/mp4',
+            sh('npx', '--yes', 'wrangler@4', 'r2', 'object', 'put', 'badr-videos/' + key, '--file', path, '--content-type', ctype,
                '--cache-control', 'public, max-age=31536000, immutable', '--remote')
             break
         except Exception:
