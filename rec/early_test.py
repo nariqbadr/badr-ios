@@ -15,7 +15,7 @@ end_full = full['rakahs'][-1]['end'] - off           # the loud part's end, in t
 total = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/tmp/full.ts'], capture_output=True, text=True).stdout)
 print(f'video {total:.0f} s; the whole recording\'s last cut ends at {end_full:.0f} s', flush=True)
 T = max(120.0, end_full - 140); took = None; fails = []; prev = None
-while T <= total + 1:
+while T <= min(total + 1, end_full + 720):   # 16 Dec: up to 12 min after the loud part's end (never taken by then: as before)
     d = f'/tmp/et/{int(T)}'; shutil.rmtree('/tmp/et', ignore_errors=True); os.makedirs(d)
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', '/tmp/full.ts', '-t', str(T), '-c', 'copy', '-f', 'mpegts', f'{d}/part00.ts'], check=True)
     json.dump({'mosque': mosque, 'prayer': prayer, 'adhan': full['adhan'], 'parts': [{'file': f'{d}/part00.ts', 'wall': time.time() - T, 'src': 'test'}]}, open(f'{d}/rec.json', 'w'))

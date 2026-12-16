@@ -1,4 +1,6 @@
 name: early-test
+# 16 Dec: the early stop replayed on kept recordings, length by length (a minute apart) as it would see them while recording:
+# the first length it takes must come after the loud part's end, and its cut must be the whole recording's (rec/early_test.py)
 on:
   push:
     branches: [haram-rec-early]
@@ -6,12 +8,21 @@ permissions: { contents: read, actions: read }
 jobs:
   replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
         item:
-          - { key: md-2026-12-09-maghrib, run: '48322949278', mosque: md, prayer: maghrib, mins: '23.1,26.2,29.9,34.2' }
+          - { key: md-2026-12-15-maghrib, run: '49562320009', mosque: md, prayer: maghrib }
+          - { key: md-2026-12-16-fajr, run: '49700118157', mosque: md, prayer: fajr }
+          - { key: md-2026-12-16-isha, run: '49838741757', mosque: md, prayer: isha }
+          - { key: md-2026-12-16-maghrib, run: '49819033536', mosque: md, prayer: maghrib }
+          - { key: mk-2026-12-15-fajr, run: '49445430475', mosque: mk, prayer: fajr }
+          - { key: mk-2026-12-15-isha, run: '49581987288', mosque: mk, prayer: isha }
+          - { key: mk-2026-12-16-fajr, run: '49700118157', mosque: mk, prayer: fajr }
+          - { key: md-2026-12-15-fajr, run: '49445430475', mosque: md, prayer: fajr }
+          - { key: mk-2026-12-15-maghrib, run: '49562320009', mosque: mk, prayer: maghrib }
+          - { key: mk-2026-12-16-maghrib, run: '49819033536', mosque: mk, prayer: maghrib }
     env: { MOSQUE: '${{ matrix.item.mosque }}', PRAYER: '${{ matrix.item.prayer }}' }
     steps:
       - uses: actions/checkout@v4
@@ -19,9 +30,9 @@ jobs:
         with: { name: 'video-${{ matrix.item.key }}', run-id: '${{ matrix.item.run }}', github-token: '${{ github.token }}', path: v }
       - name: tools
         run: |
-          (curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz | tar -xJ -C /tmp && sudo cp /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffmpeg /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffprobe /usr/local/bin/) || (sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null)
+          (curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz | tar -xJ -C /tmp && sudo cp /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffmpeg /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffprobe /usr/local/bin/) || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
           pip install -q faster-whisper rapidfuzz matplotlib numpy
       - name: replay
         run: |
           git fetch -q origin rec-log && git show origin/rec-log:${{ matrix.item.key }}/report.json > /tmp/full.json
-          python3 rec/early_replay.py v/prayer-720-from-iqama.mp4 "$(cat v/prayer-720-offset.txt)" /tmp/full.json '${{ matrix.item.mins }}'
+          ls v; python3 rec/early_test.py v/prayer-720-from-iqama.mp4 "$(cat v/prayer-720-offset.txt)" /tmp/full.json
