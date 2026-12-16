@@ -50,6 +50,10 @@ def salam(segl, after):
             near = ws + [x for t in segl if s['s'] < t['s'] <= s['e'] + 3 for x in norm(t['t'])][:4]
             if any(x in ('بما', 'بماء') for x in ws): continue
             if not any(fuzz.ratio(x, 'ورحمه') >= 70 or fuzz.ratio(x, 'رحمه') >= 75 or fuzz.ratio(x, 'ورحمت') >= 70 for x in near) and fuzz.ratio(ws[0], 'السلام') < 80: continue
+            # 16 Dec Isha, Makkah: whisper gave the salam one segment over the two silent rak'ahs before it (1293–1626 s): taken
+            # at its start, the salam fell inside the 2nd loud rak'ah, which was dropped, and nothing was published. A salam
+            # takes 3 s: in a longer segment it is heard at its end (the silence before it — so in 16 of the 77 kept prayers)
+            if s.get('e', s['s']) - s['s'] > 20: return round(s['e'] - 3, 2)
             return s['s']
     return None
 
