@@ -219,7 +219,10 @@ enum Haram {
         }
         let f = follows; guard !f.isEmpty else { return }
         let now = Date()
-        var n = 0
+        // 16 Dec: the 16 nearest alerts of both mosques, in time order — Makkah's were taken first, so one who followed
+        // Makkah imams too never got the alert of a Madinah imam (al-Qarafi)
+        var cands: [(Date, UNNotificationRequest)] = []
+        defer { adds = cands.sorted { $0.0 < $1.0 }.prefix(16).map(\.1) }
         for k in ["mk", "md"] {
             for off in 0..<7 {
                 let day = ksaCal.date(byAdding: .day, value: off, to: now)!
@@ -233,7 +236,7 @@ enum Haram {
                     guard f.contains(s.imam) || asBackup, let who = person(asBackup ? s.backup : s.imam) else { continue }
                     let iq = TimeInterval((jum ? khutbahMin : iqamaMin(k, p)) * 60)
                     let fire = whenMode == 0 ? at : whenMode == 1 ? at.addingTimeInterval(iq - 600) : at.addingTimeInterval(-1800)
-                    guard fire > now, n < 16 else { continue }
+                    guard fire > now else { continue }
                     let name = jum ? tr("الجمعة") : prayerName(p), m = mosque(k)
                     let mins = Int((at.addingTimeInterval(iq).timeIntervalSince(fire)) / 60)
                     let whenTxt = mins > 1 ? tr("بعد {0} دقيقة", mins.ar) : tr("الآن")
@@ -242,8 +245,7 @@ enum Haram {
                     content.body = tr("{0} في {1} ({2} بتوقيت {3}){4}. اضغط لمشاهدة البث المباشر.", whenTxt, m.name, clock(at.addingTimeInterval(iq)), m.city, asBackup ? tr(" — إمامًا احتياطيًا") : "")
                     content.sound = .default; content.userInfo = ["open": "live/\(k)"]
                     let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
-                    adds.append(UNNotificationRequest(identifier: "imam-\(k)-\(ymd(day))-\(p)", content: content, trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)))
-                    n += 1
+                    cands.append((fire, UNNotificationRequest(identifier: "imam-\(k)-\(ymd(day))-\(p)", content: content, trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false))))
                 }
             }
         }
