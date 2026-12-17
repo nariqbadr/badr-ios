@@ -1,0 +1,31 @@
+14:24:33 [live] adhan 17:36 · listening from 17:41 · the timetable says hudhaifi · backup buayjan
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+14:25:06 [live] voice tools ready — 20 imams
+14:41:00 [live] the days before: the takbir 8.2 min after the adhan at the earliest (14 prayers) — told from 17:42:40
+14:41:01 [live] listening ( aloula )
+14:41:04 [live]  s00001.wav → hudhaifi unknown [('buayjan', 0.308), ('khayyat', 0.189)]
+14:41:04 [live]  s00002.wav → hudhaifi unknown [('buayjan', 0.318), ('khayyat', 0.226)]
+14:41:10 [live]  s00003.wav → hudhaifi unknown [('buayjan', 0.287), ('thubaiti', 0.222)]
+14:41:16 [live]  s00004.wav → hudhaifi unknown [('buayjan', 0.287), ('khayyat', 0.216)]
+14:41:22 [live]  s00005.wav → hudhaifi unknown [('buayjan', 0.26), ('khayyat', 0.222)]
+14:41:22 [live]  s00006.wav → hudhaifi unknown [('buayjan', 0.256), ('khayyat', 0.211)]
+14:41:28 [live]  s00007.wav → hudhaifi unknown [('buayjan', 0.282), ('khayyat', 0.167)]
+14:41:35 [live]  s00008.wav → hudhaifi unknown [('buayjan', 0.272), ('khayyat', 0.241)]
+14:41:41 [live]  s00009.wav → hudhaifi unknown [('buayjan', 0.298), ('khayyat', 0.18)]
+14:41:47 [live]  s00010.wav → hudhaifi unknown [('buayjan', 0.277), ('khayyat', 0.231)]
+14:41:53 [live]  s00011.wav → hudhaifi unknown [('buayjan', 0.274), ('thubaiti', 0.162)]
+14:41:53 [live]  s00012.wav → hudhaifi unknown [('buayjan', 0.271), ('khayyat', 0.224)]
+14:41:59 [live]  s00013.wav → hudhaifi unknown [('buayjan', 0.275), ('thubaiti', 0.229)]
+14:42:05 [live]  s00014.wav → hudhaifi unknown [('buayjan', 0.277), ('khayyat', 0.196)]
+14:42:11 [live]  s00015.wav → hudhaifi unknown [('buayjan', 0.317), ('thubaiti', 0.224)]
+14:42:18 [live]  s00016.wav → hudhaifi unknown [('buayjan', 0.247), ('khayyat', 0.192)]
+14:42:24 [live]  s00017.wav → hudhaifi unknown [('buayjan', 0.277), ('khayyat', 0.177)]
+14:42:24 [live]  s00018.wav → hudhaifi unknown [('buayjan', 0.288), ('alihudhaifi', 0.206)]
+14:42:30 [live]  s00019.wav → hudhaifi unknown [('buayjan', 0.316), ('khayyat', 0.193)]
+14:42:36 [live]  s00020.wav → hudhaifi unknown [('buayjan', 0.273), ('khayyat', 0.19)]
+14:42:42 [live]  s00021.wav → hudhaifi unknown [('buayjan', 0.31), ('khayyat', 0.195)]
+14:42:48 [live]  s00022.wav → hudhaifi unknown [('buayjan', 0.301), ('khayyat', 0.187)]
+14:42:51 [live]  s00023.wav → hudhaifi unknown [('buayjan', 0.305), ('khayyat', 0.201)]
+14:42:51 [live] the lean: closest to buayjan three pieces running, nobody nearer
+14:42:53 [live] told: buayjan voice → {"ok": true, "sent": 247}
+14:42:56 [live] done
