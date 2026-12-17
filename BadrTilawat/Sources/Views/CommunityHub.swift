@@ -102,7 +102,7 @@ struct PostEmbed: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(tr("سورة {0} — الآية {1}", Quran.surahs[s - 1], a.ar)).font(F.plex(14, .semibold)).foregroundStyle(c.gold)
-                        let l = ayah.label(rv, s, a); if !l.isEmpty { Text(tr("بصوت {0}", l)).font(F.plex(11)).foregroundStyle(c.muted) }
+                        let l = ayah.label(ayah.heard(rv, s, a), s, a); if !l.isEmpty { Text(tr("بصوت {0}", l)).font(F.plex(11)).foregroundStyle(c.muted) }
                     }
                     Spacer()
                     Button { if on { ayah.stop() } else { ayah.play(rv, s, a) } } label: { SiteIcon(name: on ? "pause" : "play", size: 20, color: c.onGold).frame(width: 38, height: 38).background(Circle().fill(c.goldBrush)) }.buttonStyle(.plain).accessibilityLabel(tr("استمع للآية"))

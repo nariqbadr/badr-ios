@@ -451,6 +451,18 @@ final class AyahPlayer: ObservableObject {
         return "\n" + tr("المتاح بصوته: {0}", shown) + (parts.count > 6 ? " " + tr("و{0} غيرها", (parts.count - 6).ar) : "")
     }
     func label(_ v: String, _ s: Int = 1, _ a: Int = 1) -> String { let b = AyahPlayer.base(v); return options(s, a).first { $0.value == b }?.label ?? "" }
+    /// 17 Dec: the voice really heard for this ayah — this one, or Yasser Al-Dosari when he has not recited it (as play() does):
+    /// a post kept «Al-Baqarah 45 in Badr Al-Turki's voice» while Yasser was heard
+    func heard(_ rv: String, _ s: Int, _ a: Int) -> String { url(rv, s, a) == nil ? "yasser" : rv }
+    /// an ayah post («ayah:2:45|tk:…») with the voice that will be heard in it
+    static func fitEmbed(_ e: String) -> String {
+        guard e.hasPrefix("ayah:") else { return e }
+        let parts = e.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
+        let sa = parts[0].dropFirst(5).split(separator: ":").compactMap { Int($0) }
+        guard sa.count >= 2, parts.count > 1, !parts[1].isEmpty else { return e }
+        let v = String(parts[1]), h = shared.heard(v, sa[0], sa[1])
+        return h == v ? e : "ayah:\(sa[0]):\(sa[1])|\(h)"
+    }
 
     private func url(_ rv: String, _ s: Int, _ a: Int) -> URL? {
         let k = Quran.key(s, a)

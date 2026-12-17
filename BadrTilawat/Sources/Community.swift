@@ -325,7 +325,7 @@ final class Community: ObservableObject {
     /// the new post's number (for the next part of a thread), or the notice of a post kept back
     func publish(text: String, media: [CMedia], embed: String, replyTo: Int, quoteOf: Int, poll: [String]? = nil, hours: Int = 24) async throws -> (id: Int, held: HeldPost?) {
         let m = String(data: (try? JSONSerialization.data(withJSONObject: media.map { $0.json })) ?? Data("[]".utf8), encoding: .utf8) ?? "[]"
-        var f = ["text": text, "media": m, "embed": embed, "replyTo": "\(replyTo)", "quoteOf": "\(quoteOf)"]
+        var f = ["text": text, "media": m, "embed": AyahPlayer.fitEmbed(embed), "replyTo": "\(replyTo)", "quoteOf": "\(quoteOf)"]
         if let poll, let d = try? JSONSerialization.data(withJSONObject: ["options": poll, "hours": hours] as [String: Any]) { f["poll"] = String(data: d, encoding: .utf8) }
         let r = try await api("c_post", form: f)
         if r["held"].bool() { return (r["id"].int, HeldPost(id: r["id"].int, preview: r["preview"].str)) }

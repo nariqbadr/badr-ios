@@ -477,7 +477,7 @@ struct AyahOfDay: View {
                 Chip(text: nil, icon: "copy") { UIPasteboard.general.string = cite; ui.say(tr("نُسخت الآية")) }
                 Chip(text: tr("التفسير"), icon: "scroll") { tafsir = true }
                 if repo.data?.site.sec("maker") != false { Chip(text: tr("صمّمها"), icon: "image") { ui.path.append(.maker(s, a)) } }
-                if repo.data?.site.sec("community") != false { Chip(text: tr("انشرها في المجتمع"), icon: "chat") { ui.path.append(.compose("ayah:\(s):\(a)|\(voice)")) } }
+                if repo.data?.site.sec("community") != false { Chip(text: tr("انشرها في المجتمع"), icon: "chat") { ui.path.append(.compose("ayah:\(s):\(a)|\(ayah.heard(voice, s, a))")) } }
                 Chip(text: tr("مشاركة"), icon: "share") { share(ShareText.words(cite)) }
             }.padding(.top, 12)
         }
@@ -488,7 +488,7 @@ struct AyahOfDay: View {
             if Date().timeIntervalSince(AyahOfDay.leftAt) > 600, ayah.key == nil { AyahOfDay.shown = AyahOfDay.newRef(); ref = AyahOfDay.shown }
         }
         .bzSheet(isPresented: $tafsir) { TafsirSheet(s: s, a: a, text: text ?? "").presentationDetents([.medium, .large]) }
-        .bzSheet(isPresented: $picking) { AyahPickSheet(s0: s, a0: a, rv0: voice, rec0: AyahOfDay.opts(ayah, repo, s, a).first { $0.value == rv }.map { RecChoice(value: $0.value, label: $0.label, img: repo.recImg($0.value, $0.label)) }) { s2, a2, v2 in picking = false; let b2 = AyahPlayer.base(v2); if b2 != rv { store.ayahReciter = b2 }; setRef((s2, a2)); ver = v2.hasPrefix("tt:") ? v2 : "" }.presentationDetents([.large]) }
+        .bzSheet(isPresented: $picking) { AyahPickSheet(s0: s, a0: a, rv0: voice, rec0: AyahOfDay.opts(ayah, repo, s, a).first { $0.value == rv }.map { RecChoice(value: $0.value, label: $0.label, img: repo.recImg($0.value, $0.label)) }) { s2, a2, v2 in picking = false; let b2 = AyahPlayer.base(v2); if b2 != rv { store.ayahReciter = b2 }; setRef((s2, a2)); ver = v2.hasPrefix("tt:") ? v2 : ""; fit(b2) }.presentationDetents([.large]) }
     }
     /// the reciters, worked out once per ayah and data (not on every redraw while it plays)
     nonisolated(unsafe) private static var cache: (key: String, opts: [AyahPlayer.Option]) = ("", [])
@@ -636,11 +636,10 @@ struct AyahPickSheet: View {
                             }
                         }
                     }
+                    // 17 Dec: a sheikh with part of the Quran shows his own ayat only — «كل السور» let an ayah he has not recited
+                    // be picked (Al-Baqarah 45 for Badr Al-Turki, who has 142–203), posted in his name while Yasser was heard
                     if sc != nil {
-                        HStack(spacing: 8) {
-                            Pill(title: tr("المتاح بصوته ({0})", mine.count.ar), on: !all) { all = false; if !mine.contains(where: { $0.0 == s }), let f = mine.first { s = f.0; a = f.1 } }
-                            Pill(title: tr("كل السور"), on: all) { all = true }
-                        }
+                        HStack(spacing: 8) { Pill(title: tr("المتاح بصوته ({0})", mine.count.ar), on: true) {} }
                     }
                     HStack(spacing: 8) {
                         SiteIcon(name: "search", size: 18, color: c.muted)
@@ -666,7 +665,7 @@ struct AyahPickSheet: View {
                     HStack { Text(tr("اختر الآية")).font(F.plex(14, .bold)).foregroundStyle(c.text); Spacer(); Text(tr("سورة {0} · {1} آية", Quran.surahs[s - 1], Quran.ayahs[s - 1].ar)).font(F.plex(11.5)).foregroundStyle(c.muted) }
                     ScrollView {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 40), spacing: 6)], spacing: 6) {
-                            ForEach(1...Quran.ayahs[s - 1], id: \.self) { n in
+                            ForEach((1...Quran.ayahs[s - 1]).filter { AyahPlayer.inScope(sc, s, $0) }, id: \.self) { n in
                                 let on = n == a, has = AyahPlayer.inScope(sc, s, n)
                                 Button { a = n } label: {
                                     Text(n.ar).font(F.plex(13, .semibold)).foregroundStyle(on ? c.onGold : c.text.opacity(has ? 1 : 0.45))
