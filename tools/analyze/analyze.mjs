@@ -31,6 +31,25 @@ async function rec(doName, body, query = '') {
   if (!j.ok) throw new Error(`${doName}: ${j.error || r.status}`); return j;
 }
 
+/** 18 Dec: a recitation that is not MP3 (m4a — the prayers of the Two Harams too) gets its light MP3 copy here, as the
+ *  dashboard's «تسريع» makes it (mono 32 kHz 96 kbps): its ayat are then cut from it at once in the apps and on the site
+ *  (without it the apps were handed «the whole recording» and stayed silent). A failure here costs only that speed. */
+async function makeFast(t) {
+  if (/\.mp3(\?|$)/i.test(String(t.audio || ''))) return;
+  const out = `/tmp/fast-${String(t.id).replace(/[^a-zA-Z0-9_-]/g, '')}.mp3`;
+  try {
+    const web = /^https?:/i.test(t.audio) ? ['-rw_timeout', '60000000', '-reconnect', '1', '-reconnect_on_network_error', '1', '-reconnect_delay_max', '10'] : [];
+    const ff = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', ...web, '-i', t.audio, '-vn', '-ac', '1', '-ar', '32000', '-c:a', 'libmp3lame', '-b:a', '96k', '-id3v2_version', '0', '-write_xing', '0', out], { timeout: 60 * 60 * 1000, killSignal: 'SIGKILL' });
+    if (ff.status !== 0 || !fs.existsSync(out)) throw new Error('encode: ' + String(ff.stderr || ff.error || '').slice(0, 160));
+    const size = fs.statSync(out).size; if (size > 250 * 1024 * 1024) throw new Error('too big: ' + Math.round(size / 1048576) + ' MB');
+    const fd = new FormData(); fd.append('id', t.id); fd.append('file', new Blob([fs.readFileSync(out)], { type: 'audio/mpeg' }), `${t.id}.mp3`);
+    const r = await fetch(`${SITE}/wp-admin/admin-ajax.php?action=bz_rec&do=rdfast&id=${encodeURIComponent(t.id)}`, { method: 'POST', headers: { 'X-BZ-Key': KEY }, body: fd, signal: AbortSignal.timeout(10 * 60 * 1000) });
+    const txt = await r.text(); let j = {}; try { j = JSON.parse(txt.slice(txt.indexOf('{'))); } catch { }
+    log(j.ok ? `  light MP3 copy kept (${Math.round(size / 1048576)} MB)` : `  light MP3 copy not kept: ${j.error || r.status} ${j.max ? '(the site takes up to ' + Math.round(j.max / 1048576) + ' MB)' : ''}`);
+  } catch (e) { log('  light MP3 copy failed:', String(e && e.message || e).slice(0, 200)); }
+  finally { try { fs.unlinkSync(out); } catch { } }
+}
+
 async function main() {
   if (!KEY && !process.env.TEST_AUDIO) throw new Error('no BZ_REC_KEY');
   // a test (workflow_dispatch «test_audio»): one file heard and its result shown, nothing saved
@@ -155,7 +174,7 @@ async function main() {
       const form = new URLSearchParams({ id: t.id, surah: String(s), setTitle, ayahs: JSON.stringify(r.ayahs), words: JSON.stringify(r.words), src: 'ai', classify: '1', surahName: SURAHS[s - 1],
         tags: JSON.stringify(tags), durationSec: String(Math.round(duration / 1000)), extra: JSON.stringify((r.extra || []).map(x => ({ surah: x.surah, ayahs: x.ayahs, words: x.words }))), fatiha: JSON.stringify(r.fatiha || []) });
       if (TEST && !SAVE) { console.log(JSON.stringify({ surah: s, ayahs: r.ayahs, fatiha: (r.fatiha || []).map(x => x.ayahs), extra: (r.extra || []).map(x => ({ surah: x.surah, ayahs: x.ayahs })) })); }
-      else await rec('rdsave', form);
+      else { await rec('rdsave', form); await makeFast(t); }
       const parts = [`${SURAHS[s - 1]} ${a0}–${a1}`, ...(r.extra || []).map(x => `${SURAHS[x.surah - 1]} ${x.ayahs[0][0]}–${x.ayahs[x.ayahs.length - 1][0]}`)];
       log(`  saved: ${parts.join(' · ')}${r.fatiha && r.fatiha.length ? ` · الفاتحة ×${r.fatiha.length}` : ''} (${Math.round((Date.now() - t0) / 1000)} s)`);
     } catch (e) {

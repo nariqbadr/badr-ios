@@ -349,10 +349,17 @@ final class AyahPlayer: ObservableObject {
     private var left = 1, repeatN = 1
     private var then: (() -> Void)?
     private var endObs: NSObjectProtocol?
+    /// 18 Dec: an ayah heard inside a whole recording (one the site cannot cut: m4a with no light MP3 copy) — where it starts and ends
+    private var win: (CMTime, CMTime)?
+    private var readyObs: NSKeyValueObservation?
 
     private init() {
         tickObs = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.2, preferredTimescale: 600), queue: .main) { [weak self] t in
-            Task { @MainActor in guard let self, let d = self.player.currentItem?.duration.seconds, d.isFinite, d > 0 else { return }; let v = min(1, t.seconds / d); if abs(v - self.progress.value) > 0.004 { self.progress.value = v } }
+            Task { @MainActor in
+                guard let self else { return }
+                // an ayah inside a whole recording (win): its own part of the bar, from its start to its end
+                if let w = self.win { let v = max(0, min(1, (t.seconds - w.0.seconds) / max(0.1, w.1.seconds - w.0.seconds))); if abs(v - self.progress.value) > 0.004 { self.progress.value = v }; return }
+                guard let d = self.player.currentItem?.duration.seconds, d.isFinite, d > 0 else { return }; let v = min(1, t.seconds / d); if abs(v - self.progress.value) > 0.004 { self.progress.value = v } }
         }
         endObs = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] n in
             Task { @MainActor in
@@ -366,7 +373,7 @@ final class AyahPlayer: ObservableObject {
                     return
                 }
                 guard (n.object as? AVPlayerItem) === self.player.currentItem else { return }
-                if self.repeatN == 0 || self.left > 1 { self.left -= 1; self.player.seek(to: .zero); self.player.play() }
+                if self.repeatN == 0 || self.left > 1 { self.left -= 1; self.player.seek(to: self.win?.0 ?? .zero, toleranceBefore: .zero, toleranceAfter: .zero); self.player.play() }
                 else { self.playing = false; self.key = nil; let f = self.then; self.then = nil; f?() }
             }
         }
@@ -484,18 +491,65 @@ final class AyahPlayer: ObservableObject {
         let main = url(rv, s, a)
         guard let u = main ?? url("yasser", s, a) else { status = tr("تعذّر تحميل الصوت"); return }
         try? AVAudioSession.sharedInstance().setActive(true)
-        run = nil; queued = []; player.removeAllItems(); player.actionAtItemEnd = .pause
-        player.insert(AVPlayerItem(url: u), after: nil); player.play()
+        run = nil; queued = []; player.removeAllItems(); player.actionAtItemEnd = .pause; win = nil; readyObs = nil
         key = "\(s):\(a)|\(rv)"; playing = true; repeatN = r; left = r == 0 ? Int.max : r; self.then = then
+        let k = key
+        clipItem(u) { [weak self] it, w in
+            guard let self, self.key == k, self.run == nil else { return }   // another ayah asked for meanwhile
+            self.win = w; self.player.insert(it, after: nil)
+            guard let w else { self.player.play(); return }
+            // the whole recording: from the ayah's start, once it can be played
+            self.readyObs = it.observe(\.status, options: [.initial, .new]) { [weak self] i, _ in
+                guard i.status == .readyToPlay else { return }
+                Task { @MainActor in guard let self, self.key == k else { return }; self.readyObs = nil; self.player.seek(to: w.0, toleranceBefore: .zero, toleranceAfter: .zero) { _ in Task { @MainActor in self.player.play() } } }
+            }
+        }
         status = main == nil ? tr("هذه الآية غير متاحة بهذا الصوت — تُشغَّل بصوت الشيخ ياسر الدوسري") + available(rv) : (r == 0 ? tr("تكرار مستمر") : label(rv, s, a))
         Repo.shared.event("ayah", ["s": "\(s)", "a": "\(a)"])
+    }
+    /// 18 Dec («آيات بتطول أو ممكن تفضل دقيقة مش تشتغل» — the site played them at once): a sheikh's ayah (track_clip) is
+    /// fetched whole before it plays — the player asked the site for it in parts and got all of it each time — and kept on
+    /// the phone for the next time; when the site answers that the recording cannot be cut (m4a with no light MP3 copy:
+    /// «whole»), the recording itself plays from the ayah's start to its end, as the site does.
+    private func clipItem(_ u: URL, _ done: @escaping @MainActor (AVPlayerItem, (CMTime, CMTime)?) -> Void) {
+        guard u.absoluteString.contains("do=track_clip") else { done(AVPlayerItem(url: u), nil); return }
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("ayahclips")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let name = String(u.absoluteString.utf8.reduce(UInt64(5381)) { ($0 &* 33) &+ UInt64($1) }, radix: 36) + ".mp3"
+        let file = dir.appendingPathComponent(name)
+        if FileManager.default.fileExists(atPath: file.path) { done(AVPlayerItem(url: file), nil); return }
+        var rq = URLRequest(url: u); rq.timeoutInterval = 25
+        URLSession.shared.dataTask(with: rq) { d, r, _ in
+            let h = r as? HTTPURLResponse, ct = h?.value(forHTTPHeaderField: "Content-Type") ?? ""
+            var whole: (URL, Double, Double)?, saved = false
+            if let d, ct.contains("json"), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], (j["error"] as? String) == "whole",
+               let ws = j["url"] as? String, let wu = URL(string: ws, relativeTo: URL(string: Repo.site)) {
+                whole = (wu.absoluteURL, ((j["start"] as? NSNumber)?.doubleValue ?? 0) / 1000, ((j["end"] as? NSNumber)?.doubleValue ?? 0) / 1000)
+            } else if let d, d.count > 1000, h?.statusCode == 200 || h?.statusCode == 206, !ct.contains("json"), (try? d.write(to: file)) != nil {
+                saved = true
+                // a few hundred ayat kept at most: the oldest go
+                if let fs = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]), fs.count > 300 {
+                    let at = { (f: URL) in (try? f.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
+                    fs.sorted { at($0) < at($1) }.prefix(fs.count - 250).forEach { try? FileManager.default.removeItem(at: $0) }
+                }
+            }
+            Task { @MainActor in
+                if let wh = whole {
+                    let (wu, st, en) = wh
+                    let it = AVPlayerItem(url: wu)
+                    guard en > st else { done(it, nil); return }
+                    it.forwardPlaybackEndTime = CMTime(seconds: en, preferredTimescale: 1000)
+                    done(it, (CMTime(seconds: max(0, st - 0.05), preferredTimescale: 1000), CMTime(seconds: en, preferredTimescale: 1000)))
+                } else { done(AVPlayerItem(url: saved ? file : u), nil) }
+            }
+        }.resume()
     }
     /// Ayat one after another from (s, a) to `last`, with no stop between them: the next two are always loaded while one plays.
     /// onAyah tells which ayah is heard now (the first one too); then runs after the last.
     func playRun(_ rv: String, _ s: Int, _ a: Int, last: (Int, Int) = (114, 6), onAyah: @escaping (Int, Int) -> Void, then: (() -> Void)? = nil) {
         AudioPlayer.shared.pause()
         try? AVAudioSession.sharedInstance().setActive(true)
-        player.pause(); player.removeAllItems(); queued = []
+        player.pause(); player.removeAllItems(); queued = []; win = nil; readyObs = nil
         player.actionAtItemEnd = .advance
         run = (rv, last, onAyah); repeatN = 1; left = 1; self.then = then
         enqueue(s, a)
@@ -523,7 +577,7 @@ final class AyahPlayer: ObservableObject {
     }
     /// for the simulator's test: playing (2) or waiting for the sound to load (1), where in the ayah, how many wait in the queue
     var debugState: String { "status=\(player.timeControlStatus.rawValue) t=\(String(format: "%.2f", player.currentTime().seconds)) queued=\(queued.count)" }
-    func stop() { player.pause(); player.removeAllItems(); queued = []; run = nil; playing = false; key = nil; then = nil }
+    func stop() { player.pause(); player.removeAllItems(); queued = []; run = nil; playing = false; key = nil; then = nil; win = nil; readyObs = nil }
 }
 
 /// «بدون إنترنت»: recitations saved on the phone.
