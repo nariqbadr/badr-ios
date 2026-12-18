@@ -688,6 +688,8 @@ struct AyahPickSheet: View {
             if rv0.hasPrefix("tt:") { ver = rv0 }
             all = sc == nil
             if sc != nil, !mine.contains(where: { $0.0 == s0 }), let f = mine.first { s = f.0; a = f.1 } else { s = s0; a = a0 }
+            // 18 Dec: an ayah of his surah that he has not recited (Al-Baqarah 45 for 142–203): the first of his in it
+            if sc != nil, !AyahPlayer.inScope(sc, s, a), let f = (1...Quran.ayahs[s - 1]).first(where: { AyahPlayer.inScope(sc, s, $0) }) { a = f }
         }
         .task(id: s * 1000 + a) { prev = ayahClean(s, a, (await repo.surahText(s))?[safe: a - 1] ?? "") }
     }

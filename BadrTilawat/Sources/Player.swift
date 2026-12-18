@@ -352,6 +352,8 @@ final class AyahPlayer: ObservableObject {
     /// 18 Dec: an ayah heard inside a whole recording (one the site cannot cut: m4a with no light MP3 copy) — where it starts and ends
     private var win: (CMTime, CMTime)?
     private var readyObs: NSKeyValueObservation?
+    /// each play / run / stop: a sound fetched for an earlier one is dropped (the same ayah asked for twice included)
+    private var gen = 0
 
     private init() {
         tickObs = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.2, preferredTimescale: 600), queue: .main) { [weak self] t in
@@ -493,15 +495,15 @@ final class AyahPlayer: ObservableObject {
         try? AVAudioSession.sharedInstance().setActive(true)
         run = nil; queued = []; player.removeAllItems(); player.actionAtItemEnd = .pause; win = nil; readyObs = nil
         key = "\(s):\(a)|\(rv)"; playing = true; repeatN = r; left = r == 0 ? Int.max : r; self.then = then
-        let k = key
+        gen += 1; let g = gen
         clipItem(u) { [weak self] it, w in
-            guard let self, self.key == k, self.run == nil else { return }   // another ayah asked for meanwhile
+            guard let self, self.gen == g, self.run == nil else { return }   // another ayah asked for meanwhile
             self.win = w; self.player.insert(it, after: nil)
             guard let w else { self.player.play(); return }
             // the whole recording: from the ayah's start, once it can be played
             self.readyObs = it.observe(\.status, options: [.initial, .new]) { [weak self] i, _ in
                 guard i.status == .readyToPlay else { return }
-                Task { @MainActor in guard let self, self.key == k else { return }; self.readyObs = nil; self.player.seek(to: w.0, toleranceBefore: .zero, toleranceAfter: .zero) { _ in Task { @MainActor in self.player.play() } } }
+                Task { @MainActor in guard let self, self.gen == g else { return }; self.readyObs = nil; self.player.seek(to: w.0, toleranceBefore: .zero, toleranceAfter: .zero) { _ in Task { @MainActor in self.player.play() } } }
             }
         }
         status = main == nil ? tr("هذه الآية غير متاحة بهذا الصوت — تُشغَّل بصوت الشيخ ياسر الدوسري") + available(rv) : (r == 0 ? tr("تكرار مستمر") : label(rv, s, a))
@@ -517,7 +519,8 @@ final class AyahPlayer: ObservableObject {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let name = String(u.absoluteString.utf8.reduce(UInt64(5381)) { ($0 &* 33) &+ UInt64($1) }, radix: 36) + ".mp3"
         let file = dir.appendingPathComponent(name)
-        if FileManager.default.fileExists(atPath: file.path) { done(AVPlayerItem(url: file), nil); return }
+        // kept a day (as the site lets it be cached): a recitation analysed again cuts its ayat anew
+        if let at = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate, Date().timeIntervalSince(at) < 86_400 { done(AVPlayerItem(url: file), nil); return }
         var rq = URLRequest(url: u); rq.timeoutInterval = 25
         URLSession.shared.dataTask(with: rq) { d, r, _ in
             let h = r as? HTTPURLResponse, ct = h?.value(forHTTPHeaderField: "Content-Type") ?? ""
@@ -549,7 +552,7 @@ final class AyahPlayer: ObservableObject {
     func playRun(_ rv: String, _ s: Int, _ a: Int, last: (Int, Int) = (114, 6), onAyah: @escaping (Int, Int) -> Void, then: (() -> Void)? = nil) {
         AudioPlayer.shared.pause()
         try? AVAudioSession.sharedInstance().setActive(true)
-        player.pause(); player.removeAllItems(); queued = []; win = nil; readyObs = nil
+        player.pause(); player.removeAllItems(); queued = []; win = nil; readyObs = nil; gen += 1
         player.actionAtItemEnd = .advance
         run = (rv, last, onAyah); repeatN = 1; left = 1; self.then = then
         enqueue(s, a)
@@ -577,7 +580,7 @@ final class AyahPlayer: ObservableObject {
     }
     /// for the simulator's test: playing (2) or waiting for the sound to load (1), where in the ayah, how many wait in the queue
     var debugState: String { "status=\(player.timeControlStatus.rawValue) t=\(String(format: "%.2f", player.currentTime().seconds)) queued=\(queued.count)" }
-    func stop() { player.pause(); player.removeAllItems(); queued = []; run = nil; playing = false; key = nil; then = nil; win = nil; readyObs = nil }
+    func stop() { player.pause(); player.removeAllItems(); queued = []; run = nil; playing = false; key = nil; then = nil; win = nil; readyObs = nil; gen += 1 }
 }
 
 /// «بدون إنترنت»: recitations saved on the phone.
