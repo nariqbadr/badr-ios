@@ -92,7 +92,7 @@ def main():
         except Exception as e: print(f'{pid}: youtube failed {str(e)[:160]}', flush=True)
     # how alike the imams are to each other (a check of the threshold)
     refs = voice.references(LOG)
-    ks = sorted(refs); cents = {k: voice.centroid(refs[k]) for k in ks}
+    ks = sorted(refs); cents = {k: voice.centroid([p for p, _ in refs[k]]) for k in ks}   # (each print with its kind since 5 Dec)
     worst = sorted(((voice.cos(cents[a], cents[b]), a, b) for i, a in enumerate(ks) for b in ks[i + 1:]), reverse=True)[:8]
     print('closest pairs of different imams:', [(round(s, 3), a, b) for s, a, b in worst], flush=True)
     # the prayers recorded so far
