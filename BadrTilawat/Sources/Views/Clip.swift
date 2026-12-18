@@ -463,26 +463,52 @@ final class OnceDone { private var f: (() -> Void)?; private let l = NSLock(); i
 
 final class ClipExporter {
     private var cancelled = false
-    private var session: AVAssetExportSession?
-    func cancel() { cancelled = true; session?.cancelExport() }
+    private var dl: ClipDownload?
+    func cancel() { cancelled = true; dl?.cancel() }
 
-    /// 18 Dec (a clip of a video not saved on the phone: «تعذّر حفظ المقطع»; once the video was saved it worked): the reader
-    /// does not keep up reading a video over the internet, so only the chosen part (2 s before, 1 s after) is copied first to a
-    /// file on the phone, as it is (no second encoding) — tens of MB, not the whole video — and the clip is made from that.
-    /// Returns the file and the source time its start stands for.
-    func fetch(_ u: URL, _ a: Double, _ b: Double, progress: @escaping (Double) -> Void) async throws -> (URL, Double) {
-        let start = max(0, a - 2)
-        guard let s = AVAssetExportSession(asset: AVURLAsset(url: u), presetName: AVAssetExportPresetPassthrough) else { throw NSError(domain: "clip", code: 4) }
-        session = s
+    /// 18 Dec (a clip of a video not saved on the phone failed; once the video was saved it worked): the video is copied to
+    /// the phone first and the clip made from that copy. (Apple's own cut of a part over the internet is not allowed for these
+    /// videos: AVFoundation −11838 — so not used.)
+    /// The part only when the video's index comes first («moov» before «mdat», as the prayers' videos are): from its start up
+    /// to a little past the clip's end (bytes in proportion to time, with room); the clip then made from that start. Else the
+    /// whole video.
+    func download(_ u: URL, upTo b: Double?, progress: @escaping (Double) -> Void) async throws -> URL {
+        var range: Int64? = nil
+        if let b {
+            var rq = URLRequest(url: u, timeoutInterval: 30); rq.setValue("bytes=0-65535", forHTTPHeaderField: "Range")
+            let (head, r) = try await URLSession.shared.data(for: rq)
+            guard let h = r as? HTTPURLResponse, h.statusCode == 206,
+                  let cr = h.value(forHTTPHeaderField: "Content-Range"), let total = Int64(cr.split(separator: "/").last ?? ""), total > 0,
+                  Self.indexFirst(head) else { throw NSError(domain: "clip", code: 6) }
+            let dur = try await AVURLAsset(url: u).load(.duration).seconds
+            guard dur.isFinite, dur > 0 else { throw NSError(domain: "clip", code: 7) }
+            let n = Int64(Double(total) * min(1, (b + 8) / dur) * 1.15) + 3_000_000
+            if n < total { range = n }
+        }
+        if cancelled { throw CancellationError() }
+        var rq = URLRequest(url: u, timeoutInterval: 60)
+        if let range { rq.setValue("bytes=0-\(range - 1)", forHTTPHeaderField: "Range") }
         let out = FileManager.default.temporaryDirectory.appendingPathComponent("badr-src-\(UUID().uuidString).mp4")
-        s.outputURL = out; s.outputFileType = .mp4
-        s.timeRange = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600), end: CMTime(seconds: b + 1, preferredTimescale: 600))
-        let tick = Task { while !Task.isCancelled { progress(Double(s.progress)); try? await Task.sleep(nanoseconds: 250_000_000) } }
-        await withCheckedContinuation { (k: CheckedContinuation<Void, Never>) in s.exportAsynchronously { k.resume() } }
-        tick.cancel(); session = nil
-        if cancelled { try? FileManager.default.removeItem(at: out); throw CancellationError() }
-        guard s.status == .completed else { try? FileManager.default.removeItem(at: out); throw s.error ?? NSError(domain: "clip", code: 5) }
-        return (out, start)
+        let d = ClipDownload(dest: out, progress: progress); dl = d
+        defer { dl = nil }
+        return try await d.run(rq)
+    }
+    /// the top-level boxes of an MP4's first bytes: is «moov» (the index) before «mdat» (the media)?
+    static func indexFirst(_ d: Data) -> Bool {
+        var i = 0
+        while i + 8 <= d.count {
+            let b = [UInt8](d[(d.startIndex + i)..<(d.startIndex + i + 8)])
+            var size = Int(b[0]) << 24 | Int(b[1]) << 16 | Int(b[2]) << 8 | Int(b[3])
+            let type = String(bytes: b[4..<8], encoding: .ascii) ?? ""
+            if type == "moov" { return true }
+            if type == "mdat" { return false }
+            if size == 1, i + 16 <= d.count {
+                let x = [UInt8](d[(d.startIndex + i + 8)..<(d.startIndex + i + 16)]); size = x.reduce(0) { $0 << 8 | Int($1) }
+            }
+            if size < 8 { return false }
+            i += size
+        }
+        return false
     }
 
     /// base: the source time the file's start stands for (a part copied by fetch); 0 for the whole video
@@ -1157,29 +1183,35 @@ struct ClipView: View {
         player.pause(); playing = false; done = nil
         let ex = ClipExporter(); exporter = ex; exporting = 0
         let oo = o, a = t0, b = t1, s = segs, inf = info, w = vw, h = vh
-        // 18 Dec: the highest quality first, then the lighter copy the preview plays (each from a part copied to the phone first
-        // when it is on the internet); the reason told when both fail
-        let tries = [top, src].compactMap { $0 }.reduce(into: [URL]()) { if !$0.contains($1) { $0.append($1) } }
+        // 18 Dec: a video on the phone: made from it. Else copied first (ClipExporter.download): the highest quality's part up to
+        // the clip, then the lighter copy's part, then the lighter copy whole (as when the video is saved, which works); the
+        // reason told when all fail
+        let light = src ?? top
+        var tries: [(URL, Bool)] = [(top, !top.isFileURL)]
+        if !top.isFileURL {
+            if light != top { tries.append((light, true)) }
+            tries.append((light, false))
+        }
         Task {
             var last: Error?
-            for u in tries {
-                var part: URL?
+            for (u, part) in tries {
+                var copy: URL?
                 do {
-                    var file = u, base = 0.0
-                    let share = u.isFileURL ? 0.0 : 0.35
+                    var file = u
+                    let share = u.isFileURL ? 0.0 : 0.5
                     if !u.isFileURL {
-                        let (f, st) = try await ex.fetch(u, a, b) { p in DispatchQueue.main.async { exporting = p * share } }
-                        file = f; base = st; part = f
+                        let f = try await ex.download(u, upTo: part ? b : nil) { p in DispatchQueue.main.async { exporting = p * share } }
+                        file = f; copy = f
                     }
-                    let url = try await ex.run(src: file, o: oo, vw: w, vh: h, t0: a, t1: b, segs: s, info: inf, base: base) { p in DispatchQueue.main.async { exporting = share + p * (1 - share) } }
-                    if let part { try? FileManager.default.removeItem(at: part) }
+                    let url = try await ex.run(src: file, o: oo, vw: w, vh: h, t0: a, t1: b, segs: s, info: inf) { p in DispatchQueue.main.async { exporting = share + p * (1 - share) } }
+                    if let copy { try? FileManager.default.removeItem(at: copy) }
                     exporting = nil; exporter = nil; done = url
                     ui.say(tr("المقطع جاهز"))
                     Repo.shared.event("clip", ["id": trackId])
                     return
                 } catch {
-                    if let part { try? FileManager.default.removeItem(at: part) }
-                    if error is CancellationError { exporting = nil; exporter = nil; return }
+                    if let copy { try? FileManager.default.removeItem(at: copy) }
+                    if error is CancellationError || (error as NSError).code == NSURLErrorCancelled { exporting = nil; exporter = nil; return }
                     last = error
                 }
             }
@@ -1255,5 +1287,38 @@ struct ClipFontsShot: View {
                     }
                 }
             }
+    }
+}
+
+/// 18 Dec: one download to a file, with its progress (ClipExporter.download); cancelled with the clip.
+final class ClipDownload: NSObject, URLSessionDownloadDelegate {
+    private let dest: URL, progress: (Double) -> Void
+    private var cont: CheckedContinuation<URL, Error>?, task: URLSessionDownloadTask?, moved: URL?, bad: Error?
+    private let lock = NSLock()
+    init(dest: URL, progress: @escaping (Double) -> Void) { self.dest = dest; self.progress = progress }
+    func run(_ rq: URLRequest) async throws -> URL {
+        let s = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+        defer { s.finishTasksAndInvalidate() }
+        return try await withCheckedThrowingContinuation { k in
+            lock.lock(); cont = k; lock.unlock()
+            let t = s.downloadTask(with: rq); task = t; t.resume()
+        }
+    }
+    func cancel() { task?.cancel() }
+    private func finish(_ r: Result<URL, Error>) {
+        lock.lock(); let k = cont; cont = nil; lock.unlock()
+        k?.resume(with: r)
+    }
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        if totalBytesExpectedToWrite > 0 { progress(min(1, Double(totalBytesWritten) / Double(totalBytesExpectedToWrite))) }
+    }
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        let code = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
+        guard code == 200 || code == 206 else { bad = NSError(domain: "clip.http", code: code); return }
+        do { try? FileManager.default.removeItem(at: dest); try FileManager.default.moveItem(at: location, to: dest); moved = dest } catch { bad = error }
+    }
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error { finish(.failure(error)); return }
+        if let moved { finish(.success(moved)) } else { finish(.failure(bad ?? NSError(domain: "clip", code: 8))) }
     }
 }
