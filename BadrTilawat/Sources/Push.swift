@@ -10,7 +10,11 @@ enum Push {
     static func start() {
         Task {
             let s = await UNUserNotificationCenter.current().notificationSettings()
-            guard s.authorizationStatus == .authorized || s.authorizationStatus == .provisional else { return }
+            guard s.authorizationStatus == .authorized || s.authorizationStatus == .provisional else {
+                // 18 Dec: turned off since: the site learns it (the dashboard shows why nothing reaches this phone)
+                if let tok = UserDefaults.standard.string(forKey: "apnsTok"), !tok.isEmpty { register(tok) }
+                return
+            }
             await MainActor.run { UIApplication.shared.registerForRemoteNotifications() }
         }
     }
@@ -29,11 +33,15 @@ enum Push {
             // the app's own User-Agent (its version and iOS): the dashboard names this phone when sending to one device
             req.setValue(Repo.ua, forHTTPHeaderField: "User-Agent")
             req.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
-            req.httpBody = "token=\(tok)&lang=\(L.code)&imams=\(imams)".data(using: .utf8)
+            // 18 Dec: how the phone is set for the app's notifications, and the prayers' alerts (the dashboard, PushReport)
+            let diag = await PushReport.diag()
+            req.httpBody = "token=\(tok)&lang=\(L.code)&imams=\(imams)&diag=\(PushReport.form(diag))".data(using: .utf8)
             guard let (data, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200,
                   let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
             // «on»: the site has its Apple key — only then the site announces, and the background check stays quiet
             UserDefaults.standard.set((j["on"] as? Bool) == true, forKey: okKey)
+            // the prayers' alerts that came since the last opening (their reports wait for the token)
+            PushReport.run()
         }
     }
 }
