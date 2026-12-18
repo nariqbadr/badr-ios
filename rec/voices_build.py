@@ -97,6 +97,8 @@ def main():
     print('closest pairs of different imams:', [(round(s, 3), a, b) for s, a, b in worst], flush=True)
     # the prayers recorded so far
     out = []
+    try: fixes = json.load(open(f'{LOG}/voices/fix.json'))
+    except Exception: fixes = {}
     for f in sorted(glob.glob(f'{LOG}/*/report.json')):
         key = os.path.basename(os.path.dirname(f))
         try:
@@ -123,8 +125,11 @@ def main():
             ik, how, sims = voice.decide(v, sched, {k: vs for k, vs in refs.items()})
             if not sched: ik2 = max(sims, key=sims.get) if sims else ''; how = how + f' (closest {ik2})'
             top = sorted(sims.items(), key=lambda x: -x[1])[:3]
+            # 18 Dec: who led it as the owner said (voices/fix.json — Makkah's Friday prayer, 18 Dec: Saleh bin Humaid, the
+            # schedule's Baleela, whose voice was not known then): kept as that imam's print, whatever the voices say
+            if key in fixes: ik, how = fixes[key], 'owner'
             out.append(f"{key}: schedule {sched or '-'} | voice → {ik or '-'} ({how}) | {top}")
-            json.dump({'imam': ik, 'scheduled': sched, 'how': how, 'sims': dict(top), 'v': v, 'sure': how in ('voice', 'schedule-voice')}, open(f'{LOG}/{key}/voice.json', 'w'), ensure_ascii=False)
+            json.dump({'imam': ik, 'scheduled': sched, 'how': how, 'sims': dict(top), 'v': v, 'sure': how in ('voice', 'schedule-voice', 'owner')}, open(f'{LOG}/{key}/voice.json', 'w'), ensure_ascii=False)
         except Exception as e: out.append(f'{key}: {str(e)[:120]}')
     open(f'{LOG}/voices/report.txt', 'w').write('\n'.join(out) + '\n')
     print('\n'.join(out), flush=True)
