@@ -218,7 +218,9 @@ final class VideoEngine: NSObject, ObservableObject, AVPictureInPictureControlle
     }
     /// the next video (as listed under «التالي»: the same sheikh first)
     static func upNext(_ t: Track) -> [Track] {
-        let l = (Repo.shared.data?.sortedTracks ?? []).filter { $0.isVideo && $0.id != t.id }
+        // 18 Dec: a recitation's next ones are recitations, a recorded prayer of the Two Mosques' («hp-») next ones are prayers
+        let hp = t.id.hasPrefix("hp-")
+        let l = (Repo.shared.data?.sortedTracks ?? []).filter { $0.isVideo && $0.id != t.id && $0.id.hasPrefix("hp-") == hp }
         return l.filter { $0.reciterId == t.reciterId } + l.filter { $0.reciterId != t.reciterId }
     }
     /// a video ended: with «تشغيل تلقائي» on the next one starts by itself — on its page, in the floating window or in
