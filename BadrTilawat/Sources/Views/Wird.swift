@@ -330,6 +330,19 @@ enum Adhan {
         // once, without internet
         Task {
             for v in voices { for u in files(v) { await keepFull(u) } }; for v in iqVoices { if let u = Repo.media(v.url) { await keepFull(u) } }
+            // 18 Dec: every voice's 30 s as a notification sound too (small, IMA4): a test from the dashboard can sound any
+            // adhan or iqama on this iPhone (iOS plays only sounds already on the phone)
+            for v in voices { for fajr in [false, true] {
+                if fajr && v.fajr.isEmpty { continue }
+                let dst = soundsDir.appendingPathComponent("bz2-\(v.id.filter { $0.isLetter || $0.isNumber })\(fajr ? "-f" : "").caf")
+                guard !FileManager.default.fileExists(atPath: dst.path), let u = Repo.media(fajr ? v.fajr : v.url), let src = full(u) else { continue }
+                await Task.detached { cut(src, dst, compact: true) }.value
+            } }
+            for v in iqVoices {
+                let dst = soundsDir.appendingPathComponent(iqFile(v.id))
+                guard !FileManager.default.fileExists(atPath: dst.path), let u = Repo.media(v.url), let src = full(u) else { continue }
+                await Task.detached { cut(src, dst, compact: true) }.value
+            }
             // a voice removed or replaced in the dashboard: its old file leaves the phone (only once the site's list is known)
             guard Repo.shared.data != nil else { return }
             let keep = Set((voices.flatMap { files($0) } + iqVoices.compactMap { Repo.media($0.url) }).map { fullName($0) })
@@ -341,7 +354,7 @@ enum Adhan {
     /// the first 29 s (iOS plays at most 30 s in a notification), mono 44.1 kHz, made as loud as the recording allows — the peak
     /// raised to full scale and a gentle limiter on top (+4 dB), since a notification sounds at the ringer volume, below the
     /// media volume the adhan is heard at in the app — with a short fade at the end
-    nonisolated static func cut(_ src: URL, _ dst: URL) {
+    nonisolated static func cut(_ src: URL, _ dst: URL, compact: Bool = false) {
         let sr = 44100.0
         guard let inF = try? AVAudioFile(forReading: src) else { return }
         let inFmt = inF.processingFormat
@@ -364,7 +377,10 @@ enum Adhan {
         }
         let tmp = dst.deletingPathExtension().appendingPathExtension("tmp.caf")
         try? FileManager.default.removeItem(at: tmp)
-        guard let outF = try? AVAudioFile(forWriting: tmp, settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sr, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false], commonFormat: .pcmFormatFloat32, interleaved: false),
+        // 18 Dec: the other voices (kept only for the dashboard's tests of any voice) in IMA4, a quarter of the size
+        let settings: [String: Any] = compact ? [AVFormatIDKey: kAudioFormatAppleIMA4, AVSampleRateKey: sr, AVNumberOfChannelsKey: 1]
+            : [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sr, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false]
+        guard let outF = try? AVAudioFile(forWriting: tmp, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false),
               (try? outF.write(from: ob)) != nil else { return }
         try? FileManager.default.moveItem(at: tmp, to: dst)
     }
