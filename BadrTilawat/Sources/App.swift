@@ -29,8 +29,9 @@ struct BadrApp: App {
         }
         .onChange(of: phase) { p in
             // «تلاوة جديدة»: the next background check
-            if p == .background { NewTracks.schedule() }
+            if p == .background { NewTracks.schedule(); AdhkarView.leftApp() }
             if p == .active {
+                AdhkarView.cameBack()
                 DemoScroll.startIfAsked()   // the ad's recordings only (BZ_AUTOSCROLL)
                 Push.start()   // allowed since the last time (the adhan's question): the token now
                 Task { await repo.refresh(); if let t = repo.data?.site.defaultTheme { store.applyDefaultTheme(t) }; NewTracks.seed() }

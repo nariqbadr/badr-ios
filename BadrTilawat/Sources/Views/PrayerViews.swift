@@ -124,6 +124,19 @@ struct AdhkarView: View {
         .onAppear { if let t = ui.adhkarTab { tab = t; ui.adhkarTab = nil }; load(AdhkarView.data[tab] ?? []) }
         .onReceive(ui.$adhkarTab) { t in if let t { tab = t; DispatchQueue.main.async { ui.adhkarTab = nil } } }
         .onChange(of: tab) { _ in let l = AdhkarView.data[tab] ?? []; load(l) }
+        // 18 Dec: back after more than 30 minutes away — from the first dhikr again (AdhkarView.cameBack)
+        .onReceive(NotificationCenter.default.publisher(for: AdhkarView.reset)) { _ in load(AdhkarView.data[tab] ?? []) }
+    }
+    /// 18 Dec («لو قفلت التطبيق وفتحته تاني مش بتتصفر»): the adhkar start again from the first one when the app comes back
+    /// after more than 30 minutes away (closed, or in the background); a short leave (a call) keeps the count.
+    static let reset = Notification.Name("bzAdhkarReset")
+    static func leftApp() { UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "awayAt") }
+    static func cameBack() {
+        let d = UserDefaults.standard, away = d.double(forKey: "awayAt")
+        guard away > 0, Date().timeIntervalSince1970 - away > 30 * 60 else { return }
+        for k in d.dictionaryRepresentation().keys where k.hasPrefix("dk-") { d.removeObject(forKey: k) }
+        d.set(0, forKey: "awayAt")
+        NotificationCenter.default.post(name: reset, object: nil)
     }
     private func load(_ list: [(text: String, count: Int, src: String, fadl: String)]) {
         counts = list.indices.map { UserDefaults.standard.integer(forKey: key($0)) }
