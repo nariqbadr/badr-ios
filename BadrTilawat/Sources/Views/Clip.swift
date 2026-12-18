@@ -463,9 +463,30 @@ final class OnceDone { private var f: (() -> Void)?; private let l = NSLock(); i
 
 final class ClipExporter {
     private var cancelled = false
-    func cancel() { cancelled = true }
+    private var session: AVAssetExportSession?
+    func cancel() { cancelled = true; session?.cancelExport() }
 
-    func run(src: URL, o: ClipOpts, vw: Double, vh: Double, t0: Double, t1: Double, segs: [ClipSeg], info: ClipInfo,
+    /// 18 Dec (a clip of a video not saved on the phone: «تعذّر حفظ المقطع»; once the video was saved it worked): the reader
+    /// does not keep up reading a video over the internet, so only the chosen part (2 s before, 1 s after) is copied first to a
+    /// file on the phone, as it is (no second encoding) — tens of MB, not the whole video — and the clip is made from that.
+    /// Returns the file and the source time its start stands for.
+    func fetch(_ u: URL, _ a: Double, _ b: Double, progress: @escaping (Double) -> Void) async throws -> (URL, Double) {
+        let start = max(0, a - 2)
+        guard let s = AVAssetExportSession(asset: AVURLAsset(url: u), presetName: AVAssetExportPresetPassthrough) else { throw NSError(domain: "clip", code: 4) }
+        session = s
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("badr-src-\(UUID().uuidString).mp4")
+        s.outputURL = out; s.outputFileType = .mp4
+        s.timeRange = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600), end: CMTime(seconds: b + 1, preferredTimescale: 600))
+        let tick = Task { while !Task.isCancelled { progress(Double(s.progress)); try? await Task.sleep(nanoseconds: 250_000_000) } }
+        await withCheckedContinuation { (k: CheckedContinuation<Void, Never>) in s.exportAsynchronously { k.resume() } }
+        tick.cancel(); session = nil
+        if cancelled { try? FileManager.default.removeItem(at: out); throw CancellationError() }
+        guard s.status == .completed else { try? FileManager.default.removeItem(at: out); throw s.error ?? NSError(domain: "clip", code: 5) }
+        return (out, start)
+    }
+
+    /// base: the source time the file's start stands for (a part copied by fetch); 0 for the whole video
+    func run(src: URL, o: ClipOpts, vw: Double, vh: Double, t0: Double, t1: Double, segs: [ClipSeg], info: ClipInfo, base: Double = 0,
              progress: @escaping (Double) -> Void) async throws -> URL {
         let asset = AVURLAsset(url: src)
         guard let vTrack = try await asset.loadTracks(withMediaType: .video).first else { throw NSError(domain: "clip", code: 1) }
@@ -478,7 +499,7 @@ final class ClipExporter {
         try? FileManager.default.removeItem(at: out)
 
         let reader = try AVAssetReader(asset: asset)
-        reader.timeRange = CMTimeRange(start: CMTime(seconds: t0, preferredTimescale: 600), end: CMTime(seconds: t1, preferredTimescale: 600))
+        reader.timeRange = CMTimeRange(start: CMTime(seconds: max(0, t0 - base), preferredTimescale: 600), end: CMTime(seconds: t1 - base, preferredTimescale: 600))
         let vOut = AVAssetReaderTrackOutput(track: vTrack, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
         vOut.alwaysCopiesSampleData = false
         reader.add(vOut)
@@ -520,7 +541,7 @@ final class ClipExporter {
                 while vIn.isReadyForMoreMediaData {
                     if cancelled { vIn.markAsFinished(); k.done(); return }
                     guard let sb = vOut.copyNextSampleBuffer(), let pb = CMSampleBufferGetImageBuffer(sb) else { vIn.markAsFinished(); k.done(); return }
-                    let pts = CMSampleBufferGetPresentationTimeStamp(sb).seconds
+                    let pts = CMSampleBufferGetPresentationTimeStamp(sb).seconds + base
                     let t = pts, rel = pts - t0
                     // a frame before the part, or at a time already written, is skipped (two frames at one time break the file)
                     if rel < -0.001 || rel <= lastRel { continue }
@@ -560,7 +581,7 @@ final class ClipExporter {
                     while aIn.isReadyForMoreMediaData {
                         if cancelled { aIn.markAsFinished(); k.done(); return }
                         guard let sb = aOut.copyNextSampleBuffer() else { aIn.markAsFinished(); k.done(); return }
-                        let pts = CMSampleBufferGetPresentationTimeStamp(sb).seconds
+                        let pts = CMSampleBufferGetPresentationTimeStamp(sb).seconds + base
                         if pts < t0 - 0.001 { continue }
                         if let bb = CMSampleBufferGetDataBuffer(sb) {
                             var len = 0; var ptr: UnsafeMutablePointer<CChar>?
@@ -576,7 +597,7 @@ final class ClipExporter {
                                 }
                             }
                         }
-                        if let shifted = Self.shift(sb, by: -t0) { aIn.append(shifted) }
+                        if let shifted = Self.shift(sb, by: base - t0) { aIn.append(shifted) }
                     }
                 }
         }
@@ -1132,20 +1153,40 @@ struct ClipView: View {
         VStack(alignment: .leading, spacing: 2) { Text(label).font(F.plex(13)).foregroundStyle(c.muted); v().tint(c.gold) }
     }
 
-    private func export(_ src: URL) {
+    private func export(_ top: URL) {
         player.pause(); playing = false; done = nil
         let ex = ClipExporter(); exporter = ex; exporting = 0
         let oo = o, a = t0, b = t1, s = segs, inf = info, w = vw, h = vh
+        // 18 Dec: the highest quality first, then the lighter copy the preview plays (each from a part copied to the phone first
+        // when it is on the internet); the reason told when both fail
+        let tries = [top, src].compactMap { $0 }.reduce(into: [URL]()) { if !$0.contains($1) { $0.append($1) } }
         Task {
-            do {
-                let url = try await ex.run(src: src, o: oo, vw: w, vh: h, t0: a, t1: b, segs: s, info: inf) { p in DispatchQueue.main.async { exporting = p } }
-                exporting = nil; exporter = nil; done = url
-                ui.say(tr("المقطع جاهز"))
-                Repo.shared.event("clip", ["id": trackId])
-            } catch {
-                exporting = nil; exporter = nil
-                if !(error is CancellationError) { ui.say(tr("تعذّر حفظ المقطع. حاول مرة أخرى.")) }
+            var last: Error?
+            for u in tries {
+                var part: URL?
+                do {
+                    var file = u, base = 0.0
+                    let share = u.isFileURL ? 0.0 : 0.35
+                    if !u.isFileURL {
+                        let (f, st) = try await ex.fetch(u, a, b) { p in DispatchQueue.main.async { exporting = p * share } }
+                        file = f; base = st; part = f
+                    }
+                    let url = try await ex.run(src: file, o: oo, vw: w, vh: h, t0: a, t1: b, segs: s, info: inf, base: base) { p in DispatchQueue.main.async { exporting = share + p * (1 - share) } }
+                    if let part { try? FileManager.default.removeItem(at: part) }
+                    exporting = nil; exporter = nil; done = url
+                    ui.say(tr("المقطع جاهز"))
+                    Repo.shared.event("clip", ["id": trackId])
+                    return
+                } catch {
+                    if let part { try? FileManager.default.removeItem(at: part) }
+                    if error is CancellationError { exporting = nil; exporter = nil; return }
+                    last = error
+                }
             }
+            exporting = nil; exporter = nil
+            let e = last as NSError?
+            ui.say(tr("تعذّر حفظ المقطع. حاول مرة أخرى.") + (e.map { " (\($0.domain) \($0.code))" } ?? ""))
+            Repo.shared.event("clip_fail", ["id": trackId, "err": e.map { "\($0.domain) \($0.code) \($0.localizedDescription)".prefix(120).description } ?? ""])
         }
     }
     private func shareFile(_ u: URL) {
