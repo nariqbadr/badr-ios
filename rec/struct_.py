@@ -161,7 +161,9 @@ def guard(rep, segl, words):
         if not (45 <= r['end'] - r['start'] <= 1200): bad.append(f"rak'ah {n} is {r['end'] - r['start']:.0f} s long")
         fl = max(fatiha_lines_in(segl, r['start'], min(r['end'], r['start'] + 150)), fatiha_words_in(words, r['start'], min(r['end'], r['start'] + 150)) if words else 0)
         if fl < 3: bad.append(f"rak'ah {n}: only {fl} of the Fatiha's ayat heard at its start")
-        head = [x for t, x in sw if r['start'] - 0.2 <= t <= r['start'] + 12]
+        # by the words' own times (19 Dec, Madinah Fajr: rak'ah 1's «حمده» at 265.7 s, then 70 s of ruku'/sujud — «settled» put it
+        # just before rak'ah 2's Fatiha at 337 s, and the right cut was held)
+        head = [(norm(w['w']) or [''])[0] for w in words if r['start'] - 0.2 <= w['s'] <= r['start'] + 12]
         if has_sami(head): bad.append(f"rak'ah {n} begins with «سمع الله لمن حمده» (the rising from ruku', not a rak'ah's start)")
         tail = [x for t, x in sw if r['end'] - 15 <= t <= r['end'] - 1.0]
         if has_sami(tail): bad.append(f"rak'ah {n} ends with «سمع الله لمن حمده» (the cut runs past the ruku')")
