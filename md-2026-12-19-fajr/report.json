@@ -2,35 +2,53 @@
  "mosque": "md",
  "prayer": "fajr",
  "adhan": "2026-12-19T05:36:00+03:00",
- "record_start": "2026-12-19T05:33:00.000115+03:00",
- "iqama_at_s": 1218.01,
+ "record_start": "2026-12-19T05:52:48.010115+03:00",
+ "iqama_at_s": 30.09,
  "rakahs": [
   {
+   "rakah": 1,
+   "start": 63.92,
+   "end": 256.36,
+   "start_by": "whisper",
+   "end_by": "words",
+   "len": 192.4,
+   "surah": 82,
+   "from": 1,
+   "to": 19,
+   "matched": 18,
+   "head": "ستوم",
+   "tail": "",
+   "at_in_video": 0.0
+  },
+  {
    "rakah": 2,
-   "start": 1355.52,
-   "end": 1665.95,
+   "start": 330.6,
+   "end": 478.08,
    "start_by": "energy",
-   "end_by": "sami",
-   "len": 310.4,
+   "end_by": "silence",
+   "len": 147.5,
    "surah": 87,
    "from": 1,
    "to": 19,
-   "matched": 30,
-   "head": "181- الذي خلقك فسواك فعلت",
-   "tail": "",
-   "at_in_video": 0.0
+   "matched": 19,
+   "head": "الله أكبر",
+   "tail": "الله وكبر",
+   "at_in_video": 192.44
   }
  ],
  "fatiha_at": [
-  1279.02,
-  1384.17
+  90.99,
+  337.13
  ],
- "audio_min": 50.5,
+ "audio_min": 30.7,
  "expected": 2,
  "iqama_clock": "05:53:18",
  "iqama_after_adhan_min": 17.3,
  "video": {
   "file": "prayer.mp4",
-  "len": 310.4
- }
+  "len": 339.9
+ },
+ "guard": [
+  "rak'ah 2 begins with «سمع الله لمن حمده» (the rising from ruku', not a rak'ah's start)"
+ ]
 }
