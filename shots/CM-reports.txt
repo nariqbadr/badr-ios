@@ -1,0 +1,6 @@
+total 96
+drwxrwx---   5 runner  _analyticsusers    160 Dec 19 16:52 .
+drwxr-xr-x@ 13 runner  staff              416 Dec 19 16:18 ..
+-rw-------@  1 runner  _analyticsusers  14796 Dec 15 04:50 localspeechrecognition-2026-12-15-045058.ips
+drwxrwx---   2 runner  _analyticsusers     64 Dec 15 04:57 Retired
+-rw-------@  1 runner  _analyticsusers  31064 Dec 19 16:52 searchd-2026-12-19-165242.ips
