@@ -8,7 +8,7 @@
   {
    "rakah": 1,
    "start": 63.92,
-   "end": 256.36,
+   "end": 255.44,
    "start_by": "whisper",
    "end_by": "words",
    "len": 192.4,
@@ -18,7 +18,8 @@
    "matched": 18,
    "head": "ستوم",
    "tail": "",
-   "at_in_video": 0.0
+   "at_in_video": 0.0,
+   "extended": true
   },
   {
    "rakah": 2,
@@ -33,7 +34,8 @@
    "matched": 19,
    "head": "الله أكبر",
    "tail": "الله وكبر",
-   "at_in_video": 192.44
+   "at_in_video": 191.52,
+   "extended": true
   }
  ],
  "fatiha_at": [
@@ -46,9 +48,8 @@
  "iqama_after_adhan_min": 17.3,
  "video": {
   "file": "prayer.mp4",
-  "len": 339.9
+  "len": 339.0,
+  "from": "720p kept video"
  },
- "guard": [
-  "rak'ah 2 begins with «سمع الله لمن حمده» (the rising from ruku', not a rak'ah's start)"
- ]
+ "guard": "ok"
 }
