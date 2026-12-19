@@ -1,0 +1,36 @@
+{
+ "mosque": "md",
+ "prayer": "fajr",
+ "adhan": "2026-12-19T05:36:00+03:00",
+ "record_start": "2026-12-19T05:33:00.000115+03:00",
+ "iqama_at_s": 1218.01,
+ "rakahs": [
+  {
+   "rakah": 2,
+   "start": 1355.52,
+   "end": 1665.95,
+   "start_by": "energy",
+   "end_by": "sami",
+   "len": 310.4,
+   "surah": 87,
+   "from": 1,
+   "to": 19,
+   "matched": 30,
+   "head": "181- الذي خلقك فسواك فعلت",
+   "tail": "",
+   "at_in_video": 0.0
+  }
+ ],
+ "fatiha_at": [
+  1279.02,
+  1384.17
+ ],
+ "audio_min": 50.5,
+ "expected": 2,
+ "iqama_clock": "05:53:18",
+ "iqama_after_adhan_min": 17.3,
+ "video": {
+  "file": "prayer.mp4",
+  "len": 310.4
+ }
+}
