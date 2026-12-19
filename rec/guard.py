@@ -3,7 +3,8 @@
 
 Every prayer claimed in the last 12 hours whose recording has ended is looked at once more:
   - published on the site (the state's «published» with the site's id): nothing to do;
-  - handed to site-call (a runner that could not reach the site): done when one of its site-call runs succeeded;
+  - handed to site-call (a runner that could not reach the site): done when one of its site-call runs succeeded; a failed one
+    is run again (19 Dec), and if that fails too the redo sends it itself (publish.py counts only what the site answered for);
   - not published, and its report says the cut passed the guard («guard: ok»): the publishing itself failed (the site or
     the network) — haram-redo is started for it, with its YouTube video if it has one (never uploaded twice; the site takes
     a prayer once, so nothing is published twice and nobody is told twice; the site alerts only within 90 min of the iqama);
@@ -55,6 +56,16 @@ def check(now=None, dry=False):
             calls = calls if calls is not None else runs('site-call.yml', 40)
             mine = [c for c in calls if c.get('display_title', '').endswith(' ' + key) and 'publish' in c.get('display_title', '')]
             if any(c['status'] != 'completed' for c in mine) or any(c['conclusion'] == 'success' for c in mine): continue
+            # 19 Dec (Madinah Maghrib): its site-call failed (that runner had no network) — the same call again, from a fresh
+            # runner (a re-run keeps its body); twice at most, then the redo below sends it itself
+            failed = [c for c in mine if c['conclusion'] == 'failure']
+            if failed and _tries.get('call ' + key, 0) < 2:
+                out.append(f'{key}: its site-call failed — run again ({failed[0]["id"]})')
+                if not dry:
+                    _tries['call ' + key] = _tries.get('call ' + key, 0) + 1
+                    try: api(f'actions/runs/{failed[0]["id"]}/rerun', {}, 'POST')
+                    except Exception as e: out.append(f'{key}: the re-run could not be started: {e}')
+                continue
         r, j = rec_job(key, recs)
         if not j: out.append(f'{key}: its recording not found — left'); continue
         if j['status'] != 'completed': continue

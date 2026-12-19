@@ -110,7 +110,12 @@ def main():
         log('not published — the guard:', ' | '.join(bad)); return 0
     st = state.load()
     # haram-redo with «again» updates a prayer published already (its video added on archive.org, say)
-    if KEY in st['published'] and os.environ.get('REPUBLISH') != '1': log('already published', KEY); return 0
+    # 19 Dec (Madinah Maghrib: handed to site-call, whose runner had no network for 12 minutes; marked published at the hand-off,
+    # so every later try said «already published» and it never reached the site): only a prayer the site answered for (its id)
+    # counts as published; one only handed over is sent again (the site takes a prayer once: nobody is told twice)
+    pub = st['published'].get(KEY)
+    if pub and pub.get('site') and os.environ.get('REPUBLISH') != '1': log('already published', KEY); return 0
+    if pub: log('handed to site-call before, the site never answered for it — sent again', KEY)
     names = surah_names(); sn = []
     for r in rk:
         n = names[r['surah'] - 1] if len(names) >= r['surah'] else ''
@@ -329,7 +334,7 @@ def main():
             time.sleep(15 * (i + 1))
     if not res: return 1
     json.dump({'key': KEY, 'site': res, **{k: v for k, v in media.items() if k != 'video_size'}}, open(f'{OUT}/publish.json', 'w'), ensure_ascii=False, indent=1)
-    state.update(lambda s: s['published'].__setitem__(KEY, {'at': dt.datetime.now(dt.timezone.utc).isoformat(), 'site': res.get('id'), 'yt': media.get('youtube_id', ''), 'ia': media.get('video_url', '')}), f'published {KEY}')
+    state.update(lambda s: s['published'].__setitem__(KEY, {'at': dt.datetime.now(dt.timezone.utc).isoformat(), 'site': res.get('id'), 'yt': media.get('youtube_id', ''), 'ia': media.get('video_url', ''), **({'handed': True} if res.get('handed') else {})}), f"{'handed' if res.get('handed') else 'published'} {KEY}")
     return 0
 
 R2_BASE = os.environ.get('R2_PUBLIC', 'https://badr-media.nariqbadr.workers.dev').rstrip('/')
