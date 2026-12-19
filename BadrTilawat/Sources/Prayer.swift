@@ -474,7 +474,7 @@ final class Prayers: NSObject, ObservableObject, CLLocationManagerDelegate {
                     reqs.append(UNNotificationRequest(identifier: "iq-\(p.key)-\(Int(p.time.timeIntervalSince1970))", content: n, trigger: trigger(iq)))
                 }
                 if pre > 0, p.key != "sunrise", p.time.addingTimeInterval(Double(-pre * 60)) > now, !done("pre", p) {
-                    let n = UNMutableNotificationContent(); n.title = tr("اقتربت صلاة {0}", p.name); n.body = tr("بعد {0} دقيقة", pre.ar); n.sound = .default
+                    let n = UNMutableNotificationContent(); n.title = tr("اقتربت صلاة {0}", p.name); n.body = inMinutes(pre); n.sound = .default
                     if #available(iOS 15.0, *) { n.interruptionLevel = .timeSensitive }
                     reqs.append(UNNotificationRequest(identifier: "pre-\(p.key)-\(Int(p.time.timeIntervalSince1970))", content: n, trigger: trigger(p.time.addingTimeInterval(Double(-pre * 60)))))
                 }

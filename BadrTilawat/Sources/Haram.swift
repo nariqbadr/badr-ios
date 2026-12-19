@@ -239,7 +239,7 @@ enum Haram {
                     guard fire > now else { continue }
                     let name = jum ? tr("الجمعة") : prayerName(p), m = mosque(k)
                     let mins = Int((at.addingTimeInterval(iq).timeIntervalSince(fire)) / 60)
-                    let whenTxt = mins > 1 ? tr("بعد {0} دقيقة", mins.ar) : tr("الآن")
+                    let whenTxt = mins > 1 ? inMinutes(mins) : tr("الآن")
                     let content = UNMutableNotificationContent()
                     content.title = tr("الشيخ {0} {1} صلاة {2}", who.name, asBackup ? tr("قد يؤم") : tr("يؤم"), name)
                     content.body = tr("{0} في {1} ({2} بتوقيت {3}){4}. اضغط لمشاهدة البث المباشر.", whenTxt, m.name, clock(at.addingTimeInterval(iq)), m.city, asBackup ? tr(" — إمامًا احتياطيًا") : "")

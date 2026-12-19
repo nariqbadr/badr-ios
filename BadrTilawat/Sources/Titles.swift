@@ -150,3 +150,6 @@ func ageGroup(_ t: Track) -> String { let d = Date().timeIntervalSince(t.stamp) 
     guard days > 0, let d = Fmt.parse(t.createdAt.isEmpty ? t.publishAt : t.createdAt) else { return false }
     return Date().timeIntervalSince(d) < Double(days) * 86400
 }
+
+/// 19 Dec («بعد ١٠ دقائق» not «دقيقة»): «in n minutes» as Arabic counts it — دقيقة، دقيقتين، ٣–١٠ دقائق، ١١+ دقيقة
+func inMinutes(_ n: Int) -> String { n == 1 ? tr("بعد دقيقة") : n == 2 ? tr("بعد دقيقتين") : (3...10).contains(n) ? tr("بعد {0} دقائق", n.ar) : tr("بعد {0} دقيقة", n.ar) }
