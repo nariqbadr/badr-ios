@@ -91,7 +91,10 @@ def fatihas(words, segl, iq, sal, loud, dur):
         def at(*keys):
             return next((x[0] for x in nw if s['s'] - 0.5 <= x[0] <= s['e'] + 0.5 and any(fuzz.ratio(x[1], k) >= 80 for k in keys)), None)
         t3, t4 = at('مالك', 'يوم'), at('اياك', 'نعبد')
-        if fuzz.partial_ratio('مالك يوم الدين', w) >= 88 and len(w) < 40: cand.append((t3 - 16 if t3 is not None else s['s'] - 18, 'later'))
+        # 19 Dec, Madinah Fajr: al-Infitar's «وما أدراك ما يوم الدين» (1410 s) was taken for the 2nd Fatiha's «مالك يوم الدين»
+        # — the real one (1487 s) fell out and nothing was published: the line must have «مالك» itself
+        has_malik = any(fuzz.ratio(x, 'مالك') >= 80 for x in w.split(' '))
+        if has_malik and fuzz.partial_ratio('مالك يوم الدين', w) >= 88 and len(w) < 40: cand.append((t3 - 16 if t3 is not None else s['s'] - 18, 'later'))
         elif fuzz.partial_ratio('اياك نعبد واياك نستعين', w) >= 85 and len(w) < 50: cand.append((t4 - 24 if t4 is not None else s['s'] - 24, 'later'))
         elif len(w) >= 12 and fuzz.partial_ratio('مالك يوم الدين اياك نعبد واياك نستعين', w) >= 80 and (t3 or t4) is not None:
             cand.append((t3 - 16 if t3 is not None else t4 - 24, 'later'))
