@@ -362,7 +362,7 @@ def analyze(a):
         # pause of ≥ 6 s between the words, 50 s or more after the Fatiha began (past the pause for «آمين»), that is followed
         # by «سمع الله لمن حمده» / «ربنا ولك الحمد» (not by a takbir, not by the next Fatiha); the rak'ah ends 1 s after the
         # word before it (the ruku' takbir). Whisper's own gaps inside the recitation are followed by ayat, so they are passed.
-        wend = None
+        wend = None; pause = None
         for a, b in zip(words, words[1:]):
             if a['e'] < f0 + 50: continue
             if a['e'] >= nxt: break
@@ -372,8 +372,26 @@ def analyze(a):
                 te = takbir_end_before(voiced, b['s'])
                 wend = te if te is not None and te > a['e'] else max(min(b['s'] - 0.5, a['e'] + 1.0), echo_end(voiced, a['e'], min(b['s'] - 0.5, a['e'] + 9.0))); break
             # a pause of ≥ 20 s with no «سمع الله لمن حمده» after it: the sujud — the recitation is over, the other ways decide
-            if b['s'] - a['e'] >= 20: break
+            if b['s'] - a['e'] >= 20:
+                # only a pause the prayer's words end (a takbir, the next Fatiha, the rising) — not a stretch Whisper lost
+                if after and (after[:2] == ['الله', 'اكبر'] or after[0] in ('اكبر', 'الحمد') or any(SAMI_W.search(x) for x in after[:3])): pause = (a, b)
+                break
+        # 20 Dec Madinah Isha: the words' way found the rising of the 3rd rak'ah (1243 s; the 2nd's «سمع الله لمن حمده» at
+        # 1136 came right after the ruku' takbir, with no 6-s pause before it) — never far past this rak'ah's own rising
+        # (45 s: the kept prayers' own ends are up to 19 s past it)
+        if wend is not None and sami is not None and wend > sami + 45: wend = None
         if wend is not None: end = wend; how_e = 'words'
+        # 20 Dec Madinah Isha: the people's sound filled the ruku' and sujud (no 6.5-s silence), and the end fell at the
+        # silence before the next Fatiha, 54 s after the last ayah. A rak'ah never ends past the long pause in the words that
+        # follows its recitation: it ends with the sound right after the last word (the ruku' takbir)
+        # (only when no rising was heard in this rak'ah and the next Fatiha follows the pause within 40 s: then the pause
+        # can only be the ruku' and sujud — a stretch of recitation Whisper lost is followed by the ruku' and the rising)
+        if pause is not None and sami is None and nxt - pause[1]['s'] < 40 and (end is None or end > pause[1]['s'] - 1):
+            a, b = pause; end = max(a['e'] + 1.0, echo_end(voiced, a['e'], min(b['s'] - 0.5, a['e'] + 9.0))); how_e = 'pause'
+        # a rising from the ruku' heard, but no silence found before it: the end is the word before it (the ruku' takbir)
+        if end is None and sami is not None:
+            pw = [w for w in words if f0 + 20 < w['e'] < sami - 0.2]
+            if pw: end = min(sami - 0.3, pw[-1]['e'] + 1.0); how_e = 'sami'
         if end is None: continue
         start = max(0, start - 0.25)   # a breath before the takbir
         rakahs.append({'rakah': k + 1, 'start': round(start, 2), 'end': round(end, 2), 'start_by': how_s, 'end_by': how_e, 'len': round(end - start, 1)})
