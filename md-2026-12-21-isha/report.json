@@ -1,0 +1,54 @@
+{
+ "mosque": "md",
+ "prayer": "isha",
+ "adhan": "2026-12-21T19:08:00+03:00",
+ "record_start": "2026-12-21T19:05:00.000163+03:00",
+ "iqama_at_s": 810.78,
+ "rakahs": [
+  {
+   "rakah": 1,
+   "start": 853.93,
+   "end": 1021.94,
+   "start_by": "whisper",
+   "end_by": "words",
+   "len": 168.0,
+   "surah": 9,
+   "from": 122,
+   "to": 126,
+   "matched": 8,
+   "head": "الله أكبر",
+   "tail": "الله أكبر",
+   "at_in_video": 0.0
+  },
+  {
+   "rakah": 2,
+   "start": 1075.55,
+   "end": 1189.6,
+   "start_by": "energy",
+   "end_by": "words",
+   "len": 114.1,
+   "surah": 9,
+   "from": 127,
+   "to": 129,
+   "matched": 3,
+   "head": "الله أكبر الله",
+   "tail": "الله أكبر",
+   "at_in_video": 168.01
+  }
+ ],
+ "fatiha_at": [
+  871.9,
+  1082.92
+ ],
+ "audio_min": 50.2,
+ "expected": 2,
+ "iqama_clock": "19:18:30",
+ "iqama_after_adhan_min": 10.5,
+ "video": {
+  "file": "prayer.mp4",
+  "len": 282.1
+ },
+ "guard": [
+  "rak'ah 1 ends with «سمع الله لمن حمده» (the cut runs past the ruku')"
+ ]
+}
