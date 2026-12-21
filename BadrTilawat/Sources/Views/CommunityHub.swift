@@ -233,7 +233,7 @@ struct VideoPostPlayer: View {
         .onAppear { if p == nil, PostVideoNow.url == url, let x = PostVideoNow.player, x.rate > 0 || x.currentTime().seconds > 0 { p = x } }
         #if targetEnvironment(simulator)
         // the simulator's check (BZ_CMPLAY=1): the first video of the feed plays by itself, so the status bar can be looked at
-        .onAppear { if ProcessInfo.processInfo.environment["BZ_CMPLAY"] == "1", PostVideoNow.player == nil, let x = PostVideoNow.get(url) { p = x; x.play() } }
+        .onAppear { if TEST_ENV["BZ_CMPLAY"] == "1", PostVideoNow.player == nil, let x = PostVideoNow.get(url) { p = x; x.play() } }
         #endif
         // another video began: this one goes back to its button
         .onReceive(Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()) { _ in if let x = p, x !== PostVideoNow.player { x.pause(); p = nil } }
@@ -592,7 +592,7 @@ struct FeedView: View {
         .task {
             sug = try? await cm.suggest()
             // tests: the box of accounts like the first suggested one, as after following it (nothing followed)
-            if ProcessInfo.processInfo.environment["BZ_CMREL"] == "1", let p = sug?.people.first { related = (p.handle, (try? await cm.suggest(for: p.handle, shown: (sug?.people ?? []).map(\.handle)))?.people ?? []) }
+            if TEST_ENV["BZ_CMREL"] == "1", let p = sug?.people.first { related = (p.handle, (try? await cm.suggest(for: p.handle, shown: (sug?.people ?? []).map(\.handle)))?.people ?? []) }
         }
         // not signed in as far as the app knows (a missed check at launch): ask the site again
         .task { if cm.me == nil { await cm.loadMe() } }

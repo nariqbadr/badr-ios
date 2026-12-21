@@ -24,7 +24,7 @@ struct RootView: View {
     @EnvironmentObject var store: Store
     @Environment(\.pal) private var c
     /// screenshot runs in the simulator (CI): open this screen straight away, no intro or onboarding
-    static let shot = ProcessInfo.processInfo.environment["BZ_ROUTE"]
+    static let shot = TEST_ENV["BZ_ROUTE"]
     /// what lasts for the whole run of the app, though the screen is drawn again (a language change): the intro and What's New, once
     static var introDone = false, wnSettled = false
     static let launchedAt = Date()
@@ -47,7 +47,7 @@ struct RootView: View {
     private var tabs: [TabDef] {
         let s = repo.data?.site
         let chosen = (s?.tabs ?? ["home", "recitations", "quran", "adhkar", "community"]).compactMap { k in TAB_DEFS.first { $0.key == k } }
-            .filter { t in (t.sec == nil || s?.sec(t.sec!) != false) && (t.sec != "mosques" || mosquesOn) }.prefix(5)
+            .filter { t in (t.sec == nil || s?.sec(t.sec!) != false) }.prefix(5)
         return Array(chosen.isEmpty ? [TAB_DEFS[0]] : Array(chosen))
     }
 
@@ -109,7 +109,7 @@ struct RootView: View {
             // What's New is decided from the saved copy of the site at once: nothing is waited for on a blank screen, the app opens
             // straight on the home page when it was already seen (one sent again from the dashboard shows at the next opening)
             let showWn = RootView.shot?.hasPrefix("whatsnew") == true ? !wnDone : (repo.data != nil && !wnDone && RootView.shot == nil && WhatsNew.shouldShow(repo.data?.site, existing: wnExisting))
-            if let m = repo.data?.site.maintenance, m.on, ProcessInfo.processInfo.environment["BZ_NOMAINT"] != "1" { Maintenance(title: m.title, message: m.message) }
+            if let m = repo.data?.site.maintenance, m.on, TEST_ENV["BZ_NOMAINT"] != "1" { Maintenance(title: m.title, message: m.message) }
             else {
                 if showWn && !onboard { WhatsNewView(ready: !(intro && (introAtStart || RootView.shot == "intro"))) { go in wnDone = true; RootView.wnSettled = true; go?() }.transition(.identity) }
                 if intro && (introAtStart || RootView.shot == "intro") { IntroView(stop: repo.data?.site.introOn == false && RootView.shot != "intro") { RootView.introDone = true; withAnimation(.easeOut(duration: 0.5)) { intro = false } } }
@@ -125,7 +125,7 @@ struct RootView: View {
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { openSite(u) } }
         // the simulator checks only (10 Dec): a shared link (BZ_LINK) or a notification's tap (BZ_NOTICE, its JSON) on launch
         .task {
-            let e = ProcessInfo.processInfo.environment
+            let e = TEST_ENV
             if let l = e["BZ_LINK"], let u = URL(string: l) { openSite(u) }
             if let j = e["BZ_NOTICE"], let d = j.data(using: .utf8), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { AppDelegate.noticeTap(o) }
         }
@@ -171,11 +171,11 @@ struct RootView: View {
         .task {
             #if targetEnvironment(simulator)
             // the CI's screenshots of the community as a signed-in test member (never in a real build)
-            let env = ProcessInfo.processInfo.environment
+            let env = TEST_ENV
             if let l = env["BZ_LOGIN"], let p = env["BZ_PASS"], !l.isEmpty { try? await Community.shared.login(l, p) }
             #endif
             await repo.refresh(); WidgetBridge.tracks(); WidgetBridge.haram(); NoticeFeed.collectDelivered(); if let t = repo.data?.site.defaultTheme { store.applyDefaultTheme(t) }
-            if RootView.shot != nil, let th = ProcessInfo.processInfo.environment["BZ_THEME"], !th.isEmpty { store.theme = th }
+            if RootView.shot != nil, let th = TEST_ENV["BZ_THEME"], !th.isEmpty { store.theme = th }
             if let r = RootView.shot { openShot(r) }
         }
         .onAppear { if !opened.contains(ui.tab) { opened.append(ui.tab) } }
@@ -209,11 +209,11 @@ struct RootView: View {
         case "heldsheet": ui.path = [.compose("")]
         case "editprofile": shotEdit = true
         // a recitation playing below, the mushaf open over it («بصوت» shows its sheikh)
-        case "mushafplay": if let t = repo.track(ProcessInfo.processInfo.environment["BZ_TRACK"] ?? "") { player.play(t); ui.path = [.mushaf] }
+        case "mushafplay": if let t = repo.track(TEST_ENV["BZ_TRACK"] ?? "") { player.play(t); ui.path = [.mushaf] }
         // tests: «اقرأ واستمع» following a recitation from a given second (BZ_TRACK, BZ_AT)
         case "readplay":
             // the data may come a little after the first refresh on a slow run: tried again for half a minute
-            let id = ProcessInfo.processInfo.environment["BZ_TRACK"] ?? "", at = Double(ProcessInfo.processInfo.environment["BZ_AT"] ?? "")
+            let id = TEST_ENV["BZ_TRACK"] ?? "", at = Double(TEST_ENV["BZ_AT"] ?? "")
             Task { @MainActor in
                 for _ in 0 ..< 15 {
                     if let t = repo.track(id) { player.play(t, startAt: at); ui.path = [.read("track", t.id)]; return }
@@ -236,7 +236,6 @@ struct RootView: View {
         case "imams": ui.path = [.imams("mk")]
         case "imamsMd": ui.path = [.imams("md")]
         case "imamAlerts": ui.path = [.imamAlerts]
-        case "mosques": if mosquesOn { ui.path = [.mosques] }
         case "friday": ui.adhkarTab = "friday"; ui.go(.adhkar)
         case "fadail": ui.path = [.fadail]
         case "studio": ui.path = [.widgets, .widgetStudio]
@@ -248,7 +247,7 @@ struct RootView: View {
         // tests: the next prayer's adhan «already came» a minute and a half earlier (at the old place), then the schedule again:
         // it must not be there twice (pending.txt shows the schedule after)
         case "pendingMoved":
-            if let nx = Prayers.shared.next() { Prayers.testFired(nx, minutesBefore: Int(ProcessInfo.processInfo.environment["BZ_MOVEDMIN"] ?? "") ?? 0) }
+            if let nx = Prayers.shared.next() { Prayers.testFired(nx, minutesBefore: Int(TEST_ENV["BZ_MOVEDMIN"] ?? "") ?? 0) }
             fallthrough
         case "pending":
             Prayers.shared.schedule(); if let t = Route.tab("prayer") { ui.go(t) }
@@ -292,7 +291,6 @@ struct RootView: View {
         case .blocked: return tr("الحظر والكتم")
         case .readIndex, .read: return tr("اقرأ واستمع واحفظ")
         case .widgets: return tr("الويدجت")
-        case .mosques: return tr("بيوت الله")
         case .imams: return tr("جدول أئمة الحرمين")
         case .imamAlerts: return tr("تنبيهات الأئمة")
         case .fadail: return tr("فضائل يوم الجمعة")
@@ -364,7 +362,6 @@ struct RootView: View {
         case .blocked: BlockedView()
         case .cm(let a): CommunityView(arg: a)
         case .widgets: WidgetsHelpView()
-        case .mosques: MosquesView()
         case .imams(let m): ImamsView(start: m)
         case .imamAlerts: ImamAlertsView()
         case .fadail: FadailView()
@@ -431,7 +428,7 @@ struct DrawerView: View {
     private struct Item: Identifiable { let id: String, label: String, icon: String, sec: String?; var feat: String? = nil; let action: () -> Void }
     var body: some View {
         let s = repo.data?.site
-        func ok(_ it: Item) -> Bool { (it.sec == nil || s?.sec(it.sec!) != false) && (it.sec != "mosques" || mosquesOn) && (it.feat == nil || s?.j["features"][it.feat!].bool(true) != false) && (it.id != "live" || s?.liveOn != false) && (it.id != "listen" || !repo.quranRecs().isEmpty) }
+        func ok(_ it: Item) -> Bool { (it.sec == nil || s?.sec(it.sec!) != false) && (it.feat == nil || s?.j["features"][it.feat!].bool(true) != false) && (it.id != "live" || s?.liveOn != false) && (it.id != "listen" || !repo.quranRecs().isEmpty) }
         let quick: [Item] = [
             Item(id: "home", label: tr("الرئيسية"), icon: "home", sec: nil) { ui.go(.home) }, Item(id: "recitations", label: tr("التلاوات"), icon: "mic", sec: "recitations") { ui.go(.recitations) },
             Item(id: "quran", label: tr("المصحف"), icon: "book", sec: "mushaf") { ui.go(.quran) }, Item(id: "prayer", label: tr("الصلاة"), icon: "clock", sec: "prayer") { ui.go(.prayer) },
@@ -441,7 +438,7 @@ struct DrawerView: View {
         let groups: [(String, [Item])] = [
             (tr("القرآن والتلاوات"), [Item(id: "listen", label: tr("القرآن الكريم كاملًا"), icon: "play", sec: "mushaf") { push(.listen) }, Item(id: "library", label: tr("مكتبتي"), icon: "library", sec: nil) { ui.go(.library) },
                                   Item(id: "wird", label: tr("الورد اليومي"), icon: "calendar", sec: "mushaf") { sheet(.wird) }, Item(id: "ambient", label: tr("أصوات هادئة للاستماع"), icon: "rain", sec: nil) { sheet(.ambient) }]),
-            (tr("الصلاة والأذكار"), [Item(id: "prayer2", label: tr("مواقيت الصلاة والأذان"), icon: "clock", sec: "prayer") { ui.go(.prayer) }, Item(id: "qibla", label: tr("اتجاه القبلة"), icon: "compass", sec: nil, feat: "qibla") { push(.qibla) }, Item(id: "mosques", label: tr("بيوت الله"), icon: "mosque", sec: "mosques") { push(.mosques) },
+            (tr("الصلاة والأذكار"), [Item(id: "prayer2", label: tr("مواقيت الصلاة والأذان"), icon: "clock", sec: "prayer") { ui.go(.prayer) }, Item(id: "qibla", label: tr("اتجاه القبلة"), icon: "compass", sec: nil, feat: "qibla") { push(.qibla) },
                                  Item(id: "adhkar", label: tr("الأذكار"), icon: "beads", sec: "adhkar") { ui.go(.adhkar) }]),
             (tr("تعلّم وشارك"), [Item(id: "maker", label: tr("صمّم آية للمشاركة"), icon: "image", sec: "maker") { push(.maker(0, 0)) }, Item(id: "live", label: tr("البث المباشر والإذاعة"), icon: "live", sec: "live") { ui.go(.live) }, Item(id: "imams", label: tr("جدول أئمة الحرمين"), icon: "calendar", sec: "live") { push(.imams(Haram.chosen)) }, Item(id: "imamAlerts", label: tr("تنبيهات الأئمة"), icon: "bell", sec: "live") { push(.imamAlerts) },
                              Item(id: "fiqh", label: Lessons.title, icon: "scroll", sec: "fiqh") { ui.go(.fiqh) }, Item(id: "community", label: tr("المجتمع"), icon: "chat", sec: "community") { ui.go(.community) }]),

@@ -58,7 +58,7 @@ struct PrayerBand: View {
     @State private var nahyInfo = false
     @ObservedObject private var weather = Weather.shared
     /// tests: BZ_SKY=<picture> shows that sky whatever the time and the weather
-    static let shotSky = ProcessInfo.processInfo.environment["BZ_SKY"] ?? ""
+    static let shotSky = TEST_ENV["BZ_SKY"] ?? ""
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             // tests (BZ_NAHY=fajr|zenith|asr): the card as it is inside that prohibited time
@@ -168,7 +168,7 @@ struct PrayerBand: View {
                       label: nahy.map { abs($0.to.timeIntervalSince(n.time)) < 60 } == true ? tr("باقٍ على {0}", prayerLabel(n)) : tr("متبقٍ"))
         }
     }
-    static let shotNahy = ProcessInfo.processInfo.environment["BZ_NAHY"] ?? ""
+    static let shotNahy = TEST_ENV["BZ_NAHY"] ?? ""
     @MainActor static func shotNow(_ real: Date, _ pr: Prayers) -> Date {
         guard !shotNahy.isEmpty else { return real }
         let l = pr.forDay(real); func t(_ k: String) -> Date? { l.first { $0.key == k }?.time }

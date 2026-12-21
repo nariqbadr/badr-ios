@@ -193,9 +193,9 @@ enum Drafts {
 
 enum Demo {
     #if targetEnvironment(simulator)
-    static let on = ProcessInfo.processInfo.environment["BZ_ROUTE"] != nil && ProcessInfo.processInfo.environment["BZ_DEMO"] == "1"
+    static let on = TEST_ENV["BZ_ROUTE"] != nil && TEST_ENV["BZ_DEMO"] == "1"
     static let features: Set<String>? = {
-        guard ProcessInfo.processInfo.environment["BZ_ROUTE"] != nil, let f = ProcessInfo.processInfo.environment["BZ_FEATURES"], !f.isEmpty else { return nil }
+        guard TEST_ENV["BZ_ROUTE"] != nil, let f = TEST_ENV["BZ_FEATURES"], !f.isEmpty else { return nil }
         return f == "all" ? CM_ALL_FEATURES : f == "none" ? [] : Set(f.split(separator: ",").map(String.init))
     }()
     #else
@@ -250,7 +250,7 @@ enum Demo {
     @MainActor static func page(_ before: Int, bookmarked: Bool = false, tag: String? = nil) -> Community.Page {
         var l = posts
         // (cmfeed2: the feed from the photos on: ALT, the edited post, the thread)
-        if !bookmarked && tag == nil && ProcessInfo.processInfo.environment["BZ_ROUTE"] == "cmfeed2" { l = Array(l.dropFirst(2)) }
+        if !bookmarked && tag == nil && TEST_ENV["BZ_ROUTE"] == "cmfeed2" { l = Array(l.dropFirst(2)) }
         if bookmarked { l = l.filter(\.bookmarked) }
         if let tag { l = l.filter { $0.text.contains("#" + tag) }; if l.isEmpty { l = Array(posts.prefix(3)) } }
         return Community.Page(items: before > 0 ? [] : l.map { FeedItem(key: 0, post: $0, repostBy: nil) }, next: 0, user: nil)

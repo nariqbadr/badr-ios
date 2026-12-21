@@ -4,7 +4,7 @@ import UIKit
 /// as a hand would (BZ_AUTOSCROLL_AFTER seconds after the app opens, over BZ_AUTOSCROLL_SECS). Nothing happens without it.
 enum DemoScroll {
     private static var done = false
-    private static let env = ProcessInfo.processInfo.environment
+    private static let env = TEST_ENV
 
     static func startIfAsked() {
         guard !done, let v = env["BZ_AUTOSCROLL"], let px = Double(v), px > 0 else { return }

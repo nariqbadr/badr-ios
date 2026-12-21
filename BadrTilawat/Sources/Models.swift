@@ -110,7 +110,6 @@ struct Site {
     var dailyReciter: String { j["dailyAyah"]["defaultReciter"].str.isEmpty ? "yasser" : j["dailyAyah"]["defaultReciter"].str }
     var live: J { j["live"] }
     /// «بيوت الله»: the mosques added by hand in the dashboard (ones OpenStreetMap lacks)
-    var mosquesExtra: [J] { j["mosquesExtra"].array }
     var liveOn: Bool { sec("live") && live["enabled"].bool(true) && !live["url"].str.isEmpty }
     var about: J { j["about"] }
     var footer: J { j["footer"] }
@@ -130,7 +129,9 @@ struct Site {
     var notice: AppNotice { let n = j["app"]["announcement"]
         return AppNotice(enabled: n["enabled"].bool(), style: n["style"].str, title: n["title"].str, text: n["text"].str, image: n["image"].str, link: n["link"].str, linkLabel: n["linkLabel"].str, id: n["id"].str) }
     /// A section shows only if both the site and the app settings allow it.
-    func sec(_ n: String) -> Bool { (n != "mosques" || mosquesOn) && j["sections"][n].bool(true) && j["app"]["sections"][n].bool(true) }
+    /// 2.10.335 (Apple, 5.6 «features hidden during review»): on the iPhone every section is always shown — the site cannot
+    /// hide one; only its new-recitations notice stays the site's choice
+    func sec(_ n: String) -> Bool { n != "notifications" || (j["sections"][n].bool(true) && j["app"]["sections"][n].bool(true)) }
     func feat(_ n: String) -> Bool { j["features"][n].bool(true) }
     func reciterName(_ key: String) -> (name: String, hideAyah: Bool) { let r = j["reciterNames"][key]; return (r["name"].str, r["hideAyah"].bool()) }
 }
@@ -229,4 +230,3 @@ enum Fmt {
 }
 
 /// «بيوت الله» is off in this release, whatever the dashboard says (its code stays for a better version later)
-let mosquesOn = false

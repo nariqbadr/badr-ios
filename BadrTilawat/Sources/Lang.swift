@@ -17,7 +17,7 @@ final class Lang: ObservableObject {
 
     private init() {
         // screenshots on the build machine: BZ_LANG picks the language
-        let saved = ProcessInfo.processInfo.environment["BZ_LANG"] ?? UserDefaults.standard.string(forKey: "lang") ?? ""
+        let saved = TEST_ENV["BZ_LANG"] ?? UserDefaults.standard.string(forKey: "lang") ?? ""
         code = Lang.codes.contains(saved) ? saved : Lang.device()
         table = Lang.load(code)
         L.code = code; L.table = table

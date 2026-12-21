@@ -117,16 +117,16 @@ struct MushafView: View {
             let hi = UserDefaults.standard.integer(forKey: "mushafHi")
             if (1...6236).contains(hi) { UserDefaults.standard.removeObject(forKey: "mushafHi"); followG = hi }
             // the simulator's screenshots (BZ_HI="page:ayah index on that page:size"): an ayah lit as while reading along
-            if let v = ProcessInfo.processInfo.environment["BZ_HI"]?.split(separator: ":").compactMap({ Double($0) }), v.count == 3 {
+            if let v = TEST_ENV["BZ_HI"]?.split(separator: ":").compactMap({ Double($0) }), v.count == 3 {
                 size = v[2]; page = Int(v[0]); try? await Task.sleep(nanoseconds: 1_500_000_000); followG = MushafData.firstG(Int(v[0])) + Int(v[1])
             }
             // the simulator's pictures of «ملء الشاشة» (BZ_MFULL="page:size")
-            if let v = ProcessInfo.processInfo.environment["BZ_MFULL"]?.split(separator: ":").compactMap({ Double($0) }), v.count == 2 {
+            if let v = TEST_ENV["BZ_MFULL"]?.split(separator: ":").compactMap({ Double($0) }), v.count == 2 {
                 size = v[1]; page = Int(v[0]); try? await Task.sleep(nanoseconds: 1_200_000_000); full = true
             }
             // the simulator's test of reading along (BZ_MPLAY="surah:ayah:size"): the mushaf recites from there, and every quarter
             // second the ayah heard, the page shown and the voice's state go to Documents/mplay.txt
-            if let v = ProcessInfo.processInfo.environment["BZ_MPLAY"]?.split(separator: ":").compactMap({ Double($0) }), v.count == 3 {
+            if let v = TEST_ENV["BZ_MPLAY"]?.split(separator: ":").compactMap({ Double($0) }), v.count == 3 {
                 size = v[2]; let g = MushafData.gid(Int(v[0]), Int(v[1])); page = MushafData.pageOf(g)
                 try? await Task.sleep(nanoseconds: 2_500_000_000); ma.play(g, rv)
                 var out = ""; let t0 = Date()
@@ -563,7 +563,7 @@ struct MushafFull: View {
         .onAppear {
             keep()
             // the simulator's picture of a tap on an ayah in full screen (BZ_MFMENU=global ayah number): its menu opens
-            if let v = ProcessInfo.processInfo.environment["BZ_MFMENU"], let g = Int(v) { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { menu = g } }
+            if let v = TEST_ENV["BZ_MFMENU"], let g = Int(v) { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { menu = g } }
         }
         .onDisappear { hide?.cancel() }
     }
@@ -572,7 +572,7 @@ struct MushafFull: View {
     private func keep() {
         hide?.cancel()
         // the simulator's pictures of full screen (BZ_MFULL): the controls stay, to be seen
-        if ProcessInfo.processInfo.environment["BZ_MFULL"] != nil { return }
+        if TEST_ENV["BZ_MFULL"] != nil { return }
         hide = Task { try? await Task.sleep(nanoseconds: 3_500_000_000); if !Task.isCancelled { await MainActor.run { withAnimation(.easeInOut(duration: 0.3)) { chrome = false } } } }
     }
 }
@@ -1043,7 +1043,7 @@ struct ReciterButton: View {
             .background(Capsule().fill(big ? c.surface2 : c.surface.opacity(0.6))).overlay(Capsule().stroke(c.line))
         }.buttonStyle(.plain)
         // tests: the designer's list of reciters open
-        .onAppear { if big && ProcessInfo.processInfo.environment["BZ_RECSHEET"] == "1" { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { open = true } } }
+        .onAppear { if big && TEST_ENV["BZ_RECSHEET"] == "1" { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { open = true } } }
         .bzSheet(isPresented: $open) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
@@ -1080,7 +1080,7 @@ struct FollowMark: ViewModifier {
 /// Where the words of the ayah being read are on a line (or on each wrapped line of an enlarged page).
 /// the simulator's reading-along test: the band of the ayah being read, in the page's window (top, bottom, window height)
 enum MushafDebug {
-    static let on = ProcessInfo.processInfo.environment["BZ_MPLAY"] != nil
+    static let on = TEST_ENV["BZ_MPLAY"] != nil
     nonisolated(unsafe) static var last: [Int: (CGFloat, CGFloat, CGFloat)] = [:]
     static func note(_ pg: Int, _ rs: [CGRect], _ h: CGFloat) { if let t = rs.map({ $0.minY }).min(), let b = rs.map({ $0.maxY }).max() { last[pg] = (t, b, h) } else { last[pg] = nil } }
 }

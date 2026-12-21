@@ -125,8 +125,6 @@ struct QuickHead: View {
                 DatesRow().padding(.top, 4)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }.buttonStyle(.plain).padding(.horizontal, 16).padding(.top, 14)
-        // «بيوت الله»: the nearest mosque and the walk to it
-        if mosquesOn, repo.data?.site.sec("mosques") != false { NearestMosquePill().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16) }
     }
 }
 
@@ -141,7 +139,7 @@ struct QuickTiles: View {
     struct T: Hashable { let icon: String, title: String, go: String, sec: String? }
     private var all: [T] {
         let s = repo.data?.site
-        return [T(icon: "mic", title: tr("التلاوات"), go: "recitations", sec: "recitations"), T(icon: "mosque", title: tr("بيوت الله"), go: "mosques", sec: "mosques"),
+        return [T(icon: "mic", title: tr("التلاوات"), go: "recitations", sec: "recitations"),
                 T(icon: "book", title: tr("المصحف"), go: "quran", sec: "mushaf"), T(icon: "beads", title: tr("الأذكار"), go: "adhkar", sec: "adhkar"),
                 T(icon: "clock", title: tr("الصلاة"), go: "prayer", sec: "prayer"), T(icon: "compass", title: tr("القبلة"), go: "qibla", sec: nil),
                 T(icon: "image", title: tr("صمّم آية"), go: "maker", sec: "maker"), T(icon: "library", title: tr("مكتبتي"), go: "library", sec: nil),
@@ -149,7 +147,7 @@ struct QuickTiles: View {
                 T(icon: "chat", title: tr("المجتمع"), go: "community", sec: "community"), T(icon: "live", title: tr("البث المباشر"), go: "live", sec: "live"),
                 T(icon: "scroll", title: Lessons.title, go: "fiqh", sec: "fiqh"), T(icon: "clock", title: tr("الخط الزمني"), go: "timeline", sec: "timeline"),
                 T(icon: "user", title: tr("عن الشيخ"), go: "about", sec: "about")]
-            .filter { $0.sec == nil || s?.sec($0.sec!) != false }.filter { $0.sec != "mosques" || mosquesOn }.filter { $0.go != "listen" || !repo.quranRecs().isEmpty }.filter { $0.go != "live" || s?.liveOn != false }
+            .filter { $0.sec == nil || s?.sec($0.sec!) != false }.filter { $0.go != "listen" || !repo.quranRecs().isEmpty }.filter { $0.go != "live" || s?.liveOn != false }
     }
     private var tiles: [T] {
         let mine = mineRaw.split(separator: ",").map(String.init)
@@ -209,7 +207,6 @@ struct QuickTiles: View {
     private func open(_ go: String) {
         switch go {
         case "listen": ui.path.append(.listen)
-        case "mosques": if mosquesOn { ui.path.append(.mosques) }
         case "qibla": ui.path.append(.qibla)
         case "maker": ui.path.append(.maker(0, 0))
         default: if let r = Route.tab(go) { ui.go(r) }

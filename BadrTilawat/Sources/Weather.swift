@@ -10,7 +10,7 @@ import WidgetKit
     private let group = UserDefaults(suiteName: "group.com.bawazirquran.app")
 
     init() {
-        if let f = ProcessInfo.processInfo.environment["BZ_WX"], !f.isEmpty {
+        if let f = TEST_ENV["BZ_WX"], !f.isEmpty {
             let p = f.split(separator: ",").compactMap { Double($0) }
             if let code = p.first { let t = p.count > 1 ? p[1] : 20; now = SkyPick.Wx(code: Int(code), t: t, feel: t - 1, hi: t + 4, lo: t - 6, at: Date().timeIntervalSince1970) }
         }
@@ -19,7 +19,7 @@ import WidgetKit
 
     /// the weather now (from the cache when fresh, else from the network)
     func refresh(lat: Double, lon: Double) {
-        if ProcessInfo.processInfo.environment["BZ_WX"] != nil { share(); return }
+        if TEST_ENV["BZ_WX"] != nil { share(); return }
         let k = cacheKey(lat, lon)
         if let d = UserDefaults.standard.data(forKey: k), let w = try? JSONDecoder().decode(SkyPick.Wx.self, from: d) {
             if now != w { now = w; share() }

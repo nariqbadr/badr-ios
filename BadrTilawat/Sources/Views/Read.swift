@@ -226,7 +226,7 @@ struct ReadView: View {
     @State private var items: [RItem]?
     @State private var failed = false
     @State private var pos = -1
-    @State private var size: CGFloat = CGFloat(Double(ProcessInfo.processInfo.environment["BZ_RSIZE"] ?? "") ?? 1)   // (tests: BZ_RSIZE)
+    @State private var size: CGFloat = CGFloat(Double(TEST_ENV["BZ_RSIZE"] ?? "") ?? 1)   // (tests: BZ_RSIZE)
     // 11 Dec: no word-by-word following — the ayah is followed as in the mushaf (the word times exist for few recitations,
     // and «تتبّع الكلمة» did nothing on the others)
     private let words = false
@@ -450,7 +450,7 @@ struct ReadView: View {
         .task(id: src) {
             await load(src)
             // the simulator's screenshots (BZ_HIFZ=until …): memorizing mode on with that hiding, playing from the first ayah
-            if RootView.shot != nil, let h = ProcessInfo.processInfo.environment["BZ_HIFZ"], !h.isEmpty, items != nil {
+            if RootView.shot != nil, let h = TEST_ENV["BZ_HIFZ"], !h.isEmpty, items != nil {
                 hifz = true; hide = h; hifzOpen = false
                 try? await Task.sleep(nanoseconds: 1_500_000_000); if !playing { playPause() }
             }

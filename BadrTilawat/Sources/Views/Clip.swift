@@ -60,7 +60,7 @@ struct ClipOpts: Codable, Equatable {
     @MainActor static func load() -> ClipOpts {
         var o = (try? JSONDecoder().decode(ClipOpts.self, from: Data(Store.shared.str("clipOpts").utf8))) ?? ClipOpts()
         // the simulator's screenshots (BZ_CLIPFONT): the maker opened with a given ayah font
-        if RootView.shot != nil, let f = ProcessInfo.processInfo.environment["BZ_CLIPFONT"], !f.isEmpty { o.font = f; o.num = true }
+        if RootView.shot != nil, let f = TEST_ENV["BZ_CLIPFONT"], !f.isEmpty { o.font = f; o.num = true }
         return o
     }
     @MainActor func save() { if let d = try? JSONEncoder().encode(self), let s = String(data: d, encoding: .utf8) { Store.shared.set("clipOpts", s) } }

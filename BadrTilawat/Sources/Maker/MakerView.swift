@@ -168,7 +168,7 @@ struct MakerView: View {
         let tpl = mk["defaultTemplate"].str
         n.tpl = MAKER_TEMPLATES.contains { $0.0 == tpl } ? tpl : "emerald"
         // tests (BZ_MK "surah|from|to|template|text"): the design set up as a person would pick it
-        let p = (ProcessInfo.processInfo.environment["BZ_MK"] ?? "").split(separator: "|").map(String.init)
+        let p = (TEST_ENV["BZ_MK"] ?? "").split(separator: "|").map(String.init)
         if RootView.shot != nil, p.count >= 5, let su = Int(p[0]), let fr = Int(p[1]), let to = Int(p[2]) { n.surah = su; n.from = fr; n.to = to; n.tpl = p[3]; n.anim = p[4] }
         o = n; ready = true
         AudioPlayer.shared.pause(); AyahPlayer.shared.stop()
@@ -225,10 +225,10 @@ struct MakerView: View {
     /// tests (BZ_MKSAVE=1): the design at its full size as «صورة» makes it, written to Documents/mk.png
     private func shotSave() {
         // tests (BZ_MKSAVE=video): the video made once, as a person makes it, and kept as Documents/mkv.mp4
-        if RootView.shot != nil, ProcessInfo.processInfo.environment["BZ_MKSAVE"] == "video", !ayahs.isEmpty, !MakerShot.started, mode.isEmpty {
+        if RootView.shot != nil, TEST_ENV["BZ_MKSAVE"] == "video", !ayahs.isEmpty, !MakerShot.started, mode.isEmpty {
             MakerShot.started = true; DispatchQueue.main.asyncAfter(deadline: .now() + 2) { video() }; return
         }
-        guard RootView.shot != nil, ProcessInfo.processInfo.environment["BZ_MKSAVE"] == "1", !ayahs.isEmpty else { return }
+        guard RootView.shot != nil, TEST_ENV["BZ_MKSAVE"] == "1", !ayahs.isEmpty else { return }
         let (W, H) = size, oo = o, a = ayahs
         Task.detached(priority: .userInitiated) {
             let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.preferredRange = .standard; f.opaque = true

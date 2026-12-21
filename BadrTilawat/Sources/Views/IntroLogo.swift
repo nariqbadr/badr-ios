@@ -148,7 +148,7 @@ struct IntroView: View {
     /// drawing: the opening ran at 30 frames a second with stops)
     @State private var starOn = false
     /// screenshot runs (CI): the opening held at this second, to compare its frames with the site's and Android's
-    static let frozen: Double? = ProcessInfo.processInfo.environment["BZ_INTRO_T"].flatMap(Double.init)
+    static let frozen: Double? = TEST_ENV["BZ_INTRO_T"].flatMap(Double.init)
 
     private func finish() {
         guard !finished else { return }; finished = true

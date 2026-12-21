@@ -198,7 +198,7 @@ final class VideoEngine: NSObject, ObservableObject, AVPictureInPictureControlle
     private var endWatch: Timer?
     private var stuck: (at: Double, since: Date)?, endedID: String?
     /// the simulator's tests (BZ_OLDWAIT): the earlier way, to compare with on a slow connection
-    static let oldWait = RootView.shot != nil && ProcessInfo.processInfo.environment["BZ_OLDWAIT"] == "1"
+    static let oldWait = RootView.shot != nil && TEST_ENV["BZ_OLDWAIT"] == "1"
     /// stopped for want of data while it should play: it goes on as soon as 2 seconds ahead are here (as on Android),
     /// not when the player judges that the whole of the rest will flow
     private func resume() {
@@ -307,7 +307,7 @@ final class VideoEngine: NSObject, ObservableObject, AVPictureInPictureControlle
         try? (old + line + "\n").write(to: u, atomically: true, encoding: .utf8)
     }
     func start() {
-        if RootView.shot != nil, ProcessInfo.processInfo.environment["BZ_WATCHPLAY"] != nil { vt0 = Date(); vt("start " + (ProcessInfo.processInfo.environment["BZ_WATCHPLAY"] ?? "") + (Self.oldWait ? " old" : " new")) }
+        if RootView.shot != nil, TEST_ENV["BZ_WATCHPLAY"] != nil { vt0 = Date(); vt("start " + (TEST_ENV["BZ_WATCHPLAY"] ?? "") + (Self.oldWait ? " old" : " new")) }
         // a paused copy that broke meanwhile: a fresh one, from the same second
         if stale || player.currentItem == nil || player.currentItem?.status == .failed { stale = false; retries = 0; wantPlay = true; load(h, at: position, play: true); return }
         wantPlay = true
@@ -518,14 +518,14 @@ struct WatchView: View {
         .onAppear {
             NewSeen.shared.mark(id)
             // the simulator's tests (BZ_WATCHPLAY=quality:second): the copy and the saved place, then «play» 2 seconds on
-            if RootView.shot != nil, let w = ProcessInfo.processInfo.environment["BZ_WATCHPLAY"], let t {
+            if RootView.shot != nil, let w = TEST_ENV["BZ_WATCHPLAY"], let t {
                 let p = w.split(separator: ":").compactMap { Double($0) }
                 if p.count == 2 { store.set("videoQ", String(Int(p[0]))); Store.shared.savePosition(t.id, p[1], Double(t.durationSec)) }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) { v.start() }
             }
             v.setVisible(true); if let t { v.open(t) }; bump()
             // the simulator's tests (BZ_WATCHFULL): the video turned to full screen, as a person would
-            if RootView.shot != nil, ProcessInfo.processInfo.environment["BZ_WATCHFULL"] != nil {
+            if RootView.shot != nil, TEST_ENV["BZ_WATCHFULL"] != nil {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 6) { if !full { withAnimation { full = true }; rotate(true) } }
             }
         }

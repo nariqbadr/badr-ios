@@ -65,9 +65,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         Push.start()
         // (the simulator's check of the first open after an update) someone who already had the app
         // tests: the welcome done at the first opening (as «سماح ومتابعة» or «لاحقًا» leaves it)
-        if ProcessInfo.processInfo.environment["BZ_ONBOARDED"] == "1" { UserDefaults.standard.set(true, forKey: "onboarded") }
+        if TEST_ENV["BZ_ONBOARDED"] == "1" { UserDefaults.standard.set(true, forKey: "onboarded") }
         // tests: settings as a person may have them («salawatEvery=30,preMin=10»)
-        for kv in (ProcessInfo.processInfo.environment["BZ_SET"] ?? "").split(separator: ",") {
+        for kv in (TEST_ENV["BZ_SET"] ?? "").split(separator: ",") {
             // numbers as numbers («mushafSize=2.6» is read as a number by the mushaf)
             let p = kv.split(separator: "=", maxSplits: 1).map(String.init)
             // («tajweed=true»: a switch; «theme=silver»: set on the store too — it was read before this ran, and the site's default
@@ -79,7 +79,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 if p[0] == "notheme" { Task { @MainActor in Store.shared.resetThemeForShot() } }
             }
         }
-        if let ic = ProcessInfo.processInfo.environment["BZ_ICON"], !ic.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { UIApplication.shared.setAlternateIconName(ic == "silver" ? nil : "AppIcon-\(ic)") { _ in } } }
+        if let ic = TEST_ENV["BZ_ICON"], !ic.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { UIApplication.shared.setAlternateIconName(ic == "silver" ? nil : "AppIcon-\(ic)") { _ in } } }
         // 2.10.228: iOS keeps a picture of the launch screen from the first install (the old green) and shows it until the phone
         // restarts; once per version that picture is cleared, so the next opening draws the neutral colour of today
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
@@ -87,10 +87,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             try? FileManager.default.removeItem(atPath: NSHomeDirectory() + "/Library/SplashBoard")
             UserDefaults.standard.set(v, forKey: "splashCleared")
         }
-        if ProcessInfo.processInfo.environment["BZ_EXISTING"] == "1" { UserDefaults.standard.set(true, forKey: "onboarded"); UserDefaults.standard.removeObject(forKey: "wnSeen"); UserDefaults.standard.removeObject(forKey: "wnInstall") }
+        if TEST_ENV["BZ_EXISTING"] == "1" { UserDefaults.standard.set(true, forKey: "onboarded"); UserDefaults.standard.removeObject(forKey: "wnSeen"); UserDefaults.standard.removeObject(forKey: "wnInstall") }
         Repo.shared.event("view")
         // the simulator's test of the Quran radio (BZ_RADIO=1): it starts, and every 2 s its state goes to Documents/radio.txt
-        if ProcessInfo.processInfo.environment["BZ_RADIO"] == "1" {
+        if TEST_ENV["BZ_RADIO"] == "1" {
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 8_000_000_000)
                 Radio.toggle()
@@ -157,7 +157,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 }
             }
             else if info["open"] as? String == "wird" { UIState.shared?.sheet = .wird }
-            else if info["open"] as? String == "mosques", mosquesOn { UIState.shared?.path = [.mosques] }
             else if let o = info["open"] as? String, o.hasPrefix("live/") { UIState.shared?.path = [.liveAt(String(o.dropFirst(5)))] }
             // 10 Dec: any other page of the site the notice points to (a reciter, a collection, a post…)
             else if let l = info["url"] as? String, !l.isEmpty, let x = URL(string: l.hasPrefix("http") ? l : Repo.site + l.trimmingCharacters(in: CharacterSet(charactersIn: "/"))) { Task { @MainActor in openSiteLink(x) } }
@@ -227,7 +226,7 @@ enum Route: Hashable {
     case home, recitations, quran, adhkar, community, library, fiqh, live, about, timeline, prayer, search, qibla
     case reciter(String), collection(String), surah(Int), mushaf, compose(String), user(String), people(String, String), thread(Int)
     case watch(String), clip(String), listen, maker(Int, Int), blocked, readIndex, read(String, String), cm(String), widgets
-    case imams(String), imamAlerts, liveAt(String), mosques, fadail, widgetStudio
+    case imams(String), imamAlerts, liveAt(String), fadail, widgetStudio
     var tabKey: String? {
         switch self { case .home: return "home"; case .recitations: return "recitations"; case .quran: return "quran"; case .adhkar: return "adhkar"; case .community: return "community"
         case .library: return "library"; case .fiqh: return "fiqh"; case .live: return "live"; case .about: return "about"; case .timeline: return "timeline"; case .prayer: return "prayer"; default: return nil }
@@ -248,7 +247,7 @@ enum Route: Hashable {
         case "community": return p.count > 2 && p[1] == "p" ? Int(p[2]).map { .thread($0) } : .community
         case "read": return .readIndex
         case "maker": return .maker(0, 0)
-        case "mosques": return mosquesOn ? .mosques : tab("prayer")
+        case "mosques": return tab("prayer")   // 2.10.335: the mosques feature taken out (Apple, 5.6): an old link goes to the prayer
         default: return tab(p[0])
         }
     }
