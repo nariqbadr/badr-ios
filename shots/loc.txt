@@ -1,0 +1,5 @@
+tz: UTC Mon Dec 21 20:05:10 UTC 2026
+== cairo (set 30.0444,31.2357) running=1
+== jeddah (set 21.4858,39.1925) running=1
+== london (set 51.5072,-0.1276) running=1
+== makkah (set 21.4225,39.8262) running=1

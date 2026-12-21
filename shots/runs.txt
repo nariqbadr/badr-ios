@@ -1,0 +1,58 @@
+installed 20:02:51
+first launch 20:03:49
+full-new pid=69895
+full-new settings opened
+full-new alive in background
+hifz ok
+clipfonts ok
+home ok
+watch ok
+recitations ok
+cm ar cmpreview   ok
+cm ar cmpreviewimg   ok
+cm ar cmcompose   ok
+cm ar cmcompose2   ok
+cm ar cmthreadc   ok
+cm ar cmvideo   ok
+cm ar cmpoll   ok
+cm ar cmmention   ok
+cm ar cmalt   ok
+cm ar cmdrafts   ok
+cm ar cmleave   ok
+cm ar cmfeed   ok
+cm ar cmfeed2   ok
+cm ar cmbookmarks   ok
+cm ar cmtag   ok
+cm ar cmtrends   ok
+cm ar cmthread   ok
+cm ar cmedits   ok
+cm ar cmmenu   ok
+cm ar cmshare   ok
+cm en cmpreview   ok
+cm en cmcompose   ok
+cm en cmpoll   ok
+cm en cmfeed   ok
+cm en cmfeed2   ok
+cm en cmtrends   ok
+cm en cmedits   ok
+cm ar cmfeed marble  ok
+cm ar cmcompose marble  ok
+cm ar cmthread silver  ok
+cm ar cmfeed dark none ok
+cm ar cmcompose dark none ok
+cm ar cmthread dark none ok
+cm ar cmpreviewimg   ok
+cm en cmpreviewimg   ok
+community-in ok
+en-home ok
+en-watch ok
+en-recitations ok
+en-prayer ok
+fr-home ok
+fr-prayer ok
+fr-watch ok
+fr-friday ok
+ur-home ok
+ur-prayer ok
+ur-fadail ok
+fresh: wnInstall=2.10.215
