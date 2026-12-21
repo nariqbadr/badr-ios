@@ -2,35 +2,51 @@
  "mosque": "mk",
  "prayer": "maghrib",
  "adhan": "2026-12-21T17:44:00+03:00",
- "record_start": "2026-12-21T17:41:00.000150+03:00",
- "iqama_at_s": 773.81,
+ "record_start": "2026-12-21T17:53:23.810150+03:00",
+ "iqama_at_s": 32.4,
  "rakahs": [
   {
-   "rakah": 2,
-   "start": 909.49,
-   "end": 985.77,
-   "start_by": "energy",
-   "end_by": "silence",
-   "len": 76.3,
+   "rakah": 1,
+   "start": 60.99,
+   "end": 193.2,
+   "start_by": "whisper",
+   "end_by": "words",
+   "len": 132.2,
    "surah": 10,
-   "from": 10,
+   "from": 7,
    "to": 10,
-   "matched": 3,
-   "head": "عواهم فيها سبحانك الله",
-   "tail": "الله أكبر",
+   "matched": 7,
+   "head": "الله أكبر",
+   "tail": "",
    "at_in_video": 0.0
+  },
+  {
+   "rakah": 2,
+   "start": 255.61,
+   "end": 366.44,
+   "start_by": "energy",
+   "end_by": "words",
+   "len": 110.8,
+   "surah": 10,
+   "from": 11,
+   "to": 12,
+   "matched": 7,
+   "head": "الله أكبر الحمد",
+   "tail": "الله انكبر",
+   "at_in_video": 132.21
   }
  ],
  "fatiha_at": [
-  816.18,
-  921.97
+  71.97,
+  258.37
  ],
- "audio_min": 40.0,
+ "audio_min": 27.6,
  "expected": 2,
- "iqama_clock": "17:53:53",
+ "iqama_clock": "17:53:56",
  "iqama_after_adhan_min": 9.9,
  "video": {
   "file": "prayer.mp4",
-  "len": 76.3
- }
+  "len": 243.0
+ },
+ "guard": "ok"
 }
