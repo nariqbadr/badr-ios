@@ -113,6 +113,20 @@ def fatihas(words, segl, iq, sal, loud, dur):
         i = next((n for n, w in enumerate(ws) if w['s'] >= t - 0.5), None)
         if i is not None and i + 1 < len(ws) and abs(ws[i]['s'] - t) < 1.0 and ws[i + 1]['s'] - ws[i]['e'] > 8: return ws[i + 1]['s'] - 1.0
         return t
+    # 21 Dec, Makkah Maghrib: Yunus 10 ends «وآخر دعواهم أن الحمد لله رب العالمين» (922 s) — taken for the 2nd Fatiha, the
+    # real one (1002 s) fell out and nothing was published. With more Fatihas than loud rak'ahs, keep those its next ayat
+    # follow (الرحمن الرحيم، مالك يوم الدين، إياك نعبد…) — an ayah that only ends with those words is followed by something else
+    if len(out) > loud:
+        good = [o for o in out if fatiha_words_in(words, o[0], o[0] + 45) >= 3]
+        if len(good) >= loud:
+            # an estimated start (from «مالك يوم الدين»): at the Fatiha's first words heard, when they are just after it
+            def snap(t, how):
+                if how != 'later': return (t, how)
+                for i, (tt, w) in enumerate(nw):
+                    if t - 2 <= tt <= t + 20 and (fuzz.ratio(w, 'الحمد') >= 70 or (fuzz.ratio(w, 'لله') >= 70 and i + 1 < len(nw) and fuzz.ratio(nw[i + 1][1], 'رب') >= 70)):
+                        return (tt - (1.0 if fuzz.ratio(w, 'لله') >= 70 else 0.0), 'later')
+                return (t, how)
+            out = [snap(t, how) for t, how in good]
     ts = [round(max(lo, settle(t)), 2) for t, _ in out]
     # the iqama not heard: the loud rak'ahs are the last ones before the salam (the du'a and the lesson before the prayer
     # say «الحمد لله رب العالمين» too — 6 Dec)
