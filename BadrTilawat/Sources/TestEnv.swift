@@ -4,7 +4,7 @@ import Foundation
 /// here only — on the simulator they are the launch environment, on a real iPhone they are always empty, so no shortcut of
 /// theirs exists in the App Store build's behaviour.
 #if targetEnvironment(simulator)
-let TEST_ENV: [String: String] = TEST_ENV
+let TEST_ENV: [String: String] = ProcessInfo.processInfo.environment
 #else
 let TEST_ENV: [String: String] = [:]
 #endif
