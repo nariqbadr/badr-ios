@@ -254,26 +254,38 @@ def analyze(a):
             st = min(st, t - (24 if 'اياك' in nxt[:6] else 18))
             fat.append(round(st, 2)); log('fatiha found by its later ayat at', round(st, 2))
         fat.sort()
-    # still short of the loud rak'ahs: the part after the last one is heard again, more carefully (a wider beam, the Fatiha
-    # given as the expected words) and searched the same three ways; its words are kept for the cut below
-    if len(fat) < LOUD and end_all - ((fat[-1] + 90) if fat else after) > 90:
-        w0 = (fat[-1] + 90) if fat else after
-        log(f"only {len(fat)} of {LOUD} Fatihas — {w0:.0f}–{dur:.0f} s heard again")
-        segs2, _ = model.transcribe(pcm[int(w0 * 16000):int(end_all * 16000)], language='ar', word_timestamps=True, vad_filter=False, beam_size=5,
+    # still short of the loud rak'ahs: a part where the missing Fatiha can be is heard again, more carefully (a wider beam, the
+    # Fatiha given as the expected words) and searched the same three ways.
+    # 22 Dec: the part BEFORE the first Fatiha found too (7 Dec Isha, Madinah: whisper wrote nothing of rak'ah 1's Fatiha — 40 s
+    # between the takbir at 928 s and the surah at 968 s — and only the part after the 2nd one was heard again); and the words
+    # heard again around a Fatiha found so are kept (words.json), so the guard sees the Fatiha the cut was made from
+    def hear_again(w0, w1):
+        log(f"only {len(fat)} of {LOUD} Fatihas — {w0:.0f}–{w1:.0f} s heard again")
+        segs2, _ = model.transcribe(pcm[int(w0 * 16000):int(w1 * 16000)], language='ar', word_timestamps=True, vad_filter=False, beam_size=5,
                                     condition_on_previous_text=False, initial_prompt='الحمد لله رب العالمين الرحمن الرحيم مالك يوم الدين إياك نعبد وإياك نستعين')
-        nw2 = []
-        for sg in segs2:
-            for w in (sg.words or []): nw2.append((w.start + w0, (norm(w.word) or [''])[0]))
+        raw2 = [{'s': w.start + w0, 'e': w.end + w0, 'w': w.word.strip()} for sg in segs2 for w in (sg.words or [])]
+        nw2 = [(x['s'], (norm(x['w']) or [''])[0]) for x in raw2]
+        found = []
         for i, (t, w) in enumerate(nw2):
-            if len(fat) >= LOUD: break
-            if fat and t - fat[-1] <= 120: continue
+            if len(fat) + len(found) >= LOUD: break
+            if any(abs(t - f) <= 120 for f in fat + found): continue
             nxt = ' '.join(x[1] for x in nw2[i:i + 5])
             if w == 'الحمد' and (i == 0 or nw2[i - 1][1] not in ('لك', 'ولك')) and fuzz.partial_ratio('الحمد لله رب العالمين', nxt) >= 75: st = t
             elif fuzz.partial_ratio('مالك يوم الدين', ' '.join(x[1] for x in nw2[i:i + 3])) >= 85: st = t - 18
             elif fuzz.partial_ratio('اياك نعبد واياك نستعين', ' '.join(x[1] for x in nw2[i:i + 4])) >= 85: st = t - 24
             else: continue
-            fat.append(round(st, 2)); log('fatiha found on the second hearing at', round(st, 2))
-        fat.sort()
+            found.append(round(st, 2)); log('fatiha found on the second hearing at', round(st, 2))
+        for st in found:
+            keep = [x for x in raw2 if st - 1 <= x['s'] <= st + 60]
+            if keep: words[:] = sorted([x for x in words if not (st - 1 <= x['s'] <= st + 60)] + keep, key=lambda x: x['s'])
+        if found:
+            fat.extend(found); fat.sort()
+            json.dump([{'s': round(w['s'], 2), 'e': round(w['e'], 2), 'w': w['w']} for w in words], open(f'{OUT}/words.json', 'w'), ensure_ascii=False)
+    if len(fat) < LOUD and iq is not None and fat and fat[0] - iq > 150:
+        try: hear_again(iq + 5, fat[0] - 60)
+        except Exception as e: log('the part before the 1st Fatiha not heard again:', str(e)[:120])
+    if len(fat) < LOUD and end_all - ((fat[-1] + 90) if fat else after) > 90:
+        hear_again((fat[-1] + 90) if fat else after, end_all)
     # Whisper may place the Fatiha's first word a minute early (3 Dec Isha in Makkah: «الحمد» at 623 s, «لله» at 684 s — the
     # sujud between them): when the next word is > 8 s after it, the Fatiha starts just before that next word
     for k, f in enumerate(fat):
