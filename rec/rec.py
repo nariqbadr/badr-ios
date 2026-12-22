@@ -6,7 +6,7 @@ from the takbir that starts it (takbirat al-ihram, or the takbir rising from suj
   rec.py record  --mosque mk --prayer fajr [--minutes 65] [--now]   wait for the adhan, record the whole prayer
   rec.py analyze --mosque mk --prayer fajr                            find the takbirs, the rak'ahs, the ayahs; cut
 """
-import argparse, json, os, re, subprocess, sys, time, datetime as dt, urllib.request, math
+import argparse, json, os, re, shutil, subprocess, sys, time, datetime as dt, urllib.request, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import net4  # noqa: E402 (IPv4 first)
 from cut import echo_end, takbir_end_before
@@ -197,7 +197,11 @@ def analyze(a):
     dur = len(pcm) / 16000
     log(f'audio {dur/60:.1f} min')
     model = WhisperModel(os.environ.get('WHISPER', 'small'), device='cpu', compute_type='int8', cpu_threads=os.cpu_count())
-    segs, _ = model.transcribe(pcm, language='ar', word_timestamps=True, vad_filter=True, vad_parameters={'min_silence_duration_ms': 700}, beam_size=2, condition_on_previous_text=False)
+    # the second hearing (BZ_PASS2, below): no voice filter (it can drop a quiet Fatiha — 7 Dec Isha, Madinah) and a wider beam
+    if os.environ.get('BZ_PASS2') == '1':
+        log('second hearing: no voice filter, beam 5')
+        segs, _ = model.transcribe(pcm, language='ar', word_timestamps=True, vad_filter=False, beam_size=5, condition_on_previous_text=False)
+    else: segs, _ = model.transcribe(pcm, language='ar', word_timestamps=True, vad_filter=True, vad_parameters={'min_silence_duration_ms': 700}, beam_size=2, condition_on_previous_text=False)
     words = []; segl = []
     for s in segs:
         segl.append({'s': round(s.start, 2), 'e': round(s.end, 2), 't': s.text.strip()})
@@ -522,6 +526,33 @@ def analyze(a):
         if v: json.dump({'v': [round(x, 5) for x in v]}, open(f'{OUT}/voice_v.json', 'w')); log('voiceprint made')
     except Exception as e: log('no voiceprint:', str(e)[:160])
 
+def analyze_checked(a):
+    """22 Dec (the owner: «عاوزها تنزل جاهزة متقطعة»): the analysis; when its cut is one the guard would hold back, the
+    recording is analysed once more from a second, closer hearing (rec.py with BZ_PASS2=1). That cut is kept only if it
+    passes the guard; otherwise the first one stays, exactly as before"""
+    t0 = time.time() - 1
+    analyze(a)
+    # (the look while recording, rec/early.py, on a part of the prayer: never)
+    if os.environ.get('BZ_PASS2') == '1' or os.environ.get('BZ_NO_PASS2') == '1': return
+    try:
+        import struct_ as S
+        def held():
+            return S.guard(json.load(open(f'{OUT}/report.json')), json.load(open(f'{OUT}/transcript.json')), json.load(open(f'{OUT}/words.json')))
+        bad = held()
+        if not bad: return
+        log('the guard would hold this cut —', ' | '.join(bad), '— the recording is heard again, closer')
+        skip = {'a.raw', 'all.ts', 'list.txt', 'audio.m4a'}
+        made = [f for f in os.listdir(OUT) if os.path.isfile(f'{OUT}/{f}') and f not in skip and os.path.getmtime(f'{OUT}/{f}') >= t0]
+        back = f'{OUT}/pass1'; os.makedirs(back, exist_ok=True)
+        for f in made: shutil.copy2(f'{OUT}/{f}', f'{back}/{f}')
+        r = subprocess.run([sys.executable, os.path.abspath(__file__), 'analyze', '--mosque', a.mosque, '--prayer', a.prayer], env={**os.environ, 'BZ_PASS2': '1'}, timeout=2700)
+        bad2 = held() if r.returncode == 0 else ['the second analysis failed']
+        if not bad2:
+            log('the second hearing passed the guard — its cut is kept'); return
+        log('the second hearing would be held too (', ' | '.join(bad2), ') — the first cut stays')
+        for f in made: shutil.copy2(f'{back}/{f}', f'{OUT}/{f}')
+    except Exception as e: log('the second hearing skipped:', str(e)[:160])
+
 def voiceprint(a):
     """(9 Dec) the imam's voiceprint over the rak'ahs of a cut made already (rec/early.py cut it while the voice tools were
     not there yet)"""
@@ -538,4 +569,4 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser(); p.add_argument('cmd'); p.add_argument('--mosque', default='mk'); p.add_argument('--prayer', default='fajr')
     p.add_argument('--minutes', type=int, default=65); p.add_argument('--now', action='store_true')
     a = p.parse_args()
-    {'record': record, 'analyze': analyze, 'voiceprint': voiceprint}[a.cmd](a)
+    {'record': record, 'analyze': analyze_checked, 'voiceprint': voiceprint}[a.cmd](a)

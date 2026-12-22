@@ -107,7 +107,7 @@ def main():
         log(f'look {n}: {(time.time() - meta["parts"][0]["wall"]) / 60:.1f} min recorded')
         t0 = time.time()
         r = subprocess.run(['nice', '-n', '5', sys.executable, f'{HERE}/rec.py', 'analyze', '--mosque', MOSQUE, '--prayer', PRAYER],
-                           env={**os.environ, 'OUT': d}, capture_output=True, text=True, timeout=1800)
+                           env={**os.environ, 'OUT': d, 'BZ_NO_PASS2': '1'}, capture_output=True, text=True, timeout=1800)
         if r.returncode != 0: log('analysis failed:', (r.stderr or '')[-300:]); prev = None; time.sleep(30); continue
         try: why = accept(d)
         except Exception as e: why = [f'check failed: {str(e)[:150]}']
