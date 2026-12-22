@@ -62,6 +62,7 @@ def imam_key():
     if not site_up(): return ''
     try:
         d = json.loads(http(f'{SITE}/wp-admin/admin-ajax.php?action=bz&do=data', timeout=60)[1]); im = d['site']['live']['imams']
+        global PEOPLE; PEOPLE = im.get('people') or []
         for o in im.get('overrides') or []:
             if o.get('mosque') == MOSQUE and o.get('date') == DATE and o.get('prayer') == PRAYER and o.get('imam'): return o['imam']
         w = im.get(MOSQUE) or {}
@@ -71,6 +72,26 @@ def imam_key():
             return sl.get('imam', '')
     except Exception as e: log('imam lookup failed:', str(e)[:120])
     return ''
+
+PEOPLE = []   # the site's imams (id, name «د. الوليد الشمسان», title «فضيلة الشيخ الدكتور», full name)
+def imam_label(ik, people=None):
+    """22 Dec (the owner: the sheikhs' names on the YouTube videos): the imam as the title shows him («الشيخ د. …») and
+    the description's line («بإمامة فضيلة الشيخ الدكتور …»); nothing when he is not known — never a guessed name"""
+    for p in (PEOPLE if people is None else people):
+        if ik and p.get('id') == ik and (p.get('name') or '').strip():
+            full = (p.get('full') or p['name']).strip(); ttl = (p.get('title') or 'فضيلة الشيخ').strip()
+            return 'الشيخ ' + p['name'].strip(), f'بإمامة {ttl} {full}'
+    return '', ''
+
+def yt_title(main, sheikh, when):
+    """«صلاة … من سورة … | الشيخ … | اليوم والتاريخ», at most YouTube's 100 characters: the weekday goes first, then the
+    word «الشيخ», then the date (it stays in the description); the name stays as long as it fits"""
+    day_less = when.split(' ', 1)[1] if ' ' in when else when
+    bare = sheikh[len('الشيخ '):] if sheikh.startswith('الشيخ ') else sheikh
+    for parts in ((main, sheikh, when), (main, sheikh, day_less), (main, bare, day_less), (main, sheikh), (main, bare), (main, when), (main,)):
+        t = ' | '.join(x for x in parts if x)
+        if len(t) <= 100: return t
+    return main[:100]
 
 def hijri():
     try:
@@ -185,14 +206,15 @@ def main():
     hjc = ''.join(ch for ch in hj if not ('\u064b' <= ch <= '\u0652')).strip()
     when = f"{day} {hjc} هـ" if hjc else f"{day} {DATE}"
     sur = '' if not sn else (f"من سورة {sn[0]}" if len(sn) == 1 else ('من سورتي ' if len(sn) == 2 else 'من سور ') + ' و'.join(sn))
-    title = ' | '.join(x for x in (f"صلاة {PNAME[PRAYER]} من {MNAME[MOSQUE]} {sur}".strip(), when) if x)
+    sheikh, led = imam_label(ik)
+    title = yt_title(f"صلاة {PNAME[PRAYER]} من {MNAME[MOSQUE]} {sur}".strip(), sheikh, when)
     chap = []; t0 = 0.0
     for r in rep['rakahs']:
         s = names[r['surah'] - 1] if r.get('surah') and len(names) >= r['surah'] else ''
         mm, ss = divmod(int(t0), 60)
         chap.append(f"{mm}:{ss:02d} الركعة {ORD[min(3, r['rakah'] - 1)]}" + (f": سورة {s} ({ar(r['from'])}–{ar(r['to'])})" if s else ''))
         t0 += r['end'] - max(0, r['start'])
-    desc = f"صلاة {PNAME[PRAYER]} من {MNAME[MOSQUE]} — {hj} الموافق {DATE}\n\n" + '\n'.join(chap) + "\n\nمن تطبيق «بدر التلاوات» — bawazirquran.com"
+    desc = f"صلاة {PNAME[PRAYER]} من {MNAME[MOSQUE]} — {hj} الموافق {DATE}\n" + (f"{led}\n" if led else '') + "\n" + '\n'.join(chap) + "\n\nمن تطبيق «بدر التلاوات» — bawazirquran.com"
     media = {'video_size': os.path.getsize(f'{OUT}/prayer.mp4')}
     # archive.org — 15 Dec: off (it held every upload as spam for days and cost ~3 min a prayer; the video is on R2 and
     # YouTube). IA_ON=1 brings it back
