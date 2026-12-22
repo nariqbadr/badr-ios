@@ -154,7 +154,10 @@ def settled(words):
     ws = sorted(words, key=lambda w: w['s']); out = []
     for i, w in enumerate(ws):
         t = w['s']
-        if i + 1 < len(ws) and ws[i + 1]['s'] - w['e'] > 8: t = ws[i + 1]['s'] - 1.0
+        # 22 Dec (Madinah Isha, 21 Dec): «سمع» at 1020 s, «الله لمن حمده» at 1028 s — 6.9 s of ruku' silence, under the 8 s;
+        # the right cut was held. «سمع» is moved after 4 s (no ruku' is shorter); every other word keeps the 8 s
+        gap = 4 if (norm(w['w']) or [''])[0] == 'سمع' else 8
+        if i + 1 < len(ws) and ws[i + 1]['s'] - w['e'] > gap: t = ws[i + 1]['s'] - 1.0
         out.append((t, (norm(w['w']) or [''])[0]))
     return out
 
