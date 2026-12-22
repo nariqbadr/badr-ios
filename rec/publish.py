@@ -62,7 +62,7 @@ def imam_key():
     if not site_up(): return ''
     try:
         d = json.loads(http(f'{SITE}/wp-admin/admin-ajax.php?action=bz&do=data', timeout=60)[1]); im = d['site']['live']['imams']
-        global PEOPLE; PEOPLE = im.get('people') or []
+        PEOPLE[:] = im.get('people') or []
         for o in im.get('overrides') or []:
             if o.get('mosque') == MOSQUE and o.get('date') == DATE and o.get('prayer') == PRAYER and o.get('imam'): return o['imam']
         w = im.get(MOSQUE) or {}
@@ -77,6 +77,9 @@ PEOPLE = []   # the site's imams (id, name «د. الوليد الشمسان», 
 def imam_label(ik, people=None):
     """22 Dec (the owner: the sheikhs' names on the YouTube videos): the imam as the title shows him («الشيخ د. …») and
     the description's line («بإمامة فضيلة الشيخ الدكتور …»); nothing when he is not known — never a guessed name"""
+    if people is None and ik and not PEOPLE:   # the site did not answer for the schedule: its imams' list asked once more
+        try: PEOPLE[:] = json.loads(http(f'{SITE}/wp-admin/admin-ajax.php?action=bz&do=data', timeout=60)[1])['site']['live']['imams'].get('people') or []
+        except Exception as e: log('imams list not read:', str(e)[:120])
     for p in (PEOPLE if people is None else people):
         if ik and p.get('id') == ik and (p.get('name') or '').strip():
             full = (p.get('full') or p['name']).strip(); ttl = (p.get('title') or 'فضيلة الشيخ').strip()
