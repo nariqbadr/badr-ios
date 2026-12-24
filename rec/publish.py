@@ -63,6 +63,12 @@ def imam_key():
     try:
         d = json.loads(http(f'{SITE}/wp-admin/admin-ajax.php?action=bz&do=data', timeout=60)[1]); im = d['site']['live']['imams']
         PEOPLE[:] = im.get('people') or []
+        # 24 Dec: the imams' names kept on the state branch as well — 23 Dec Isha, Madinah: the site did not answer, the voice
+        # named al-Qasim and the video went up with no name; next time the kept names are used (imam_label)
+        try:
+            kept = [{k: p.get(k, '') for k in ('id', 'name', 'title', 'full')} for p in PEOPLE if p.get('id') and p.get('name')]
+            if kept and state.load().get('imams') != kept: state.update(lambda s: s.__setitem__('imams', kept), 'imams names')
+        except Exception as e: log('imams names not kept:', str(e)[:120])
         for o in im.get('overrides') or []:
             if o.get('mosque') == MOSQUE and o.get('date') == DATE and o.get('prayer') == PRAYER and o.get('imam'): return o['imam']
         w = im.get(MOSQUE) or {}
@@ -80,6 +86,9 @@ def imam_label(ik, people=None):
     if people is None and ik and not PEOPLE:   # the site did not answer for the schedule: its imams' list asked once more
         try: PEOPLE[:] = json.loads(http(f'{SITE}/wp-admin/admin-ajax.php?action=bz&do=data', timeout=60)[1])['site']['live']['imams'].get('people') or []
         except Exception as e: log('imams list not read:', str(e)[:120])
+        if not PEOPLE:
+            try: PEOPLE[:] = state.load().get('imams') or []; log('imams names from the state branch:', len(PEOPLE))
+            except Exception as e: log('no imams names kept:', str(e)[:120])
     for p in (PEOPLE if people is None else people):
         if ik and p.get('id') == ik and (p.get('name') or '').strip():
             full = (p.get('full') or p['name']).strip(); ttl = (p.get('title') or 'فضيلة الشيخ').strip()
