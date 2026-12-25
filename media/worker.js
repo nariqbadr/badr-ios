@@ -9,8 +9,29 @@ const CORS = {
 };
 const TYPES = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4', m4a: 'audio/mp4', mp3: 'audio/mpeg', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
+// 25 Dec: the site's calls from the recorder, passed on from Cloudflare's network (Makkah Isha: the GitHub runners could not
+// reach the site for 13 minutes — «Network is unreachable» — so «بدر التركي يتقدم» never went out). Only the site's
+// admin-ajax, only its two actions; the caller's key goes through untouched and is never kept or logged here.
+const SITE = 'https://bawazirquran.com';
+async function relay(req, url) {
+  const action = url.searchParams.get('action');
+  if (url.pathname !== '/_relay/wp-admin/admin-ajax.php' || (action !== 'bz' && action !== 'bz_rec')) return new Response('Not found', { status: 404 });
+  if (req.method !== 'GET' && req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+  const h = new Headers({ 'User-Agent': 'badr-relay' });
+  for (const k of ['content-type', 'x-bz-key']) { const v = req.headers.get(k); if (v) h.set(k, v); }
+  try {
+    const r = await fetch(SITE + url.pathname.slice(7) + url.search, { method: req.method, headers: h, body: req.method === 'POST' ? await req.arrayBuffer() : undefined, redirect: 'manual', cf: { cacheTtl: 0 } });
+    const out = new Headers({ 'content-type': r.headers.get('content-type') || 'application/json', 'cache-control': 'no-store', 'x-bz-relay': '1' });
+    return new Response(r.body, { status: r.status, headers: out });
+  } catch (e) {
+    return new Response(JSON.stringify({ relay_error: String(e).slice(0, 200) }), { status: 502, headers: { 'content-type': 'application/json', 'x-bz-relay': '1' } });
+  }
+}
+
 export default {
   async fetch(req, env) {
+    const u = new URL(req.url);
+    if (u.pathname.startsWith('/_relay/')) return relay(req, u);   // not «/site/»: the dashboard's uploads are kept there
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: CORS });
     const key = decodeURIComponent(new URL(req.url).pathname.slice(1));

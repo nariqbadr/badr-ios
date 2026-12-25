@@ -43,6 +43,20 @@ jobs:
           echo "== a dashboard upload not moved yet: to the hosting"; curl -sS -D - -o /dev/null https://badr-media.nariqbadr.workers.dev/site/not-yet.mp4 | tr -d '\r' | tee /tmp/s.txt | grep -iE '^HTTP|^location'; grep -q '^HTTP/[0-9.]* 302' /tmp/s.txt; grep -qi '^location: https://bawazirquran.com/wp-content/uploads/bawazir-library-v2/media/not-yet.mp4' /tmp/s.txt
           npx --yes wrangler@4 r2 object delete "badr-videos/$K" --remote
           echo ALL OK
+      - name: the relay to the site (25 Dec) — from Cloudflare's network, when the runners cannot reach the site
+        run: |
+          set -e
+          R=https://badr-media.nariqbadr.workers.dev/_relay/wp-admin/admin-ajax.php
+          echo "== the site's public data through the relay"
+          curl -sS -m 90 -D /tmp/rh.txt -o /tmp/rd.json -w '%{http_code} %{size_download} bytes %{time_total}s\n' "$R?action=bz&do=data"
+          tr -d '\r' < /tmp/rh.txt | grep -iE '^HTTP|^x-bz-relay|^content-type'
+          python3 -c "import json;d=json.load(open('/tmp/rd.json'));d=d.get('data',d);print('recitations', len(d.get('recitations') or []))"
+          echo "== a recorder call with no key: the site's own answer, not a relay error"
+          C=$(curl -sS -m 90 -o /tmp/rk.txt -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data '{}' "$R?action=bz_rec&do=ping"); echo "$C $(head -c 200 /tmp/rk.txt)"
+          test "$C" != 502
+          echo "== only the site's two actions"; test "$(curl -s -o /dev/null -w '%{http_code}' "$R?action=heartbeat")" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' https://badr-media.nariqbadr.workers.dev/_relay/wp-login.php)" = 404
+          echo RELAY OK
       - name: speed — the latest prayer's video from the hosting, then the same file from R2 (3 tries each)
         continue-on-error: true
         run: |
