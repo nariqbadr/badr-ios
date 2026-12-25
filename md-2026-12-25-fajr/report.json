@@ -1,0 +1,52 @@
+{
+ "mosque": "md",
+ "prayer": "fajr",
+ "adhan": "2026-12-25T05:39:00+03:00",
+ "record_start": "2026-12-25T05:55:14.440173+03:00",
+ "iqama_at_s": 90.56,
+ "rakahs": [
+  {
+   "rakah": 1,
+   "start": 133.11,
+   "end": 382.37,
+   "start_by": "whisper",
+   "end_by": "words",
+   "len": 249.3,
+   "surah": 18,
+   "from": 27,
+   "to": 31,
+   "matched": 15,
+   "head": "الله أكبر الله",
+   "tail": "",
+   "at_in_video": 0.0
+  },
+  {
+   "rakah": 2,
+   "start": 466.62,
+   "end": 742.2,
+   "start_by": "energy",
+   "end_by": "words",
+   "len": 275.6,
+   "surah": 18,
+   "from": 32,
+   "to": 44,
+   "matched": 26,
+   "head": "الله أكبر الله",
+   "tail": "أهوه أكبر",
+   "at_in_video": 249.26
+  }
+ ],
+ "fatiha_at": [
+  154.09,
+  473.53
+ ],
+ "audio_min": 22.2,
+ "expected": 2,
+ "iqama_clock": "05:56:45",
+ "iqama_after_adhan_min": 17.8,
+ "video": {
+  "file": "prayer.mp4",
+  "len": 524.8
+ },
+ "guard": "ok"
+}
