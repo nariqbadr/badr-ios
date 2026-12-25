@@ -8,7 +8,7 @@ surely (the timetable's, confirmed; or another's, clearly), the site is told (do
 «بدر الحرم — الشيخ بدر بن محمد التركي يتقدم الآن لإمامة صلاة الفجر في المسجد الحرام».
 Dhuhr and Asr are silent: when no voice was sure by a little after the iqama, the timetable's imam is told (how: schedule).
 Every failure here is quiet: the recording, the cut and the publishing go on as before. Secrets never printed."""
-import glob, json, os, socket, subprocess, sys, time, urllib.request, datetime as dt
+import glob, json, os, socket, subprocess, sys, time, urllib.request, urllib.error, datetime as dt
 
 # 14 Dec, Maghrib in Makkah: Sheikh Bandar Baleela was known by his voice at the first takbir (0.52, then 0.69), and the
 # site could not be told — «Network is unreachable» ten times in 15 minutes (the address tried first had no route on the
@@ -35,10 +35,22 @@ REFS_DIR = '/tmp/rlog-live'
 
 def log(*a): print(time.strftime('%H:%M:%S'), '[live]', *a, flush=True)
 
+# 25 Dec, Makkah Isha: «بدر التركي يتقدم» known at the iqama, and the site unreachable from the runner (and from site-call's
+# fresh runner) for 13 minutes — nobody told. Cloudflare's network reached it: a call that cannot reach the site goes again
+# at once through the relay (badr-media, /_relay/ — the same call and key, the site's answer back).
+RELAY = os.environ.get('BZ_RELAY', 'https://badr-media.nariqbadr.workers.dev/_relay').rstrip('/')
+
 def http_json(url, body=None, headers=None, timeout=40):
     data = json.dumps(body, ensure_ascii=False).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, headers={'Content-Type': 'application/json', **(headers or {})}, method='POST' if data else 'GET')
-    with urllib.request.urlopen(req, timeout=timeout) as r: return json.loads(r.read() or b'{}')
+    def go(u):
+        req = urllib.request.Request(u, data=data, headers={'Content-Type': 'application/json', **(headers or {})}, method='POST' if data else 'GET')
+        with urllib.request.urlopen(req, timeout=timeout) as r: return json.loads(r.read() or b'{}')
+    try: return go(url)
+    except urllib.error.HTTPError: raise   # the site answered
+    except Exception as e:
+        if not (RELAY and url.startswith(SITE + '/')): raise
+        log('the site out of reach (' + str(e)[:80] + ') — through the relay')
+        return go(RELAY + url[len(SITE):])
 
 def site_data():
     for k in range(4):
