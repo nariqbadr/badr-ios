@@ -29,14 +29,22 @@ jobs:
           body = json.loads(os.environ['BODY']).__repr__() and os.environ['BODY'].encode()
           url = os.environ['SITE_URL'].rstrip('/') + '/wp-admin/admin-ajax.php?action=bz_rec&do=' + os.environ['DO']
           end = time.time() + 12 * 60; n = 0
+          # 25 Dec: this runner could not reach the site either (Makkah Isha, 13 minutes) — each try goes again at once through
+          # the relay on Cloudflare (badr-media /_relay/: the same call and key, the site's answer back)
+          relay = 'https://badr-media.nariqbadr.workers.dev/_relay/wp-admin/admin-ajax.php?action=bz_rec&do=' + os.environ['DO']
+          def call(u, t):
+              req = urllib.request.Request(u, body, {'X-BZ-Key': os.environ['BZ_REC_KEY'].strip(), 'Content-Type': 'application/json'}, method='POST')
+              with urllib.request.urlopen(req, timeout=t) as r: return r.read().decode()[:300]
           while True:
               n += 1
               try:
-                  req = urllib.request.Request(url, body, {'X-BZ-Key': os.environ['BZ_REC_KEY'].strip(), 'Content-Type': 'application/json'}, method='POST')
-                  with urllib.request.urlopen(req, timeout=120) as r: out = r.read().decode()[:300]
-                  print('try', n, '→', out); break
+                  print('try', n, '→', call(url, 120)); break
               except Exception as e:
                   print('try', n, 'failed:', str(e)[:160])
-                  if time.time() > end: raise SystemExit(1)
-                  time.sleep(min(60, 10 * n))
+              try:
+                  print('try', n, 'through the relay →', call(relay, 120)); break
+              except Exception as e:
+                  print('try', n, 'through the relay failed:', str(e)[:160])
+              if time.time() > end: raise SystemExit(1)
+              time.sleep(min(60, 10 * n))
           P

@@ -4,6 +4,13 @@ jobs:
   t:
     runs-on: ubuntu-latest
     steps:
+      - name: the relay passes the recorder's key (25 Dec) — a call the site does not know, so nothing is done or sent
+        env: { BZ_REC_KEY: "${{ secrets.BZ_REC_KEY }}" }
+        run: |
+          R=https://badr-media.nariqbadr.workers.dev/_relay/wp-admin/admin-ajax.php
+          C=$(curl -sS -m 90 -o /tmp/o.txt -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "X-BZ-Key: $(echo "$BZ_REC_KEY" | tr -d '[:space:]')" --data '{}' "$R?action=bz_rec&do=zz_relay_check")
+          echo "relay with the key: $C $(head -c 200 /tmp/o.txt)"
+          ! grep -q bad_key /tmp/o.txt
       - name: the site's clock (25 Dec, APNs InvalidProviderToken — a server clock far off makes Apple refuse the token)
         run: |
           for u in "https://bawazirquran.com/wp-admin/admin-ajax.php?action=bz&do=data&nocache=$RANDOM" "https://bawazirquran.com/?nocache=$RANDOM"; do
