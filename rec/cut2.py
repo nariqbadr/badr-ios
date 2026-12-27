@@ -115,17 +115,26 @@ def render(src, rakahs, out, chapters=None, vf=None, crf='23', abr='160k', off=0
     starts every rak'ah's picture and sound at the same instant (27 Dec: without it the picture ran up to a frame ahead by
     the 2nd rak'ah)"""
     v0, fps = grid(src)
+    fs = float(json.loads(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=start_time', '-of', 'json', src], capture_output=True, text=True).stdout).get('format', {}).get('start_time') or 0)
     segs = []
     for r in rakahs:
         a = max(0.0, r['start'] - off); b = r['end'] - off
-        n0 = int(np.ceil((a - v0) * fps - 1e-6)); n1 = int(np.floor((b - v0) * fps + 1e-6))
-        segs.append((v0 + n0 / fps, n1 - n0))
+        # the picture's own frame times between the edges (27 Dec: a grid from the frame rate missed the broadcast's own
+        # times by a frame — the picture 30 ms ahead in the 44 kept prayers)
+        o = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-read_intervals', f'{max(0, a - 2):.3f}%{b + 2:.3f}', '-show_entries', 'packet=pts_time',
+                            '-of', 'csv=p=0', src], capture_output=True, text=True).stdout.split()
+        pts = sorted(float(x.strip(',')) - fs for x in o if x.strip(',') not in ('', 'N/A'))
+        inside = [t for t in pts if a - 1e-4 <= t < b]
+        if len(inside) < 2:
+            n0 = int(np.ceil((a - v0) * fps - 1e-6)); n1 = int(np.floor((b - v0) * fps + 1e-6)); segs.append((v0 + n0 / fps, n1 - n0, (n1 - n0) / fps)); continue
+        after = [t for t in pts if t >= b]
+        a2 = inside[0]; nf = len(inside); b2 = after[0] if after else inside[-1] + 1 / fps
+        segs.append((a2, nf, b2 - a2))
     args = ['ffmpeg', '-loglevel', 'error', '-y']
-    for a, nf in segs: args += ['-ss', f'{max(0.0, a - 0.002):.4f}', '-t', f'{nf / fps + 0.5:.4f}', '-i', src]
+    for a, nf, ln in segs: args += ['-ss', f'{max(0.0, a - 0.001):.4f}', '-t', f'{ln + 0.5:.4f}', '-i', src]
     if chapters: args += ['-i', chapters]
     fc = []
-    for k, (a, nf) in enumerate(segs):
-        ln = nf / fps
+    for k, (a, nf, ln) in enumerate(segs):
         v = f'[{k}:v]trim=end_frame={nf},setpts=PTS-STARTPTS' + (f',{vf}' if vf else '')
         # (no aresample=async: on the broadcast's own sound clock it stretched the sound — 27 Dec, 50–70 ms late on the 44
         # kept prayers; none of them has a gap in its sound)
@@ -137,7 +146,7 @@ def render(src, rakahs, out, chapters=None, vf=None, crf='23', abr='160k', off=0
     if chapters: args += ['-map_metadata', str(len(segs)), '-map_chapters', str(len(segs))]
     args += ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', crf, '-maxrate', '6M', '-bufsize', '12M', '-c:a', 'aac', '-b:a', abr, '-movflags', '+faststart', out]
     subprocess.run(args, check=True)
-    return [(a + off, a + off + nf / fps) for a, nf in segs]
+    return [(a + off, a + off + ln) for a, nf, ln in segs]
 
 
 def probe_av(path):
