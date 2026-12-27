@@ -6,15 +6,16 @@ on:
     inputs:
       keys: { description: 'mk-2026-12-27-fajr,… (empty: every kept video)', required: false, default: '' }
       samples: { description: 'keys whose old and new videos are kept as artifacts', required: false, default: '' }
+      full: { description: 'keys analysed again from the start with the current rules (as the recorder would; nothing published)', required: false, default: '' }
       ref: { description: 'the recorder branch to look with', required: false, default: 'haram-rec' }
 permissions: { contents: read, actions: read }
 jobs:
   list:
     runs-on: ubuntu-latest
-    outputs: { m: '${{ steps.l.outputs.m }}' }
+    outputs: { m: '${{ steps.l.outputs.m }}', f: '${{ steps.l.outputs.f }}' }
     steps:
       - id: l
-        env: { GH_TOKEN: '${{ github.token }}', KEYS: '${{ inputs.keys }}' }
+        env: { GH_TOKEN: '${{ github.token }}', KEYS: '${{ inputs.keys }}', FULL: '${{ inputs.full }}' }
         run: |
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" -q '.artifacts[]|select(.expired==false)|select(.name|startswith("video-"))|[.name[6:],(.workflow_run.id|tostring)]|@tsv' | sort -u > /tmp/a.tsv
           python3 - <<'EOF' >> "$GITHUB_OUTPUT"
@@ -24,7 +25,10 @@ jobs:
           for line in open('/tmp/a.tsv'):
               k, r = line.split()
               if (not want or k in want) and k not in seen: seen[k] = r
+          full = [k.strip() for k in os.environ.get('FULL', '').split(',') if k.strip()]
+          if full and not want: seen = {k: r for k, r in seen.items() if k in full}
           print('m=' + json.dumps({'include': [{'key': k, 'run': r} for k, r in sorted(seen.items())]}))
+          print('f=' + json.dumps({'include': [{'key': k, 'run': r} for k, r in sorted(seen.items()) if k in full] or [{'key': 'none', 'run': '0'}]}))
           EOF
   audit:
     needs: list
@@ -52,3 +56,30 @@ jobs:
       - if: contains(inputs.samples, matrix.key)
         uses: actions/upload-artifact@v4
         with: { name: 'sample-${{ matrix.key }}', path: "out/old.mp4\nout/new.mp4\nout/audit.json", retention-days: 3 }
+  full:
+    needs: list
+    if: inputs.full != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: '${{ fromJSON(needs.list.outputs.f) }}' }
+    env: { GH_TOKEN: '${{ github.token }}', GITHUB_TOKEN: '${{ github.token }}', KEY: '${{ matrix.key }}', OUT: out }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.ref }}' }
+      - name: tools
+        timeout-minutes: 12
+        run: |
+          (curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz | tar -xJ -C /tmp && sudo cp /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffmpeg /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffprobe /usr/local/bin/) || sudo apt-get install -y -qq ffmpeg
+          pip install -q numpy rapidfuzz faster-whisper matplotlib
+      - name: the kept video, analysed again (as the recorder would — nothing published)
+        run: |
+          mkdir -p out
+          gh run download "${{ matrix.run }}" -R "$GITHUB_REPOSITORY" -n "video-$KEY" -D out
+          git fetch -q --depth 1 origin rec-log && git show "FETCH_HEAD:$KEY/report.json" > out/report.json
+          MOSQUE=${KEY:0:2}; PRAYER=${KEY##*-}
+          ffmpeg -loglevel error -y -i out/prayer-720-from-iqama.mp4 -c copy -f mpegts out/part00.ts
+          python3 -c "import json,datetime as dt;r=json.load(open('out/report.json'));off=float(open('out/prayer-720-offset.txt').read());w=dt.datetime.fromisoformat(r['record_start']).timestamp()+off;json.dump({'mosque':r['mosque'],'prayer':r['prayer'],'adhan':r['adhan'],'parts':[{'file':'out/part00.ts','wall':w,'src':'kept'}]},open('out/rec.json','w'))"
+          rm -f out/report.json out/words.json out/transcript.json
+          python3 rec/rec.py analyze --mosque "$MOSQUE" --prayer "$PRAYER" 2>&1 | grep -vE "mmco|onnxruntime" | tail -40
+      - name: its edges and its sound against its picture
+        run: python3 rec/audit_full.py
