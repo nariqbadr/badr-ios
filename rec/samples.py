@@ -10,7 +10,7 @@ ENC = ['-vf', 'scale=-2:480', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', 
 # the old way: each rak'ah from the .ts at its rough edges, glued (as rec.py did before 27 Dec)
 open(f'{OUT}/sb.txt', 'w').write(''.join(f"file 'sb{k}.mp4'\n" for k in range(len(rk))))
 for k, r in enumerate(rk):
-    ff('-ss', f"{max(0, r.get('start0', r['start'])):.2f}", '-to', f"{r.get('end0', r['end']):.2f}", '-i', f'{OUT}/all.ts', *ENC, f'{OUT}/sb{k}.mp4')
+    ff('-ss', f"{max(0, r.get('start_by_words', r.get('start0', r['start']))):.2f}", '-to', f"{r.get('end0', r['end']):.2f}", '-i', f'{OUT}/all.ts', *ENC, f'{OUT}/sb{k}.mp4')
 ff('-f', 'concat', '-safe', '0', '-i', f'{OUT}/sb.txt', '-c', 'copy', f'{OUT}/before_full.mp4')
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
