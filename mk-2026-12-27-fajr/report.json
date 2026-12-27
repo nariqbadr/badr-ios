@@ -1,0 +1,36 @@
+{
+ "mosque": "mk",
+ "prayer": "fajr",
+ "adhan": "2026-12-27T05:35:00+03:00",
+ "record_start": "2026-12-27T05:32:00.000180+03:00",
+ "iqama_at_s": 1163.47,
+ "rakahs": [
+  {
+   "rakah": 2,
+   "start": 1303.86,
+   "end": 1406.66,
+   "start_by": "energy",
+   "end_by": "words",
+   "len": 102.8,
+   "surah": 2,
+   "from": 130,
+   "to": 134,
+   "matched": 7,
+   "head": "وهم إلا من سفه نفسه",
+   "tail": "",
+   "at_in_video": 0.0
+  }
+ ],
+ "fatiha_at": [
+  1203.73,
+  1316.11
+ ],
+ "audio_min": 50.1,
+ "expected": 2,
+ "iqama_clock": "05:51:23",
+ "iqama_after_adhan_min": 16.4,
+ "video": {
+  "file": "prayer.mp4",
+  "len": 102.8
+ }
+}
