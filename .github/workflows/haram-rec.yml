@@ -110,7 +110,8 @@ jobs:
         run: |
           [ -f out/all.ts ] || exit 0
           S=$(python3 -c "import json;r=json.load(open('out/report.json'));print(max(0,(r.get('iqama_at_s') or 0)-30))" 2>/dev/null || echo 0)
-          ffmpeg -loglevel error -y -ss "$S" -i out/all.ts -vf scale=-2:720 -c:v libx264 -preset veryfast -crf 27 -c:a aac -b:a 96k -movflags +faststart out/prayer-720-from-iqama.mp4 || true
+          SRC=out/all.ts; [ -s out/all.mp4 ] && SRC=out/all.mp4   # (27 Dec: from the mp4 copy — a cut read from the .ts starts on wrong pictures)
+          ffmpeg -loglevel error -y -ss "$S" -i "$SRC" -vf scale=-2:720 -c:v libx264 -preset veryfast -crf 27 -c:a aac -b:a 96k -movflags +faststart out/prayer-720-from-iqama.mp4 || true
           echo "$S" > out/prayer-720-offset.txt
       - name: upload the prayer's video
         if: always()
