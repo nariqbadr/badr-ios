@@ -482,11 +482,45 @@ def analyze(a):
         rep['iqama_clock'] = t_iq.strftime('%H:%M:%S'); rep['iqama_after_adhan_min'] = round((t_iq - dt.datetime.fromisoformat(meta['adhan'])).total_seconds() / 60, 1)
     json.dump(rep, open(f'{OUT}/report.json', 'w'), ensure_ascii=False, indent=1)
     log(json.dumps(rep, ensure_ascii=False))
-    # 4) the cuts (frame-exact: re-encoded), and pictures of the sound around each cut for checking
+    # 4) the edges by fixed rules (27 Dec, cut2.py — «التقطيعات مش مظبوطة … يقطع صوت المكبر قبل ما يكمل»): whichever way above
+    # found a rak'ah, its end goes on over the ruku' takbir, the muballigh's and their echo, to the silence (never inside a
+    # sound; never into «سمع الله لمن حمده»), and its start is in the silence before the takbir. Then on the picture's own
+    # frames. (On the 44 kept prayers of 20–27 Dec: the old edges cut inside a sound at 60 of 88 rak'ah ends.)
+    import cut2
+    def sami_rec(t):
+        for tt, w in nw:
+            if tt <= t: continue
+            if tt > t + 40: return None
+            if w in ('سمع', 'سميع', 'سمعا'): return tt
+        return None
+    # cut from an mp4 of the recording (the same packets, -c copy): a cut read from the .ts itself starts on wrong pictures —
+    # the decoder begins between keyframes (27 Dec, a test: the first half second of each rak'ah off by up to 0.5 s, then the
+    # picture 37–50 ms behind its sound, «الصوت سابق الصورة»); from the mp4 the pictures are the right ones, frame for frame
+    src_ts = f'{OUT}/all.ts'
+    try:
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', src_ts, '-map', '0:v:0', '-map', '0:a:0', '-c', 'copy', '-movflags', '+faststart', f'{OUT}/all.mp4'], check=True, timeout=600)
+        if os.path.getsize(f'{OUT}/all.mp4') > 0.9 * os.path.getsize(src_ts): src_ts = f'{OUT}/all.mp4'
+        else: log('the mp4 of the recording came out short — cut from the .ts')
+    except Exception as e: log('no mp4 of the recording:', str(e)[:120])
+    # the sound (a.raw) begins at the sound stream's start; the cuts count from the file's
+    try:
+        pr = json.loads(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=start_time:stream=codec_type,start_time', '-of', 'json', src_ts], capture_output=True, text=True).stdout)
+        aoff = float(next(x for x in pr['streams'] if x['codec_type'] == 'audio').get('start_time') or 0) - float(pr['format'].get('start_time') or 0)
+    except Exception: aoff = 0.0
+    segs = None
+    if rakahs:
+        cut2.settle_all(env, voiced, rakahs, sami_rec)
+        try:
+            segs = cut2.frame_segments(src_ts, rakahs, off=-aoff)
+            for r, (a_, nf, ln) in zip(rakahs, segs): r['start'], r['end'] = round(a_ - aoff, 3), round(a_ - aoff + ln, 3)
+        except Exception as e: log('frames not read:', str(e)[:120]); segs = None
+        for r in rakahs:
+            r['len'] = round(r['end'] - r['start'], 1)
+            _, _, on = cut2.edges_at(env, voiced, r['end'])
+            if on > 0.3: log(f"rak'ah {r['rakah']}: its end still has {on:.1f} s of sound after it (the people's murmur, or «سمع» close after)")
+    # pictures of the sound around each cut, for checking
     import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
     for r in rakahs:
-        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-ss', str(max(0, r['start'])), '-to', str(r['end']), '-i', f'{OUT}/all.ts',
-                        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-maxrate', '6M', '-bufsize', '12M', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', f'{OUT}/rakah{r["rakah"]}.mp4'], check=True)
         fig, ax = plt.subplots(2, 1, figsize=(10, 4))
         for axi, (t, lab) in zip(ax, ((r['start'], 'start'), (r['end'], 'end'))):
             i0, i1 = int((t - 4) * 100), int((t + 4) * 100)
@@ -500,22 +534,31 @@ def analyze(a):
             seg = pcm[int(max(0, ss) * 16000):int((max(0, ss) + 4) * 16000)]
             t2, _ = model.transcribe(seg, language='ar', beam_size=2)
             r[lab] = ' '.join(x.text.strip() for x in t2)
-    # 5) the prayer as ONE video: the loud rak'ahs' recitations one after another (no ruku' or sujud between them),
-    # with a chapter at each rak'ah («الركعة الأولى: سورة …»)
+    # 5) the prayer as ONE video: the loud rak'ahs' recitations one after another (no ruku' or sujud between them), with a
+    # chapter at each rak'ah («الركعة الأولى: سورة …»). Cut and joined in one pass (27 Dec, cut2.py: each rak'ah encoded to
+    # a file of its own and the files glued with «-c copy» let the sound and the picture drift apart at each join — on the
+    # 44 kept prayers up to 73 ms, the sound ahead of the picture; in one pass: within a frame)
     if rakahs:
         SUR = json.loads(get('https://api.alquran.cloud/v1/meta', 60))['data']['surahs']['references']
-        ordn = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة']
-        with open(f'{OUT}/join.txt', 'w') as f:
-            for r in rakahs: f.write(f"file 'rakah{r['rakah']}.mp4'\n")
-        meta_txt = ';FFMETADATA1\n'; t0 = 0.0
-        for r in rakahs:
-            ln = r['end'] - max(0, r['start']); name = SUR[r['surah'] - 1]['name'] if r.get('surah') else ''
-            meta_txt += f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={int(t0 * 1000)}\nEND={int((t0 + ln) * 1000)}\ntitle=الركعة {ordn[min(3, r['rakah'] - 1)]}{(': ' + name) if name else ''}\n"
-            r['at_in_video'] = round(t0, 2); t0 += ln
-        open(f'{OUT}/chapters.txt', 'w').write(meta_txt)
-        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', f'{OUT}/join.txt', '-i', f'{OUT}/chapters.txt',
-                        '-map_metadata', '1', '-map_chapters', '1', '-c', 'copy', '-movflags', '+faststart', f'{OUT}/prayer.mp4'], check=True)
-        rep['video'] = {'file': 'prayer.mp4', 'len': round(t0, 1)}
+        names = [SUR[r['surah'] - 1]['name'] if r.get('surah') else '' for r in rakahs]
+        t0 = cut2.chapters_file(f'{OUT}/chapters.txt', rakahs, names)
+        ok = None
+        try:
+            cut2.render(src_ts, rakahs, f'{OUT}/prayer.mp4', chapters=f'{OUT}/chapters.txt', off=-aoff, segs=segs)
+            ok = cut2.checked(f'{OUT}/prayer.mp4')
+            log('cut in one pass:', 'the sound and the picture in step' if ok else 'the sound and the picture NOT in step', cut2.probe_av(f'{OUT}/prayer.mp4'))
+        except Exception as e: log('the one-pass cut failed:', str(e)[:200])
+        if not ok:
+            # the old way, so the prayer is still published: each rak'ah a file, glued
+            with open(f'{OUT}/join.txt', 'w') as f:
+                for r in rakahs:
+                    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-ss', str(max(0, r['start'] + aoff)), '-to', str(r['end'] + aoff), '-i', src_ts,
+                                    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-maxrate', '6M', '-bufsize', '12M', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', f'{OUT}/rakah{r["rakah"]}.mp4'], check=True)
+                    f.write(f"file 'rakah{r['rakah']}.mp4'\n")
+            subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', f'{OUT}/join.txt', '-i', f'{OUT}/chapters.txt',
+                            '-map_metadata', '1', '-map_chapters', '1', '-c', 'copy', '-movflags', '+faststart', f'{OUT}/prayer.mp4'], check=True)
+            log("cut the old way (each rak'ah a file)")
+        rep['video'] = {'file': 'prayer.mp4', 'len': round(t0, 1), 'one_pass': bool(ok)}
     json.dump(rep, open(f'{OUT}/report.json', 'w'), ensure_ascii=False, indent=1)
     log(json.dumps(rep, ensure_ascii=False))
     # the imam's voiceprint over his rak'ahs (rec/voice.py), for publish.py to tell who led; a failure here changes nothing

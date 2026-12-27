@@ -109,18 +109,15 @@ def grid(src):
     return float(v.get('start_time') or 0) - float(o.get('format', {}).get('start_time') or 0), fps
 
 
-def render(src, rakahs, out, chapters=None, vf=None, crf='23', abr='160k', off=0.0):
-    """the rak'ahs [start, end] (src's clock + off) read with their sound and picture together and joined in one encode.
-    Each rak'ah on whole frames — from a frame, so many frames, and its sound made exactly that long — so the concat filter
-    starts every rak'ah's picture and sound at the same instant (27 Dec: without it the picture ran up to a frame ahead by
-    the 2nd rak'ah)"""
+def frame_segments(src, rakahs, off=0.0):
+    """each rak'ah [start, end] (src's clock + off) on the picture's own frames: (its first frame's time in src, how many
+    frames, its length to the next frame) (27 Dec: a grid from the frame rate missed the broadcast's own frame times by a
+    frame — the picture 30 ms ahead in the 44 kept prayers)"""
     v0, fps = grid(src)
     fs = float(json.loads(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=start_time', '-of', 'json', src], capture_output=True, text=True).stdout).get('format', {}).get('start_time') or 0)
     segs = []
     for r in rakahs:
         a = max(0.0, r['start'] - off); b = r['end'] - off
-        # the picture's own frame times between the edges (27 Dec: a grid from the frame rate missed the broadcast's own
-        # times by a frame — the picture 30 ms ahead in the 44 kept prayers)
         o = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-read_intervals', f'{max(0, a - 2):.3f}%{b + 2:.3f}', '-show_entries', 'packet=pts_time',
                             '-of', 'csv=p=0', src], capture_output=True, text=True).stdout.split()
         pts = sorted(float(x.strip(',')) - fs for x in o if x.strip(',') not in ('', 'N/A'))
@@ -128,16 +125,22 @@ def render(src, rakahs, out, chapters=None, vf=None, crf='23', abr='160k', off=0
         if len(inside) < 2:
             n0 = int(np.ceil((a - v0) * fps - 1e-6)); n1 = int(np.floor((b - v0) * fps + 1e-6)); segs.append((v0 + n0 / fps, n1 - n0, (n1 - n0) / fps)); continue
         after = [t for t in pts if t >= b]
-        a2 = inside[0]; nf = len(inside); b2 = after[0] if after else inside[-1] + 1 / fps
-        segs.append((a2, nf, b2 - a2))
+        segs.append((inside[0], len(inside), (after[0] if after else inside[-1] + 1 / fps) - inside[0]))
+    return segs
+
+
+def render(src, rakahs, out, chapters=None, vf=None, crf='23', abr='160k', off=0.0, segs=None):
+    """the rak'ahs read with their sound and picture together and joined in one encode: each on whole frames — from a
+    frame, so many frames, and its sound made exactly that long — so the concat filter starts every rak'ah's picture and
+    sound at the same instant. Returns each rak'ah's [start, end] as cut (src's clock + off)."""
+    segs = segs or frame_segments(src, rakahs, off)
     args = ['ffmpeg', '-loglevel', 'error', '-y']
     for a, nf, ln in segs: args += ['-ss', f'{max(0.0, a - 0.001):.4f}', '-t', f'{ln + 0.5:.4f}', '-i', src]
     if chapters: args += ['-i', chapters]
     fc = []
     for k, (a, nf, ln) in enumerate(segs):
         v = f'[{k}:v]trim=end_frame={nf},setpts=PTS-STARTPTS' + (f',{vf}' if vf else '')
-        # (no aresample=async: on the broadcast's own sound clock it stretched the sound — 27 Dec, 50–70 ms late on the 44
-        # kept prayers; none of them has a gap in its sound)
+        # (no aresample=async: on the broadcast's own sound clock it stretched the sound — 27 Dec, 50–70 ms late)
         au = (f'[{k}:a]asetpts=PTS-STARTPTS,apad,atrim=end={ln:.6f},'
               f'afade=t=in:d={FADE_IN},afade=t=out:st={max(0.0, ln - FADE_OUT):.4f}:d={FADE_OUT}')
         fc += [f'{v}[v{k}]', f'{au}[a{k}]']
@@ -147,6 +150,24 @@ def render(src, rakahs, out, chapters=None, vf=None, crf='23', abr='160k', off=0
     args += ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', crf, '-maxrate', '6M', '-bufsize', '12M', '-c:a', 'aac', '-b:a', abr, '-movflags', '+faststart', out]
     subprocess.run(args, check=True)
     return [(a + off, a + off + ln) for a, nf, ln in segs]
+
+
+def chapters_file(path, rakahs, names):
+    """the chapters («الركعة الأولى: سورة …») on the cut lengths; each rak'ah's at_in_video set"""
+    ordn = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة']
+    meta = ';FFMETADATA1\n'; t0 = 0.0
+    for r, name in zip(rakahs, names):
+        ln = r['end'] - r['start']
+        meta += f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={int(t0 * 1000)}\nEND={int((t0 + ln) * 1000)}\ntitle=الركعة {ordn[min(3, r['rakah'] - 1)]}{(': ' + name) if name else ''}\n"
+        r['at_in_video'] = round(t0, 2); t0 += ln
+    open(path, 'w').write(meta)
+    return t0
+
+
+def checked(out, tol=0.08):
+    """the joined video's sound as long as its picture (within tol s) — else None"""
+    v, a, s0 = probe_av(out)
+    return (v, a) if v > 0 and abs(a - v) <= tol and abs(s0) <= tol else None
 
 
 def probe_av(path):
