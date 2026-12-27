@@ -78,13 +78,20 @@ def measure(path, rs):
         for at in ats:
             seg = opcm[int((t0 + at) * 16000):int((t0 + at + 2) * 16000)]
             ref = pcm[int((r['start'] + at - 0.4) * 16000):int((r['start'] + at + 2.4) * 16000)]
-            al = round((int(np.argmax(np.correlate(ref, seg, 'valid'))) - int(0.4 * 16000)) / 16, 1) if len(seg) > 8000 and len(ref) > len(seg) else None
+            al = None
+            if len(seg) > 8000 and len(ref) > len(seg):
+                c = np.correlate(ref, seg, 'valid'); pk_ = int(np.argmax(c))
+                # a sure match only: its peak well above the rest (a held vowel or the murmur match anywhere)
+                rest = np.abs(np.delete(c, range(max(0, pk_ - 80), min(len(c), pk_ + 80))))
+                if len(rest) and c[pk_] > 3 * float(np.percentile(rest, 99)): al = round((pk_ - int(0.4 * 16000)) / 16, 1)
             one = frames(path, t0 + at, 1.5 / FPS)[:1]
             many = frames(src, r['start'] + at - 0.4, 0.8)
             vl = None
             if len(one) and len(many):
                 d = ((many - one[0]) ** 2).mean(axis=(1, 2)); i = int(np.argmin(d))
-                if float(np.sort(d)[1] if len(d) > 1 else 1) > 0: vl = round((i / FPS - 0.4) * 1000)
+                # a sure match only: the picture moves (a still shot matches every frame)
+                far = np.delete(d, range(max(0, i - 1), min(len(d), i + 2)))
+                if len(far) and float(d[i]) < 0.5 * float(np.median(far)): vl = round((i / FPS - 0.4) * 1000)
             # a lag the other way: a part LATER in the recording = the cut's sound/picture is AHEAD; flip the sign so + = late
             m['start' if at == ats[0] else 'end'] = {'sound_ms': None if al is None else -al, 'picture_ms': None if vl is None else -vl,
                                                    'sound_minus_picture_ms': None if al is None or vl is None else round(-al + vl)}
@@ -98,7 +105,7 @@ def look(rs):
     for r in rs:
         sb, sa, _ = cut2.edges_at(env, voiced, r['start'])
         eb, ea, on = cut2.edges_at(env, voiced, r['end'])
-        out.append({'start': round(r['start'], 2), 'end': round(r['end'], 2), 'start_sound_before': sb, 'end_sound_after': ea, 'end_sound_goes_on_s': on})
+        out.append({'start': round(r['start'], 2), 'end': round(r['end'], 2), 'start_voice_before': sb, 'start_voice_after': sa, 'end_voice_after': ea, 'end_sound_goes_on_s': on})
     return out
 res['old'] = look(old); res['new'] = look(new)
 

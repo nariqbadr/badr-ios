@@ -35,12 +35,12 @@ def tail_level(env, t, floor):
 def settle_end(env, voiced, e, cap, floor):
     """the ruku' takbir in full from a rough end e: from e on, the sound (above the tail level: the takbir, the muballigh's
     after it, their echo dying away) while its pauses are under 1.2 s; the end 0.3 s after its last. e already in a
-    silence (nothing within 1.2 s) stays; a sound that does not stop within 6 s is not the takbir (the people's murmur,
+    silence (nothing within 1.2 s) stays; a sound that does not stop within 10 s is not the takbir (the people's murmur,
     «سمع الله لمن حمده») — e stays. Never past cap (the next sound that is not the takbir) less 0.3 s.
     (27 Dec, the first try: following «voiced» with 1.5-s pauses from 1 s before e went on 8 s into the Madinah murmur)"""
     n = len(env); cap = min(cap, n / 100 - 0.05)
     lv = tail_level(env, e, floor)
-    i = int(e * 100); stop = min(n - 1, int(min(cap, e + 6.0) * 100)); last = None; j = i
+    i = int(e * 100); stop = min(n - 1, int(min(cap, e + 10.0) * 100)); last = None; j = i   # (6 s cut the muballigh's long takbir in Madinah)
     while j < stop:
         if env[j] > lv: last = j
         elif j - (last if last is not None else i) > 120: break
@@ -67,14 +67,14 @@ def settle_start(env, voiced, s, lo, floor):
 
 
 def edges_at(env, voiced, t):
-    """an edge's own look: (sound in the 0.3 s before t, sound in the 0.3 s after) relative to the tail level, and how much
-    of the sound before t goes on after it (s) — a cut inside a sound shows here"""
+    """an edge's own look: the voice (the strong threshold) in the 0.15 s before t and after it, and how much of the
+    sound before t goes on after it (s, the tail level) — a cut inside a sound shows here"""
     floor = floor_of(env); lv = tail_level(env, t, floor); i = int(t * 100)
-    before = float(env[max(0, i - 30):i].mean()) / lv if i > 0 else 0.0
-    after = float(env[i:i + 30].mean()) / lv if i < len(env) else 0.0
+    vb = bool(voiced[max(0, i - 15):i].any()) if i > 0 else False
+    va = bool(voiced[i:i + 15].any())
     on = 0
     while i + on < len(env) and on < 1000 and (env[i + on] > lv or env[i + on:i + on + 15].max(initial=0) > lv): on += 1
-    return round(before, 2), round(after, 2), round(on / 100, 2)
+    return vb, va, round(on / 100, 2)
 
 
 def settle_all(env, voiced, rakahs, words_after=None):
@@ -87,7 +87,11 @@ def settle_all(env, voiced, rakahs, words_after=None):
         # the rising from the ruku' («سمع الله لمن حمده») after the takbir's silence: the end stays before it
         if words_after:
             sm = words_after(r['end0'])
-            if sm is not None and sm > r['end0'] + 1.0: cap = min(cap, sm)
+            if sm is not None and sm > r['end0'] + 1.0:
+                # at the first sound of «سمع…» (a word's time may be off by a second): back from it over its sound
+                j = int(sm * 100); lv = tail_level(env, sm, floor); jmin = max(int(r['end0'] * 100), j - 150)
+                while j > jmin and (env[j - 1] > lv or env[max(0, j - 80):j].max(initial=0) > lv): j -= 1
+                cap = min(cap, max(j / 100, r['end0'] + 0.5))
         r['end'] = settle_end(env, voiced, r['end0'], cap, floor)
         prev_end = rakahs[k - 1]['end'] if k > 0 else 0.0
         r['start'] = settle_start(env, voiced, r['start0'], prev_end, floor)
