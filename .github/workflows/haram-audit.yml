@@ -8,7 +8,7 @@ on:
       samples: { description: 'keys whose old and new videos are kept as artifacts', required: false, default: '' }
       full: { description: 'keys analysed again from the start with the current rules (as the recorder would; nothing published)', required: false, default: '' }
       ref: { description: 'the recorder branch to look with', required: false, default: 'haram-rec' }
-permissions: { contents: read, actions: read }
+permissions: { contents: write, actions: read }
 jobs:
   list:
     runs-on: ubuntu-latest
@@ -59,6 +59,7 @@ jobs:
   full:
     needs: list
     if: inputs.full != ''
+    permissions: { contents: write, actions: read }
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy: { fail-fast: false, matrix: '${{ fromJSON(needs.list.outputs.f) }}' }
@@ -83,3 +84,10 @@ jobs:
           python3 rec/rec.py analyze --mosque "$MOSQUE" --prayer "$PRAYER" 2>&1 | grep -vE "mmco|onnxruntime" | tail -40
       - name: its edges and its sound against its picture
         run: python3 rec/audit_full.py
+      - name: clips to judge by eye and ear (the old way and the new), kept on the branch audit-samples
+        if: contains(inputs.samples, matrix.key)
+        run: |
+          python3 rec/samples.py
+          mkdir -p /tmp/s && cd /tmp/s && git init -q && git config user.email rec@users.noreply.github.com && git config user.name haram-audit
+          R="https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+          for i in 1 2 3 4 5; do (git fetch -q "$R" audit-samples && git checkout -q -f -B audit-samples FETCH_HEAD) || git checkout -q --orphan audit-samples; mkdir -p "$KEY"; cp "$GITHUB_WORKSPACE/out/before.mp4" "$GITHUB_WORKSPACE/out/after.mp4" "$KEY/"; git add -A && git commit -qm "samples $KEY" && git push -q "$R" HEAD:audit-samples && break; sleep $((i * 3)); done
