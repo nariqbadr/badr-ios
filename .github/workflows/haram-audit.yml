@@ -1,0 +1,54 @@
+# 27 Dec: the kept prayers looked at again — nothing published, nothing changed. Each one's cut edges (inside a sound?) and
+# its sound against its picture, cut the old way (each rak'ah a file, glued) and cut2.py's way (fixed edges, one pass).
+name: haram-audit
+on:
+  workflow_dispatch:
+    inputs:
+      keys: { description: 'mk-2026-12-27-fajr,… (empty: every kept video)', required: false, default: '' }
+      samples: { description: 'keys whose old and new videos are kept as artifacts', required: false, default: '' }
+      ref: { description: 'the recorder branch to look with', required: false, default: 'haram-rec' }
+permissions: { contents: read, actions: read }
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs: { m: '${{ steps.l.outputs.m }}' }
+    steps:
+      - id: l
+        env: { GH_TOKEN: '${{ github.token }}', KEYS: '${{ inputs.keys }}' }
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" -q '.artifacts[]|select(.expired==false)|select(.name|startswith("video-"))|[.name[6:],(.workflow_run.id|tostring)]|@tsv' | sort -u > /tmp/a.tsv
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os
+          want = [k.strip() for k in os.environ.get('KEYS', '').split(',') if k.strip()]
+          seen = {}
+          for line in open('/tmp/a.tsv'):
+              k, r = line.split()
+              if (not want or k in want) and k not in seen: seen[k] = r
+          print('m=' + json.dumps({'include': [{'key': k, 'run': r} for k, r in sorted(seen.items())]}))
+          EOF
+  audit:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: { fail-fast: false, max-parallel: 20, matrix: '${{ fromJSON(needs.list.outputs.m) }}' }
+    env: { GH_TOKEN: '${{ github.token }}', KEY: '${{ matrix.key }}', OUT: out }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.ref }}', sparse-checkout: rec }
+      - name: tools
+        timeout-minutes: 8
+        run: |
+          (curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz | tar -xJ -C /tmp && sudo cp /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffmpeg /tmp/ffmpeg-master-latest-linux64-gpl/bin/ffprobe /usr/local/bin/) || sudo apt-get install -y -qq ffmpeg
+          pip install -q numpy
+      - name: the kept video and the report
+        run: |
+          mkdir -p out
+          gh run download "${{ matrix.run }}" -R "$GITHUB_REPOSITORY" -n "video-$KEY" -D out
+          git fetch -q --depth 1 origin rec-log && git show "FETCH_HEAD:$KEY/report.json" > out/report.json && (git show "FETCH_HEAD:$KEY/words.json" > out/words.json || rm -f out/words.json)
+      - name: look
+        run: python3 rec/audit.py
+      - uses: actions/upload-artifact@v4
+        with: { name: 'audit-${{ matrix.key }}', path: out/audit.json, retention-days: 7 }
+      - if: contains(inputs.samples, matrix.key)
+        uses: actions/upload-artifact@v4
+        with: { name: 'sample-${{ matrix.key }}', path: "out/old.mp4\nout/new.mp4\nout/audit.json", retention-days: 3 }
