@@ -123,7 +123,8 @@ if old:
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', f'{OUT}/oj.txt', '-c', 'copy', '-movflags', '+faststart', f'{OUT}/old.mp4'], check=True)
     v, a, s0 = cut2.probe_av(f'{OUT}/old.mp4')
     res['old_join'] = {'per_rakah': per, 'video_s': round(v, 2), 'audio_s': round(a, 2), 'audio_minus_video_ms': round((a - v) * 1000)}
-    cut2.render(src, new, f'{OUT}/new.mp4', crf='30')
+    used = cut2.render(src, new, f'{OUT}/new.mp4', crf='30')
+    for r, (a_, b_) in zip(new, used): r['start'], r['end'] = a_, b_
     v, a, s0 = cut2.probe_av(f'{OUT}/new.mp4')
     res['new_join'] = {'video_s': round(v, 2), 'audio_s': round(a, 2), 'audio_minus_video_ms': round((a - v) * 1000), 'start_offset_ms': round(s0 * 1000)}
     res['old_join']['at_each_rakah'] = measure(f'{OUT}/old.mp4', old)

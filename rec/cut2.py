@@ -51,19 +51,22 @@ def settle_end(env, voiced, e, cap, floor):
 
 
 def settle_start(env, voiced, s, lo, floor):
-    """before the takbir from a rough start s: the quietest 50 ms in the 0.8 s before s (the breath before «الله أكبر»),
-    and when that is a silence, 0.3 s further back into it — never past a sound, never before lo (the end before) + 0.1 s"""
+    """before the takbir from a rough start s: back from s to the nearest silence (the smoothed sound under the tail level,
+    up to 2 s back: the pause between «استووا» and «الله أكبر», the sujud before a rising), 0.3 s into it; with no silence
+    there, the quietest 50 ms in the 0.8 s before s — never before lo (the end before) + 0.1 s"""
     n = len(env); i = min(n - 1, int(s * 100))
-    a = max(0, i - 80, int((lo + 0.1) * 100))
+    a = max(0, i - 200, int((lo + 0.1) * 100))
     if a >= i: return round(max(lo + 0.1, s, 0.0), 2)
     sm = np.convolve(env[a:i + 1], np.ones(5) / 5, mode='same')
-    k = a + int(np.argmin(sm))
-    lv = tail_level(env, k / 100, floor)
-    if env[k] <= lv:
-        j = k
-        while j > max(a, k - 30) and env[j - 1] <= lv: j -= 1
-        k = j
-    return round(max(lo + 0.1, k / 100, 0.0), 2)
+    lv = tail_level(env, s, floor)
+    q = [k for k in range(len(sm) - 1, -1, -1) if sm[k] <= lv]
+    if q:
+        k = q[0]; j = k
+        while j > 0 and j > k - 30 and sm[j - 1] <= lv: j -= 1
+        return round(max(lo + 0.1, (a + j) / 100, 0.0), 2)
+    b0 = max(0, len(sm) - 81)
+    k = b0 + int(np.argmin(sm[b0:]))
+    return round(max(lo + 0.1, (a + k) / 100, 0.0), 2)
 
 
 def edges_at(env, voiced, t):
@@ -98,25 +101,42 @@ def settle_all(env, voiced, rakahs, words_after=None):
     return rakahs
 
 
+def grid(src):
+    """the picture's frames in src: (first frame's time from the file's start, frames per second)"""
+    o = json.loads(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=start_time:stream=codec_type,start_time,avg_frame_rate', '-of', 'json', src], capture_output=True, text=True).stdout)
+    v = next(x for x in o['streams'] if x['codec_type'] == 'video')
+    nu, de = (v.get('avg_frame_rate') or '25/1').split('/'); fps = float(nu) / float(de or 1)
+    return float(v.get('start_time') or 0) - float(o.get('format', {}).get('start_time') or 0), fps
+
+
 def render(src, rakahs, out, chapters=None, vf=None, crf='23', abr='160k', off=0.0):
-    """the rak'ahs [start, end] (src's clock + off) read with their sound and picture together and joined in one encode"""
-    args = ['ffmpeg', '-loglevel', 'error', '-y']
+    """the rak'ahs [start, end] (src's clock + off) read with their sound and picture together and joined in one encode.
+    Each rak'ah on whole frames — from a frame, so many frames, and its sound made exactly that long — so the concat filter
+    starts every rak'ah's picture and sound at the same instant (27 Dec: without it the picture ran up to a frame ahead by
+    the 2nd rak'ah)"""
+    v0, fps = grid(src)
+    segs = []
     for r in rakahs:
-        a = max(0.0, r['start'] - off); ln = r['end'] - off - a
-        args += ['-ss', f'{a:.3f}', '-t', f'{ln:.3f}', '-i', src]
+        a = max(0.0, r['start'] - off); b = r['end'] - off
+        n0 = int(np.ceil((a - v0) * fps - 1e-6)); n1 = int(np.floor((b - v0) * fps + 1e-6))
+        segs.append((v0 + n0 / fps, n1 - n0))
+    args = ['ffmpeg', '-loglevel', 'error', '-y']
+    for a, nf in segs: args += ['-ss', f'{max(0.0, a - 0.002):.4f}', '-t', f'{nf / fps + 0.5:.4f}', '-i', src]
     if chapters: args += ['-i', chapters]
     fc = []
-    for k, r in enumerate(rakahs):
-        ln = r['end'] - off - max(0.0, r['start'] - off)
-        v = f'[{k}:v]' + (f'{vf},' if vf else '') + 'setpts=PTS'   # not PTS-STARTPTS: the first frame after the cut keeps its own time (27 Dec: up to a frame early)
+    for k, (a, nf) in enumerate(segs):
+        ln = nf / fps
+        v = f'[{k}:v]trim=end_frame={nf},setpts=PTS-STARTPTS' + (f',{vf}' if vf else '')
         # aresample: a gap in the broadcast's sound (a lost TS packet) filled with silence, so the sound keeps the picture's clock
-        a = f'[{k}:a]aresample=async=1000:first_pts=0,asetpts=PTS,afade=t=in:d={FADE_IN},afade=t=out:st={max(0.0, ln - FADE_OUT):.3f}:d={FADE_OUT}'
-        fc += [f'{v}[v{k}]', f'{a}[a{k}]']
-    fc.append(''.join(f'[v{k}][a{k}]' for k in range(len(rakahs))) + f'concat=n={len(rakahs)}:v=1:a=1[v][a]')
+        au = (f'[{k}:a]aresample=async=1000:first_pts=0,asetpts=PTS-STARTPTS,apad,atrim=end={ln:.6f},'
+              f'afade=t=in:d={FADE_IN},afade=t=out:st={max(0.0, ln - FADE_OUT):.4f}:d={FADE_OUT}')
+        fc += [f'{v}[v{k}]', f'{au}[a{k}]']
+    fc.append(''.join(f'[v{k}][a{k}]' for k in range(len(segs))) + f'concat=n={len(segs)}:v=1:a=1[v][a]')
     args += ['-filter_complex', ';'.join(fc), '-map', '[v]', '-map', '[a]']
-    if chapters: args += ['-map_metadata', str(len(rakahs)), '-map_chapters', str(len(rakahs))]
+    if chapters: args += ['-map_metadata', str(len(segs)), '-map_chapters', str(len(segs))]
     args += ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', crf, '-maxrate', '6M', '-bufsize', '12M', '-c:a', 'aac', '-b:a', abr, '-movflags', '+faststart', out]
     subprocess.run(args, check=True)
+    return [(a + off, a + off + nf / fps) for a, nf in segs]
 
 
 def probe_av(path):
