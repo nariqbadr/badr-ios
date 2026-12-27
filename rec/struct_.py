@@ -118,6 +118,13 @@ def fatihas(words, segl, iq, sal, loud, dur):
     # follow (الرحمن الرحيم، مالك يوم الدين، إياك نعبد…) — an ayah that only ends with those words is followed by something else
     if len(out) > loud:
         good = [o for o in out if fatiha_words_in(words, o[0], o[0] + 45) >= 3]
+        # 27 Dec Fajr, both mosques: «قال أسلمت لرب العالمين» (al-Baqarah 131, Makkah: 3 of the 7 ayat's words in the 45 s
+        # after it) and «الحمد لله رب العالمين» (Ghafir 65, Madinah: 4) passed the 3 — the real 2nd Fatiha (all 7) fell out and
+        # neither Fajr was published. Still more than the loud rak'ahs: the ones that hold most of the Fatiha (the earlier on a tie)
+        if len(good) > loud:
+            sc = {o: fatiha_words_in(words, o[0], o[0] + 45) for o in good}
+            keep = sorted(good, key=lambda o: (-sc[o], o[0]))[:loud]
+            good = [o for o in good if o in keep]
         if len(good) >= loud:
             # an estimated start (from «مالك يوم الدين»): at the Fatiha's first words heard, when they are just after it
             def snap(t, how):
