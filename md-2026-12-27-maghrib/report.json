@@ -1,0 +1,57 @@
+{
+ "mosque": "md",
+ "prayer": "maghrib",
+ "adhan": "2026-12-27T17:42:00+03:00",
+ "record_start": "2026-12-27T17:49:32.340213+03:00",
+ "iqama_at_s": 90.0,
+ "rakahs": [
+  {
+   "rakah": 1,
+   "start": 126.389,
+   "end": 244.195,
+   "start_by": "whisper",
+   "end_by": "words",
+   "len": 117.8,
+   "surah": 105,
+   "from": 1,
+   "to": 5,
+   "matched": 5,
+   "start0": 128.38,
+   "end0": 236.97,
+   "head": "الله أكبر",
+   "tail": "شكراً",
+   "at_in_video": 0.0
+  },
+  {
+   "rakah": 2,
+   "start": 302.719,
+   "end": 402.364,
+   "start_by": "energy",
+   "end_by": "words",
+   "len": 99.6,
+   "surah": 106,
+   "from": 1,
+   "to": 4,
+   "matched": 3,
+   "start0": 303.0,
+   "end0": 397.69,
+   "head": "",
+   "tail": "",
+   "at_in_video": 117.81
+  }
+ ],
+ "fatiha_at": [
+  145.26,
+  309.0
+ ],
+ "audio_min": 17.9,
+ "expected": 2,
+ "iqama_clock": "17:51:02",
+ "iqama_after_adhan_min": 9.0,
+ "video": {
+  "file": "prayer.mp4",
+  "len": 217.5,
+  "one_pass": true
+ },
+ "guard": "ok"
+}
