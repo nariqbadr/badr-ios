@@ -24,7 +24,7 @@ def norm(x):
     for p_, q_ in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ٱ', 'ا'), ('ى', 'ي'), ('ة', 'ه'), ('ؤ', 'و'), ('ئ', 'ي'), ('ء', '')): x = x.replace(p_, q_)
     return re.sub(r'[^ء-ي ]', ' ', x).split()
 words = json.load(open(f'{OUT}/words.json')) if os.path.exists(f'{OUT}/words.json') else []
-vw = sorted(({'s': w['s'] - off, 'w': w['w']} for w in words), key=lambda w: w['s'])
+vw = sorted(({'s': w['s'] - off, 'e': w.get('e', w['s']) - off, 'w': w['w']} for w in words), key=lambda w: w['s'])
 def sami_after(t):
     for w in vw:
         if w['s'] <= t: continue
@@ -34,6 +34,10 @@ def sami_after(t):
 # the kept video's clock: the report's times less off
 cl = [{'rakah': r['rakah'], 'start': max(0.0, r['start'] - off), 'end': r['end'] - off} for r in rk]
 if not all(r.get('settled') or 'start0' in r for r in rk):   # (a report from rec.py since 27 Dec is settled already)
+    fat0 = (rep.get('fatiha_at') or [None])[0]
+    g = cut2.start_at_ihram(cl, [(w['s'], w['e'], (norm(w['w']) or [''])[0]) for w in vw], None if fat0 is None else fat0 - off,
+                            max(0.0, (rep.get('iqama_at_s') or 0) - off), env, voiced)
+    print('the takbirat al-ihram at', None if g is None else round(g + off, 2))
     cut2.settle_all(env, voiced, cl, sami_after)
 segs = cut2.frame_segments(src, cl)
 for r, c, (a_, nf, ln) in zip(rk, cl, segs):

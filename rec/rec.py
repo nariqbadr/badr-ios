@@ -509,7 +509,49 @@ def analyze(a):
     except Exception: aoff = 0.0
     segs = None
     if rakahs:
+        # rak'ah 1 from the imam's takbirat al-ihram (27 Dec: «كل صلاة تبدأ بتكبيرة الشيخ»)
+        g = None
+        try:
+            W = [(w['s'], w['e'], (norm(w['w']) or [''])[0]) for w in words]
+            g = cut2.ihram(W, fat[0] if fat else None, iq or 0, env, voiced) if rakahs[0].get('rakah') == 1 else None
+            log('the takbirat al-ihram heard at', g)
+        except Exception as e: log('the takbirat al-ihram not looked for:', str(e)[:120])
         cut2.settle_all(env, voiced, rakahs, sami_rec)
+        # rak'ah 1's start: of the start found and the takbir heard (each in the silence before it), the earliest whose
+        # first 4 s are heard as «الله أكبر» — the imam's takbir first; not «استووا», not the muballigh's alone. The words'
+        # times are off by up to a second or two, so the sound itself is asked. None «الله أكبر»: the start found stays.
+        if rakahs[0].get('rakah') == 1:
+            try:
+                def head_takbir(t):
+                    seg = pcm[int(max(0, t) * 16000):int((max(0, t) + 4) * 16000)]
+                    t2, _ = model.transcribe(seg, language='ar', beam_size=2)
+                    ws = norm(' '.join(x.text for x in t2))
+                    return len(ws) >= 2 and ws[0] in ('الله', 'لله', 'اللهم', 'اللاه') and ws[1].startswith('اكبر'), ' '.join(ws[:4])
+                r0 = rakahs[0]; lo0 = 0.0
+                cands = sorted({round(r0['start'], 2)} | ({cut2.settle_start(env, voiced, g, lo0, cut2.floor_of(env))} if g is not None else set()))
+                pick = None
+                for c in cands:
+                    ok_, heard = head_takbir(c); log(f"rak'ah 1 from {c:.2f}: «{heard}»", '— the takbir' if ok_ else '')
+                    if ok_: pick = c; break
+                if True:
+                    # the muballigh's heard first, or the start inside the imam's takbir (heard «أكبر …»)? a sound of 0.5–3 s in the 4.5 s before, heard as «الله أكبر» too: the imam's
+                    base = pick if pick is not None else r0['start']
+                    i0, i1 = int(max(0, base - 4.5) * 100), int((base + 0.2) * 100); runs = []; k = i0
+                    while k < i1:
+                        if voiced[k]:
+                            j = k
+                            while j < len(voiced) and voiced[j]: j += 1
+                            runs.append((k, j)); k = j
+                        else: k += 1
+                    for a_, b_ in reversed(runs):
+                        if 50 <= b_ - a_ <= 300 and a_ / 100 < base - 0.6:
+                            c = cut2.settle_start(env, voiced, a_ / 100, lo0, cut2.floor_of(env))
+                            ok_, heard = head_takbir(c); log(f"rak'ah 1 from {c:.2f}: «{heard}»", '— the takbir before' if ok_ else '')
+                            if ok_: pick = c
+                            break
+                if pick is not None and abs(pick - r0['start']) > 0.05:
+                    r0['start_found'] = r0['start']; r0['start'] = pick; r0['start_by'] = 'the takbirat al-ihram (heard)'
+            except Exception as e: log('rak\'ah 1 not checked for the takbir:', str(e)[:120])
         try:
             segs = cut2.frame_segments(src_ts, rakahs, off=-aoff)
             for r, (a_, nf, ln) in zip(rakahs, segs): r['start'], r['end'] = round(a_ - aoff, 3), round(a_ - aoff + ln, 3)

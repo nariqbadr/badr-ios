@@ -176,3 +176,55 @@ def probe_av(path):
     v = next((s for s in o['streams'] if s['codec_type'] == 'video'), {}); a = next((s for s in o['streams'] if s['codec_type'] == 'audio'), {})
     f = lambda d, k: float(d.get(k) or 0)
     return f(v, 'duration'), f(a, 'duration'), round(f(a, 'start_time') - f(v, 'start_time'), 3)
+
+
+def ihram(words, fat, lo, env=None, voiced=None):
+    """the takbirat al-ihram before the first Fatiha (fat), on env's clock: the last «الله أكبر» group before it (each
+    within 4.5 s of the next: the imam's, then the muballigh's) — its first one, the imam's. The iqama's own takbirs are
+    20 s and more before it, «استووا» comes before it. When the words have only the muballigh's (the imam's not heard as
+    words), a sound of 0.5–3 s just before it, after the last other word and a pause, is the imam's. words: [(start, end,
+    the word plain)]. None when no takbir is heard. (27 Dec, the user: «كل صلاة تبدأ بتكبيرة الشيخ لان اوقات مش بتظهر» —
+    on 146 prayers, 95 rak'ah-1 cuts began after the first takbir heard before the Fatiha, many at the muballigh's.)"""
+    if fat is None: return None
+    tk = [words[i][0] for i in range(len(words) - 1) if words[i][2] in ('الله', 'لله') and words[i + 1][2].startswith('اكبر') and max(lo, fat - 60) <= words[i][0] <= fat - 1]
+    if not tk: return None
+    g = tk[-1]
+    for t in reversed(tk[:-1]):
+        if g - t <= 4.5: g = t
+        else: break
+    if env is not None and voiced is not None:
+        others = [w[1] for w in words if w[1] <= g - 0.2 and not (w[2] in ('الله', 'لله') or w[2].startswith('اكبر'))]
+        lb = max(lo, others[-1] + 0.3 if others else g - 4.5, g - 4.5)
+        i0, i1 = int(lb * 100), int((g - 0.4) * 100)
+        # the sound runs in [lb, g − 0.4]: the last one of 0.5–3 s with a pause of 0.3 s after it
+        runs = []; k = i0
+        while k < i1:
+            if voiced[k]:
+                j = k
+                while j < i1 + 40 and voiced[j]: j += 1
+                runs.append((k, j)); k = j
+            else: k += 1
+        for a, b in reversed(runs):
+            if 50 <= b - a <= 300 and not voiced[b:b + 30].any(): g = a / 100; break
+    # the takbir is 5–30 s before the Fatiha (the opening du'a said silently between): on 146 prayers 11–25 s; further off,
+    # the takbir heard is another one (the iqama's) — none
+    return round(g, 2) if 5 <= fat - g <= 30 else None
+
+
+def start_at_ihram(rakahs, words, fat, lo, env=None, voiced=None):
+    """rak'ah 1 begins at the imam's takbirat al-ihram when it is found (before it: «استووا», the people; then settle_start
+    puts the cut in the silence just before it)"""
+    if not rakahs or rakahs[0].get('rakah') != 1: return None
+    g = ihram(words, fat, lo, env, voiced)
+    s0 = rakahs[0]['start']
+    if g is not None and g > s0 + 0.3 and voiced is not None:
+        # forward only over no sound that could be the imam's takbir itself (a sound of 0.5 s or more in the 4.5 s before
+        # it): the start stays (27 Dec, the trial: Madinah Maghrib 25 Dec — the takbir heard 1.7 s after the start, and
+        # a sound between)
+        i0, i1 = int(max(s0, g - 4.5) * 100), int((g - 0.2) * 100); run = best = 0
+        for k in range(i0, max(i0, i1)):
+            run = run + 1 if voiced[k] else 0; best = max(best, run)
+        if best >= 50: return g
+    if g is not None and abs(s0 - g) > 0.3:
+        rakahs[0]['start_by_words'] = rakahs[0]['start']; rakahs[0]['start'] = g; rakahs[0]['start_by'] = 'the takbirat al-ihram'
+    return g
