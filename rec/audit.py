@@ -50,11 +50,14 @@ def sami_after(t):
 
 FPS = None
 def frames(path, t, dur, w=64, h=36):
-    """grey 64×36 frames of path from t for dur s, with their times"""
-    o = subprocess.run(['ffmpeg', '-loglevel', 'error', '-ss', f'{max(0, t):.3f}', '-t', f'{dur:.3f}', '-i', path, '-an', '-vf', f'scale={w}:{h},format=gray',
-                        '-f', 'rawvideo', '-'], capture_output=True).stdout
-    fr = np.frombuffer(o, np.uint8).reshape(-1, h, w).astype(np.float32)
-    return fr
+    """grey 64×36 frames of path from t for dur s, with each frame's own time from the file's start (not the seek's: the
+    first frame after a seek is up to a frame later — 27 Dec, the picture read 40 ms early everywhere)"""
+    fs = float(json.loads(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=start_time', '-of', 'json', path], capture_output=True, text=True).stdout).get('format', {}).get('start_time') or 0)
+    p_ = subprocess.run(['ffmpeg', '-loglevel', 'info', '-copyts', '-ss', f'{max(0, t):.3f}', '-t', f'{dur:.3f}', '-i', path, '-an', '-vf', f'scale={w}:{h},format=gray,showinfo',
+                         '-f', 'rawvideo', '-'], capture_output=True)
+    fr = np.frombuffer(p_.stdout, np.uint8).reshape(-1, h, w).astype(np.float32)
+    ts = [float(m) - fs for m in re.findall(rb'pts_time:([0-9.]+)', p_.stderr)]
+    return fr[:len(ts)], np.array(ts[:len(fr)])
 def measure(path, rs):
     """at each rak'ah of a cut video: how late its sound is against the recording's, and its picture (ms; + = later than the
     recording) — and the sound against the picture (+ = the sound after the picture, − = the sound ahead of it)"""
@@ -84,14 +87,15 @@ def measure(path, rs):
                 # a sure match only: its peak well above the rest (a held vowel or the murmur match anywhere)
                 rest = np.abs(np.delete(c, range(max(0, pk_ - 80), min(len(c), pk_ + 80))))
                 if len(rest) and c[pk_] > 3 * float(np.percentile(rest, 99)): al = round((pk_ - int(0.4 * 16000)) / 16, 1)
-            one = frames(path, t0 + at, 1.5 / FPS)[:1]
-            many = frames(src, r['start'] + at - 0.4, 0.8)
+            one, ot = frames(path, t0 + at, 1.5 / FPS)
+            many, mt = frames(src, r['start'] + at - 0.4, 0.8)
             vl = None
             if len(one) and len(many):
                 d = ((many - one[0]) ** 2).mean(axis=(1, 2)); i = int(np.argmin(d))
                 # a sure match only: the picture moves (a still shot matches every frame)
                 far = np.delete(d, range(max(0, i - 1), min(len(d), i + 2)))
-                if len(far) and float(d[i]) < 0.5 * float(np.median(far)): vl = round((i / FPS - 0.4) * 1000)
+                # vl: how much later in the recording the shown frame is than it should be (+ = the picture ahead)
+                if len(far) and float(d[i]) < 0.5 * float(np.median(far)): vl = round((float(mt[i]) - (r['start'] + float(ot[0]) - t0)) * 1000)
             # a lag the other way: a part LATER in the recording = the cut's sound/picture is AHEAD; flip the sign so + = late
             m['start' if at == ats[0] else 'end'] = {'sound_ms': None if al is None else -al, 'picture_ms': None if vl is None else -vl,
                                                    'sound_minus_picture_ms': None if al is None or vl is None else round(-al + vl)}
