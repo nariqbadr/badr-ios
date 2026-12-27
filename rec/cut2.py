@@ -33,37 +33,37 @@ def tail_level(env, t, floor):
 
 
 def settle_end(env, voiced, e, cap, floor):
-    """the ruku' takbir in full from a rough end e: the sound on (its pauses under 1.5 s: the imam's takbir, then the
-    muballigh's), up to 8 s past e; then its echo (above the tail level) up to 2.5 s; then 0.3 s. Not past cap (the next
-    sound that is not the takbir: «سمع الله لمن حمده», the next rak'ah) less 0.3 s."""
-    n = len(voiced); cap = min(cap, n / 100 - 0.05)
-    i = max(0, int((e - 1.0) * 100)); stop = min(n - 1, int(min(cap, e + 8.0) * 100)); last = None
-    while i < stop:
-        if voiced[i]: last = i
-        elif last is not None and i - last > 150: break
-        i += 1
-    if last is None: last = int(e * 100)
-    lv = tail_level(env, last / 100, floor)
-    j = last; jmax = min(n - 1, last + 250, int(cap * 100))
-    while j < jmax and (env[j] > lv or env[min(n - 1, j + 1):min(n, j + 15)].max(initial=0) > lv): j += 1
-    return round(max(e, min(cap - 0.3, j / 100 + 0.3)), 2)
+    """the ruku' takbir in full from a rough end e: from e on, the sound (above the tail level: the takbir, the muballigh's
+    after it, their echo dying away) while its pauses are under 1.2 s; the end 0.3 s after its last. e already in a
+    silence (nothing within 1.2 s) stays; a sound that does not stop within 6 s is not the takbir (the people's murmur,
+    «سمع الله لمن حمده») — e stays. Never past cap (the next sound that is not the takbir) less 0.3 s.
+    (27 Dec, the first try: following «voiced» with 1.5-s pauses from 1 s before e went on 8 s into the Madinah murmur)"""
+    n = len(env); cap = min(cap, n / 100 - 0.05)
+    lv = tail_level(env, e, floor)
+    i = int(e * 100); stop = min(n - 1, int(min(cap, e + 6.0) * 100)); last = None; j = i
+    while j < stop:
+        if env[j] > lv: last = j
+        elif j - (last if last is not None else i) > 120: break
+        j += 1
+    if last is None: return round(e, 2)
+    if j >= stop and stop - last <= 120 and stop < int(cap * 100) - 1: return round(e, 2)
+    return round(max(e, min(cap - 0.3, last / 100 + 0.3)), 2)
 
 
 def settle_start(env, voiced, s, lo, floor):
-    """before the takbir from a rough start s: back over its sound (up to 3 s) to its first sound, then over its rise
-    (above the tail level, up to 0.6 s), then 0.4 s — never before lo (the end of the sound before it) + 0.1 s"""
-    n = len(voiced)
-    i = min(n - 1, int(s * 100))
-    if not voiced[i]:
-        k = i
-        while k < min(n - 1, i + 150) and not voiced[k]: k += 1       # the takbir just after a start put in the silence
-        if voiced[k]: i = k
-    k = i; kmin = max(0, i - 300)
-    while k > kmin and voiced[k - 1]: k -= 1
+    """before the takbir from a rough start s: the quietest 50 ms in the 0.8 s before s (the breath before «الله أكبر»),
+    and when that is a silence, 0.3 s further back into it — never past a sound, never before lo (the end before) + 0.1 s"""
+    n = len(env); i = min(n - 1, int(s * 100))
+    a = max(0, i - 80, int((lo + 0.1) * 100))
+    if a >= i: return round(max(lo + 0.1, s, 0.0), 2)
+    sm = np.convolve(env[a:i + 1], np.ones(5) / 5, mode='same')
+    k = a + int(np.argmin(sm))
     lv = tail_level(env, k / 100, floor)
-    j = k; jmin = max(0, k - 60)
-    while j > jmin and env[j - 1] > lv: j -= 1
-    return round(max(lo + 0.1, j / 100 - 0.4, 0.0), 2)
+    if env[k] <= lv:
+        j = k
+        while j > max(a, k - 30) and env[j - 1] <= lv: j -= 1
+        k = j
+    return round(max(lo + 0.1, k / 100, 0.0), 2)
 
 
 def edges_at(env, voiced, t):
@@ -104,9 +104,9 @@ def render(src, rakahs, out, chapters=None, vf=None, crf='23', abr='160k', off=0
     fc = []
     for k, r in enumerate(rakahs):
         ln = r['end'] - off - max(0.0, r['start'] - off)
-        v = f'[{k}:v]' + (f'{vf},' if vf else '') + 'setpts=PTS-STARTPTS'
+        v = f'[{k}:v]' + (f'{vf},' if vf else '') + 'setpts=PTS'   # not PTS-STARTPTS: the first frame after the cut keeps its own time (27 Dec: up to a frame early)
         # aresample: a gap in the broadcast's sound (a lost TS packet) filled with silence, so the sound keeps the picture's clock
-        a = f'[{k}:a]aresample=async=1000:first_pts=0,asetpts=PTS-STARTPTS,afade=t=in:d={FADE_IN},afade=t=out:st={max(0.0, ln - FADE_OUT):.3f}:d={FADE_OUT}'
+        a = f'[{k}:a]aresample=async=1000:first_pts=0,asetpts=PTS,afade=t=in:d={FADE_IN},afade=t=out:st={max(0.0, ln - FADE_OUT):.3f}:d={FADE_OUT}'
         fc += [f'{v}[v{k}]', f'{a}[a{k}]']
     fc.append(''.join(f'[v{k}][a{k}]' for k in range(len(rakahs))) + f'concat=n={len(rakahs)}:v=1:a=1[v][a]')
     args += ['-filter_complex', ';'.join(fc), '-map', '[v]', '-map', '[a]']
