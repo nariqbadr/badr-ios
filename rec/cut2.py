@@ -127,8 +127,9 @@ def render(src, rakahs, out, chapters=None, vf=None, crf='23', abr='160k', off=0
     for k, (a, nf) in enumerate(segs):
         ln = nf / fps
         v = f'[{k}:v]trim=end_frame={nf},setpts=PTS-STARTPTS' + (f',{vf}' if vf else '')
-        # aresample: a gap in the broadcast's sound (a lost TS packet) filled with silence, so the sound keeps the picture's clock
-        au = (f'[{k}:a]aresample=async=1000:first_pts=0,asetpts=PTS-STARTPTS,apad,atrim=end={ln:.6f},'
+        # (no aresample=async: on the broadcast's own sound clock it stretched the sound — 27 Dec, 50–70 ms late on the 44
+        # kept prayers; none of them has a gap in its sound)
+        au = (f'[{k}:a]asetpts=PTS-STARTPTS,apad,atrim=end={ln:.6f},'
               f'afade=t=in:d={FADE_IN},afade=t=out:st={max(0.0, ln - FADE_OUT):.4f}:d={FADE_OUT}')
         fc += [f'{v}[v{k}]', f'{au}[a{k}]']
     fc.append(''.join(f'[v{k}][a{k}]' for k in range(len(segs))) + f'concat=n={len(segs)}:v=1:a=1[v][a]')
