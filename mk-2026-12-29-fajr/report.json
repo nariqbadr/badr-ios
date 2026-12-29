@@ -1,0 +1,56 @@
+{
+ "mosque": "mk",
+ "prayer": "fajr",
+ "adhan": "2026-12-29T05:36:00+03:00",
+ "record_start": "2026-12-29T05:33:00.000166+03:00",
+ "iqama_at_s": null,
+ "rakahs": [
+  {
+   "rakah": 1,
+   "start": 1165.414,
+   "end": 1495.753,
+   "start_by": "the takbirat al-ihram (heard)",
+   "end_by": "silence",
+   "len": 330.3,
+   "surah": 4,
+   "from": 44,
+   "to": 55,
+   "matched": 17,
+   "start0": 1166.5,
+   "end0": 1495.13,
+   "start_found": 1165.58,
+   "head": "الله أكبر الله",
+   "tail": "الله أكبر",
+   "at_in_video": 0.0
+  },
+  {
+   "rakah": 2,
+   "start": 1576.398,
+   "end": 1754.088,
+   "start_by": "energy",
+   "end_by": "words",
+   "len": 177.7,
+   "surah": 4,
+   "from": 56,
+   "to": 59,
+   "matched": 8,
+   "start0": 1577.25,
+   "end0": 1752.52,
+   "head": "الله أكبر الله",
+   "tail": "الله كبار",
+   "at_in_video": 330.34
+  }
+ ],
+ "fatiha_at": [
+  1188.7,
+  1585.08
+ ],
+ "audio_min": 40.0,
+ "expected": 2,
+ "video": {
+  "file": "prayer.mp4",
+  "len": 508.0,
+  "one_pass": true
+ },
+ "guard": "ok"
+}
