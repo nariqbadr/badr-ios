@@ -1,0 +1,29 @@
+14:31:44 [live] adhan 17:48 · listening from 17:53 · the timetable says — · backup —
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+14:32:15 [live] voice tools ready — 21 imams
+14:52:59 [live] the days before: the takbir 7.9 min after the adhan at the earliest (21 prayers) — told from 17:54:26
+14:53:01 [live] listening ( aloula )
+14:53:04 [live]  s00001.wav →  schedule [('buayjan', 0.3), ('budair', 0.204)]
+14:53:04 [live]  s00002.wav →  schedule [('buayjan', 0.304), ('sudais', 0.192)]
+14:53:10 [live]  s00003.wav →  schedule [('buayjan', 0.257), ('budair', 0.205)]
+14:53:13 [live]  s00004.wav →  schedule [('buayjan', 0.277), ('budair', 0.196)]
+14:53:20 [live]  s00005.wav →  schedule [('buayjan', 0.322), ('maher', 0.257)]
+14:53:20 [live]  s00006.wav →  schedule [('buayjan', 0.21), ('budair', 0.194)]
+14:53:29 [live]  s00007.wav →  schedule [('buayjan', 0.199), ('baleela', 0.175)]
+14:53:35 [live]  s00008.wav →  schedule [('buayjan', 0.276), ('khayyat', 0.164)]
+14:53:38 [live]  s00009.wav →  schedule [('buayjan', 0.282), ('budair', 0.209)]
+14:53:44 [live]  s00010.wav →  schedule [('buayjan', 0.287), ('khayyat', 0.253)]
+14:53:51 [live]  s00011.wav →  schedule [('buayjan', 0.293), ('maher', 0.201)]
+14:53:51 [live]  s00012.wav →  schedule [('hudhaifi', 0.248), ('alihudhaifi', 0.223)]
+14:53:57 [live]  s00013.wav →  schedule [('alihudhaifi', 0.286), ('hudhaifi', 0.243)]
+14:54:03 [live]  s00014.wav →  schedule [('alihudhaifi', 0.261), ('hudhaifi', 0.209)]
+14:54:09 [live]  s00015.wav →  schedule [('thubaiti', 0.229), ('budair', 0.199)]
+14:54:15 [live]  s00016.wav →  schedule [('alihudhaifi', 0.211), ('hudhaifi', 0.187)]
+14:54:21 [live]  s00017.wav →  schedule [('turki', 0.22), ('buayjan', 0.196)]
+14:54:22 [live]  s00018.wav →  schedule [('hudhaifi', 0.277), ('buayjan', 0.241)]
+14:54:28 [live]  s00019.wav → hudhaifi voice [('hudhaifi', 0.397), ('alihudhaifi', 0.213)]
+14:54:34 [live]  s00020.wav →  schedule [('sudais', 0.278), ('qarafi', 0.199)]
+14:54:40 [live]  s00021.wav → sudais voice [('sudais', 0.495), ('maghamsi', 0.346)]
+14:54:46 [live]  s00022.wav → sudais voice [('sudais', 0.487), ('khayyat', 0.234)]
+14:54:50 [live] told: sudais voice → {"ok": true, "sent": 271}
+14:54:53 [live] done
