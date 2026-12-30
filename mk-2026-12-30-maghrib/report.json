@@ -1,0 +1,58 @@
+{
+ "mosque": "mk",
+ "prayer": "maghrib",
+ "adhan": "2026-12-30T17:49:00+03:00",
+ "record_start": "2026-12-30T17:46:00.000174+03:00",
+ "iqama_at_s": 695.47,
+ "rakahs": [
+  {
+   "rakah": 1,
+   "start": 721.834,
+   "end": 895.684,
+   "start_by": "the takbirat al-ihram (heard)",
+   "end_by": "words",
+   "len": 173.9,
+   "surah": 92,
+   "from": 1,
+   "to": 20,
+   "matched": 20,
+   "start0": 724.88,
+   "end0": 895.68,
+   "start_found": 722.88,
+   "head": "الله أكبر",
+   "tail": "الله كبار",
+   "at_in_video": 0.0
+  },
+  {
+   "rakah": 2,
+   "start": 942.687,
+   "end": 1057.613,
+   "start_by": "energy",
+   "end_by": "words",
+   "len": 114.9,
+   "surah": 99,
+   "from": 1,
+   "to": 8,
+   "matched": 9,
+   "start0": 943.14,
+   "end0": 1057.61,
+   "head": "الله أكبر الله",
+   "tail": "ولك الحمد",
+   "at_in_video": 173.85
+  }
+ ],
+ "fatiha_at": [
+  732.3,
+  947.65
+ ],
+ "audio_min": 40.4,
+ "expected": 2,
+ "iqama_clock": "17:57:35",
+ "iqama_after_adhan_min": 8.6,
+ "video": {
+  "file": "prayer.mp4",
+  "len": 288.8,
+  "one_pass": true
+ },
+ "guard": "ok"
+}
