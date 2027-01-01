@@ -1169,7 +1169,7 @@
   "2026-12-29": 6,
   "2026-12-30": 6,
   "2026-12-31": 6,
-  "2027-01-01": 4
+  "2027-01-01": 5
  },
  "playlists": {
   "mk": "PLdOWBThCDsIo",
@@ -1344,7 +1344,8 @@
   "md-2027-01-01-fajr": "C0L-OuUxTsg",
   "mk-2027-01-01-fajr": "r_0wxrqt6qE",
   "mk-2027-01-01-jumuah": "df8316IExUg",
-  "md-2027-01-01-jumuah": "XoK-GFVXAEs"
+  "md-2027-01-01-jumuah": "XoK-GFVXAEs",
+  "md-2027-01-01-maghrib": "pW5bLpquhVQ"
  },
  "imams": [
   {
