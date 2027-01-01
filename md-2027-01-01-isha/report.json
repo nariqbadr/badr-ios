@@ -1,0 +1,58 @@
+{
+ "mosque": "md",
+ "prayer": "isha",
+ "adhan": "2027-01-01T19:15:00+03:00",
+ "record_start": "2027-01-01T19:12:00.000161+03:00",
+ "iqama_at_s": 857.38,
+ "rakahs": [
+  {
+   "rakah": 1,
+   "start": 890.916,
+   "end": 1198.293,
+   "start_by": "the takbirat al-ihram (heard)",
+   "end_by": "silence",
+   "len": 307.4,
+   "surah": 35,
+   "from": 27,
+   "to": 35,
+   "matched": 20,
+   "start0": 891.71,
+   "end0": 1196.38,
+   "start_found": 891.0,
+   "head": "الله أكبر الله",
+   "tail": "ما هو أكبر",
+   "at_in_video": 0.0
+  },
+  {
+   "rakah": 2,
+   "start": 1256.776,
+   "end": 1418.185,
+   "start_by": "energy",
+   "end_by": "words",
+   "len": 161.4,
+   "surah": 35,
+   "from": 36,
+   "to": 38,
+   "matched": 5,
+   "start0": 1257.06,
+   "end0": 1417.72,
+   "head": "اكتبتك",
+   "tail": "أهو أكبر",
+   "at_in_video": 307.38
+  }
+ ],
+ "fatiha_at": [
+  903.36,
+  1267.22
+ ],
+ "audio_min": 50.3,
+ "expected": 2,
+ "iqama_clock": "19:26:17",
+ "iqama_after_adhan_min": 11.3,
+ "video": {
+  "file": "prayer.mp4",
+  "len": 468.8,
+  "one_pass": true
+ },
+ "guard": "ok"
+}
